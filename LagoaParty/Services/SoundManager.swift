@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import UIKit
 
 /// Preferências de som e vibração (guardadas no aparelho).
@@ -14,8 +15,9 @@ enum AppSettings {
 /// AVAudioEngine. Os sons são sintetizados por `SoundSynth` na primeira vez
 /// que são pedidos e ficam guardados.
 ///
-/// A sessão de áudio é `.ambient`: respeita a chave de silêncio do aparelho
-/// e deixa a música de outro app continuar tocando.
+/// A sessão de áudio é `.playback` com mistura: toca mesmo com o aparelho no
+/// modo silencioso (o jogo tem o próprio botão de som) e deixa a música de
+/// outro app continuar tocando por baixo.
 @MainActor
 final class SoundManager {
     static let shared = SoundManager()
@@ -33,6 +35,7 @@ final class SoundManager {
     private var isSetUp = false
     private var wantsAmbient = false
     private var observers: [NSObjectProtocol] = []
+    private let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "som")
 
     private init() {}
 
@@ -63,6 +66,8 @@ final class SoundManager {
     func soundSettingChanged() {
         if AppSettings.soundOn {
             setAmbient(wantsAmbient)
+            // Um sininho para confirmar que o som voltou.
+            play(.start)
         } else {
             ambientPlayer.stop()
             players.forEach { $0.stop() }
@@ -76,16 +81,25 @@ final class SoundManager {
         if engine.isRunning { return true }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            log.error("Sessão de áudio não ativou: \(error.localizedDescription, privacy: .public)")
+        }
+        do {
             try engine.start()
             return true
         } catch {
+            log.error("Motor de áudio não ligou: \(error.localizedDescription, privacy: .public)")
             return false
         }
     }
 
     private func setUp() {
         isSetUp = true
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        } catch {
+            log.error("Categoria de áudio recusada: \(error.localizedDescription, privacy: .public)")
+        }
         engine.attach(ambientPlayer)
         engine.connect(ambientPlayer, to: engine.mainMixerNode, format: format)
         ambientPlayer.volume = Self.ambientVolume
