@@ -9,6 +9,8 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    /// Tela de escolha aberta (sozinho ou como anfitrião da sala).
+    @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
@@ -22,7 +24,9 @@ struct LobbyView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
-            if multipeer.isInRoom {
+            if isChoosingGame, multipeer.role != .client {
+                gamePicker
+            } else if multipeer.isInRoom {
                 roomView
             } else if multipeer.role == .client {
                 roomBrowser
@@ -36,6 +40,8 @@ struct LobbyView: View {
             let mine = message.senderName == multipeer.localName
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
         }
+        // Criou, entrou ou saiu de uma sala: a escolha que estava aberta não vale mais.
+        .onChange(of: multipeer.role) { isChoosingGame = false }
         .fullScreenCover(item: arena) { arena in
             switch arena {
             case .pond(let engine) where engine === practiceEngine:
@@ -140,6 +146,37 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    // MARK: Escolha do jogo
+
+    private var gamePicker: some View {
+        GamePickerView(
+            initial: matchMode,
+            place: multipeer.isInRoom ? .room(playerCount: multipeer.roster.count) : .solo,
+            isActive: arena.wrappedValue == nil,
+            onAction: { action, game in
+                matchMode = game
+                switch action {
+                case .play:
+                    // A escolha continua aberta por baixo: ao sair do jogo, dá para trocar.
+                    startPractice(of: game)
+                case .createRoom:
+                    multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
+                case .chooseForRoom:
+                    isChoosingGame = false
+                }
+            },
+            onBack: { isChoosingGame = false }
+        )
+    }
+
+    private func startPractice(of game: GameMode) {
+        switch game {
+        case .versus, .team: startPractice()
+        case .battle: startBattlePractice()
+        case .memory: startMemoryPractice()
+        }
     }
 
     // MARK: Identidade
@@ -261,29 +298,12 @@ struct LobbyView: View {
                 .foregroundStyle(Palette.inkSoft)
             Spacer(minLength: 0)
             FeedbackToggles()
-            HStack(spacing: 10) {
-                Button {
-                    startPractice()
-                } label: {
-                    Label("Treinar sozinho", systemImage: "play.fill")
-                }
-                .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
-                Button {
-                    startBattlePractice()
-                } label: {
-                    Label("Batalha", systemImage: "square.grid.3x3.fill")
-                }
-                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
-                .accessibilityLabel("Batalha dos Sapos contra o computador")
-                Button {
-                    startMemoryPractice()
-                } label: {
-                    Label("Memória", systemImage: "square.grid.2x2.fill")
-                }
-                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
-                .accessibilityLabel("Treinar o jogo da memória sozinho")
-                .frame(maxWidth: compact ? 170 : 200)
+            Button {
+                isChoosingGame = true
+            } label: {
+                Label("Escolher jogo", systemImage: "play.fill")
             }
+            .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
         }
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -389,11 +409,12 @@ struct LobbyView: View {
 
             if multipeer.role == .host {
                 MatchSettingsPanel(
-                    mode: $matchMode,
+                    mode: matchMode,
                     duration: $matchDuration,
                     difficulty: $matchDifficulty,
                     compact: compact,
-                    playerCount: multipeer.roster.count
+                    playerCount: multipeer.roster.count,
+                    onChooseGame: { isChoosingGame = true }
                 )
             }
 
@@ -549,49 +570,56 @@ struct PadSwatch: View {
             let radius = min(size.width, size.height) / 2 * 0.92
             context.translateBy(x: size.width / 2, y: size.height / 2)
             context.scaleBy(x: size.width / min(size.width, size.height), y: 1)
-            var leaf = Path()
-            leaf.move(to: .zero)
-            leaf.addArc(center: .zero, radius: radius, startAngle: .degrees(20), endAngle: .degrees(-20), clockwise: false)
-            leaf.closeSubpath()
-            let (light, base, rim): (Color, Color, Color) = {
-                switch type {
-                case .normal: return (Palette.padLight, Palette.padBase, Palette.padRim)
-                case .unstable: return (Color(hex: "#F2E38A"), Palette.leafUnstable, Palette.leafUnstableRim)
-                case .elastic: return (Color(hex: "#D6F2A6"), Palette.leafLight, Palette.padRim)
-                case .golden: return (Palette.leafGoldenLight, Palette.leafGolden, Palette.leafGoldenRim)
-                case .giant: return (Palette.leafGiantLight, Palette.leafGiant, Palette.leafGiantRim)
-                }
-            }()
-            context.fill(leaf, with: .radialGradient(Gradient(colors: [light, base]), center: CGPoint(x: -radius * 0.25, y: -radius * 0.25), startRadius: 0, endRadius: radius * 1.1))
-            context.stroke(leaf, with: .color(rim), lineWidth: max(1.5, radius * 0.08))
-            switch type {
-            case .unstable:
-                var crack = Path()
-                crack.move(to: CGPoint(x: -radius * 0.2, y: -radius * 0.2))
-                crack.addLine(to: CGPoint(x: radius * 0.15, y: 0))
-                crack.addLine(to: CGPoint(x: -radius * 0.05, y: radius * 0.3))
-                crack.addLine(to: CGPoint(x: radius * 0.3, y: radius * 0.5))
-                context.stroke(crack, with: .color(Palette.crack), style: StrokeStyle(lineWidth: max(1.5, radius * 0.08), lineCap: .round))
-            case .elastic, .giant:
-                let petal = radius * 0.5
-                for index in 0..<6 {
-                    var layer = context
-                    layer.rotate(by: .degrees(Double(index) * 60))
-                    let rect = CGRect(x: -petal * 0.32, y: -petal, width: petal * 0.64, height: petal)
-                    layer.fill(Path(ellipseIn: rect), with: .color(Palette.petal))
-                }
-                context.fill(Path(ellipseIn: CGRect(x: -petal * 0.3, y: -petal * 0.3, width: petal * 0.6, height: petal * 0.6)), with: .color(Palette.pollen))
-            case .golden:
-                let glow = radius * 0.55
-                context.fill(Path(ellipseIn: CGRect(x: -glow, y: -radius * 0.5 - glow, width: glow * 2, height: glow * 2)),
-                             with: .radialGradient(Gradient(colors: [Palette.glow, Palette.glow.opacity(0)]), center: CGPoint(x: 0, y: -radius * 0.5), startRadius: 0, endRadius: glow))
-                let body = radius * 0.16
-                context.fill(Path(ellipseIn: CGRect(x: -body, y: -radius * 0.5 - body, width: body * 2, height: body * 2)), with: .color(Palette.firefly))
-            case .normal:
-                break
-            }
+            PadDrawing.draw(type, radius: radius, in: &context)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Desenho da folha de cada tipo, centrado na origem (legenda e simulações).
+enum PadDrawing {
+    static func draw(_ type: PadType, radius: CGFloat, in context: inout GraphicsContext) {
+        var leaf = Path()
+        leaf.move(to: .zero)
+        leaf.addArc(center: .zero, radius: radius, startAngle: .degrees(20), endAngle: .degrees(-20), clockwise: false)
+        leaf.closeSubpath()
+        let (light, base, rim): (Color, Color, Color) = {
+            switch type {
+            case .normal: return (Palette.padLight, Palette.padBase, Palette.padRim)
+            case .unstable: return (Color(hex: "#F2E38A"), Palette.leafUnstable, Palette.leafUnstableRim)
+            case .elastic: return (Color(hex: "#D6F2A6"), Palette.leafLight, Palette.padRim)
+            case .golden: return (Palette.leafGoldenLight, Palette.leafGolden, Palette.leafGoldenRim)
+            case .giant: return (Palette.leafGiantLight, Palette.leafGiant, Palette.leafGiantRim)
+            }
+        }()
+        context.fill(leaf, with: .radialGradient(Gradient(colors: [light, base]), center: CGPoint(x: -radius * 0.25, y: -radius * 0.25), startRadius: 0, endRadius: radius * 1.1))
+        context.stroke(leaf, with: .color(rim), lineWidth: max(1.5, radius * 0.08))
+        switch type {
+        case .unstable:
+            var crack = Path()
+            crack.move(to: CGPoint(x: -radius * 0.2, y: -radius * 0.2))
+            crack.addLine(to: CGPoint(x: radius * 0.15, y: 0))
+            crack.addLine(to: CGPoint(x: -radius * 0.05, y: radius * 0.3))
+            crack.addLine(to: CGPoint(x: radius * 0.3, y: radius * 0.5))
+            context.stroke(crack, with: .color(Palette.crack), style: StrokeStyle(lineWidth: max(1.5, radius * 0.08), lineCap: .round))
+        case .elastic, .giant:
+            let petal = radius * 0.5
+            for index in 0..<6 {
+                var layer = context
+                layer.rotate(by: .degrees(Double(index) * 60))
+                let rect = CGRect(x: -petal * 0.32, y: -petal, width: petal * 0.64, height: petal)
+                layer.fill(Path(ellipseIn: rect), with: .color(Palette.petal))
+            }
+            context.fill(Path(ellipseIn: CGRect(x: -petal * 0.3, y: -petal * 0.3, width: petal * 0.6, height: petal * 0.6)), with: .color(Palette.pollen))
+        case .golden:
+            let glow = radius * 0.55
+            context.fill(Path(ellipseIn: CGRect(x: -glow, y: -radius * 0.5 - glow, width: glow * 2, height: glow * 2)),
+                         with: .radialGradient(Gradient(colors: [Palette.glow, Palette.glow.opacity(0)]), center: CGPoint(x: 0, y: -radius * 0.5), startRadius: 0, endRadius: glow))
+            let body = radius * 0.16
+            context.fill(Path(ellipseIn: CGRect(x: -body, y: -radius * 0.5 - body, width: body * 2, height: body * 2)), with: .color(Palette.firefly))
+        case .normal:
+            break
+        }
     }
 }
 
