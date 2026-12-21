@@ -5,6 +5,7 @@ struct LobbyView: View {
     @Environment(MultipeerManager.self) private var multipeer
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
+    @State private var practiceEngine: GameEngine?
 
     var body: some View {
         ZStack {
@@ -23,6 +24,24 @@ struct LobbyView: View {
                 identityForm
             }
         }
+        .fullScreenCover(item: $practiceEngine) { engine in
+            GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceEngine = nil
+            }
+        }
+    }
+
+    // MARK: Treino local (Etapa 2)
+
+    private static let practicePlayerId = "local"
+
+    private func startPractice() {
+        let player = PlayerState(
+            id: Self.practicePlayerId,
+            name: MultipeerManager.sanitizedName(playerName),
+            colorHex: frogColor.hex
+        )
+        practiceEngine = GameEngine(players: [player])
     }
 
     // MARK: Identidade
@@ -67,6 +86,13 @@ struct LobbyView: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.large)
+
+            Button {
+                startPractice()
+            } label: {
+                Label("Treinar sozinho", systemImage: "leaf.fill")
+            }
+            .buttonStyle(.bordered)
 
             if case .failed(let reason) = multipeer.status {
                 Text(reason)

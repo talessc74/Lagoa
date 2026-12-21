@@ -1,0 +1,626 @@
+import Foundation
+import CoreGraphics
+import Observation
+
+// MARK: - Geometria da lagoa
+
+/// A lagoa tem proporção fixa para que iPad e iPhone vejam a mesma distância
+/// entre as folhas. `x` vai de 0 a 1 na largura e `y` de 0 a 1 na altura;
+/// raios e distâncias são medidos em "alturas da lagoa".
+enum PondGeometry {
+    /// Largura / altura da lagoa.
+    static let aspect: CGFloat = 4.0 / 3.0
+
+    static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        hypot((a.x - b.x) * aspect, a.y - b.y)
+    }
+
+    /// Ponto a uma distância (em alturas) e ângulo a partir de `origin`.
+    static func point(from origin: CGPoint, distance: CGFloat, angle: CGFloat) -> CGPoint {
+        CGPoint(x: origin.x + cos(angle) * distance / aspect, y: origin.y + sin(angle) * distance)
+    }
+}
+
+// MARK: - Configuração e regras
+
+struct GameConfig: Equatable {
+    var duration: TimeInterval = 120
+    /// Alcance do pulo, de centro a centro, em alturas da lagoa.
+    var jumpReach: CGFloat = 0.30
+    /// Alcance saindo de uma flor-de-lótus (folha elástica).
+    var elasticReach: CGFloat = 0.42
+    var jumpDuration: TimeInterval = 0.35
+    /// Um pouso até este tempo depois do anterior sobe o combo.
+    var comboWindow: TimeInterval = 3.5
+    var maxCombo = 10
+    var unstableSinkDelay: TimeInterval = 1.2
+    var finalStretchSinkDelay: TimeInterval = 0.9
+    var splashDuration: TimeInterval = 1.0
+    /// Intervalo entre folhas novas surgindo.
+    var spawnInterval: TimeInterval = 2.0
+    var initialPadCount = 11
+    var maxPadCount = 16
+    var fireflyLifetime: TimeInterval = 8
+    /// Deslocamento lateral máximo da correnteza (fração da largura).
+    var driftAmplitude: CGFloat = 0.025
+    var effectLifetime: TimeInterval = 1.2
+}
+
+enum Scoring {
+    static let landing = 10
+    static let centerBonus = 15
+    static let firefly = 100
+    /// Um toque dentro desta fração do raio conta como "no centro".
+    static let centerFraction: CGFloat = 0.45
+}
+
+/// As três fases da partida, por fração do tempo.
+enum MatchStage: Int, Equatable {
+    case calm = 1        // 0% a 33%: folhas paradas, poucas instáveis
+    case current = 2     // 33% a 66%: correnteza leve
+    case finalStretch = 3 // 66% a 100%: instáveis afundam mais rápido, 2 vaga-lumes
+
+    var title: String {
+        switch self {
+        case .calm: return "Fase 1 · Calmaria"
+        case .current: return "Fase 2 · Correnteza"
+        case .finalStretch: return "Fase 3 · Reta final"
+        }
+    }
+
+    static func at(elapsed: TimeInterval, duration: TimeInterval) -> MatchStage {
+        guard duration > 0 else { return .calm }
+        let fraction = elapsed / duration
+        if fraction < 1.0 / 3.0 { return .calm }
+        if fraction < 2.0 / 3.0 { return .current }
+        return .finalStretch
+    }
+}
+
+enum TapOutcome: Equatable {
+    case jumped
+    case tooFar
+    case occupied
+    case samePad
+    case water
+    case busy
+    case notPlaying
+}
+
+/// Efeitos visuais de curta duração que a lagoa desenha.
+struct PondEffect: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case ripple
+        case splash
+        case score(String, big: Bool)
+        case shake(playerId: String)
+    }
+
+    let id: Int
+    let kind: Kind
+    let position: CGPoint
+    let start: TimeInterval
+}
+
+struct PlayerStats: Equatable {
+    var jumps = 0
+    var bestCombo = 0
+    var centerLandings = 0
+    var fireflies = 0
+}
+
+/// Pulo em andamento.
+struct Jump: Equatable {
+    let fromPadId: Int
+    let toPadId: Int
+    let origin: CGPoint
+    let start: TimeInterval
+    let aimedAtCenter: Bool
+}
+
+// MARK: - Motor
+
+/// Motor da partida em modo local: relógio, pulos, folhas, pontos e combos.
+/// O tempo é um relógio próprio do jogo (`clock`), que só anda com `tick`
+/// e para quando a partida está pausada.
+@MainActor
+@Observable
+final class GameEngine: Identifiable {
+    let id = UUID()
+    let config: GameConfig
+
+    private(set) var phase: GamePhase = .lobby
+    private(set) var isPaused = false
+    private(set) var clock: TimeInterval = 0
+    private(set) var players: [PlayerState]
+    private(set) var pads: [LilyPad] = []
+    private(set) var jumps: [String: Jump] = [:]
+    private(set) var effects: [PondEffect] = []
+    private(set) var stats: [String: PlayerStats] = [:]
+    /// Quando cada folha surgiu (para a animação de nascer).
+    private(set) var padBirth: [Int: TimeInterval] = [:]
+    /// Quando cada folha instável vai afundar.
+    private(set) var sinkDeadlines: [Int: TimeInterval] = [:]
+
+    @ObservationIgnored private var rng: SeededGenerator
+    @ObservationIgnored private var lastNow: TimeInterval?
+    @ObservationIgnored private var padAnchors: [Int: CGPoint] = [:]
+    @ObservationIgnored private var fireflyDeadlines: [Int: TimeInterval] = [:]
+    @ObservationIgnored private var lastLanding: [String: TimeInterval] = [:]
+    @ObservationIgnored private var cameFrom: [String: Int] = [:]
+    @ObservationIgnored private var splashUntil: [String: TimeInterval] = [:]
+    @ObservationIgnored private var nextPadId = 0
+    @ObservationIgnored private var nextEffectId = 0
+    @ObservationIgnored private var nextSpawnAt: TimeInterval = 0
+    @ObservationIgnored private var currentStartedAt: TimeInterval?
+
+    init(players: [PlayerState], config: GameConfig = GameConfig(), seed: UInt64 = .random(in: 0...UInt64.max)) {
+        self.players = players
+        self.config = config
+        self.rng = SeededGenerator(seed: seed)
+    }
+
+    // MARK: Estado derivado
+
+    var timeRemaining: TimeInterval { max(0, config.duration - clock) }
+
+    /// Segundos inteiros para o cronômetro (arredonda para cima: 0,2s mostra 1).
+    var secondsRemaining: Int { Int(timeRemaining.rounded(.up)) }
+
+    var stage: MatchStage { MatchStage.at(elapsed: clock, duration: config.duration) }
+
+    func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
+
+    func pad(_ id: Int) -> LilyPad? { pads.first { $0.id == id } }
+
+    /// Alcance do jogador agora (maior quando ele está numa flor-de-lótus).
+    func reach(for playerId: String) -> CGFloat {
+        guard let player = self.player(playerId), let pad = self.pad(player.currentPadId) else { return config.jumpReach }
+        return pad.type == .elastic ? config.elasticReach : config.jumpReach
+    }
+
+    /// Progresso do pulo de 0 a 1, ou `nil` se o sapo não está no ar.
+    func jumpProgress(for playerId: String) -> Double? {
+        guard let jump = jumps[playerId] else { return nil }
+        return min(1, max(0, (clock - jump.start) / config.jumpDuration))
+    }
+
+    /// Uma folha está ocupada se há um sapo nela ou um sapo a caminho dela.
+    func isOccupied(_ padId: Int, excluding playerId: String? = nil) -> Bool {
+        players.contains { $0.id != playerId && !$0.isInWater && $0.currentPadId == padId }
+    }
+
+    // MARK: Ciclo da partida
+
+    /// Começa (ou recomeça) a partida com uma lagoa nova.
+    func start() {
+        resetMatch()
+        var placed = 0
+        while placed < config.initialPadCount {
+            if spawnPad(allowSpecial: placed >= 3) == nil { break }
+            placed += 1
+        }
+        let startPads = pads.filter { $0.type == .normal }.map(\.id)
+        placePlayers(on: startPads.isEmpty ? pads.map(\.id) : startPads)
+        phase = .playing
+    }
+
+    /// Começa com uma lagoa montada à mão (usado nos testes).
+    func start(pads layout: [LilyPad], startPadIds: [Int]) {
+        resetMatch()
+        for pad in layout { insert(pad) }
+        nextPadId = (layout.map(\.id).max() ?? -1) + 1
+        placePlayers(on: startPadIds)
+        phase = .playing
+    }
+
+    func togglePause() {
+        guard phase == .playing else { return }
+        isPaused.toggle()
+    }
+
+    /// Chamado a cada quadro com o horário atual; avança o relógio do jogo.
+    func tick(now: TimeInterval) {
+        defer { lastNow = now }
+        guard let last = lastNow else { return }
+        // Um quadro muito longo (app em segundo plano) não pode pular a partida inteira.
+        advance(by: min(max(0, now - last), 0.1))
+    }
+
+    /// Avança o relógio do jogo em passos curtos, para que pousos e
+    /// afundamentos aconteçam na ordem certa.
+    func advance(by delta: TimeInterval) {
+        var remaining = delta
+        while remaining > 0, phase == .playing, !isPaused {
+            let slice = min(remaining, 1.0 / 60.0)
+            remaining -= slice
+            step(by: slice)
+        }
+    }
+
+    // MARK: Toques e pulos
+
+    /// O jogador tocou num ponto da lagoa (coordenadas normalizadas).
+    @discardableResult
+    func handleTap(playerId: String, at point: CGPoint) -> TapOutcome {
+        guard phase == .playing, !isPaused else { return .notPlaying }
+        guard let target = padUnder(point) else {
+            addEffect(.ripple, at: point)
+            return .water
+        }
+        return jump(playerId: playerId, to: target.id, tapPoint: point)
+    }
+
+    @discardableResult
+    func jump(playerId: String, to padId: Int, tapPoint: CGPoint? = nil) -> TapOutcome {
+        guard phase == .playing, !isPaused else { return .notPlaying }
+        guard let index = players.firstIndex(where: { $0.id == playerId }),
+              let target = self.pad(padId) else { return .busy }
+        let player = players[index]
+        guard !player.isJumping, !player.isInWater else { return .busy }
+        guard padId != player.currentPadId else { return .samePad }
+
+        if isOccupied(padId, excluding: playerId) {
+            addEffect(.shake(playerId: playerId), at: player.position)
+            return .occupied
+        }
+        guard PondGeometry.distance(player.position, target.position) <= reach(for: playerId) else {
+            addEffect(.shake(playerId: playerId), at: player.position)
+            return .tooFar
+        }
+
+        let aim = tapPoint ?? target.position
+        let aimedAtCenter = PondGeometry.distance(aim, target.position) <= target.radius * Scoring.centerFraction
+        jumps[playerId] = Jump(
+            fromPadId: player.currentPadId,
+            toPadId: padId,
+            origin: player.position,
+            start: clock,
+            aimedAtCenter: aimedAtCenter
+        )
+        // A folha de destino fica reservada desde o início do pulo.
+        players[index].currentPadId = padId
+        players[index].isJumping = true
+        stats[playerId, default: PlayerStats()].jumps += 1
+        return .jumped
+    }
+
+    // MARK: - Passo da simulação
+
+    private func step(by dt: TimeInterval) {
+        clock += dt
+        applyCurrent()
+        landFinishedJumps()
+        sinkPads()
+        expireFireflies()
+        recoverFromSplash()
+        expireCombos()
+        spawnIfDue()
+        effects.removeAll { clock - $0.start > config.effectLifetime }
+        if clock >= config.duration { finish() }
+    }
+
+    private func finish() {
+        clock = config.duration
+        jumps.removeAll()
+        for index in players.indices { players[index].isJumping = false }
+        phase = .finished
+    }
+
+    /// Na fase 2 em diante a correnteza balança as folhas de lado, e os sapos vão junto.
+    private func applyCurrent() {
+        guard stage != .calm else { return }
+        let startedAt = currentStartedAt ?? clock
+        currentStartedAt = startedAt
+        let ramp = CGFloat(min(1, (clock - startedAt) / 2))
+        for index in pads.indices {
+            let pad = pads[index]
+            guard let anchor = padAnchors[pad.id] else { continue }
+            let wave = sin(CGFloat(clock) * 0.6 + CGFloat(pad.id) * 1.7)
+            pads[index].position.x = anchor.x + config.driftAmplitude * wave * ramp
+        }
+        for index in players.indices where !players[index].isJumping && !players[index].isInWater {
+            if let pad = self.pad(players[index].currentPadId) {
+                players[index].position = pad.position
+            }
+        }
+    }
+
+    private func landFinishedJumps() {
+        for (playerId, jump) in jumps {
+            guard let index = players.firstIndex(where: { $0.id == playerId }) else {
+                jumps[playerId] = nil
+                continue
+            }
+            let progress = min(1, (clock - jump.start) / config.jumpDuration)
+            guard progress >= 1 else {
+                let destination = self.pad(jump.toPadId)?.position ?? players[index].position
+                players[index].position = interpolate(jump.origin, destination, CGFloat(progress))
+                continue
+            }
+            jumps[playerId] = nil
+            land(playerAt: index, jump: jump)
+        }
+    }
+
+    private func land(playerAt index: Int, jump: Jump) {
+        let playerId = players[index].id
+        players[index].isJumping = false
+        guard let padIndex = pads.firstIndex(where: { $0.id == jump.toPadId }) else {
+            // A folha afundou enquanto o sapo estava no ar.
+            fallInWater(playerAt: index)
+            return
+        }
+        let pad = pads[padIndex]
+        players[index].position = pad.position
+        addEffect(.ripple, at: pad.position)
+
+        let repeated = cameFrom[playerId] == pad.id
+        cameFrom[playerId] = jump.fromPadId
+
+        if repeated {
+            addEffect(.score("Folha repetida", big: false), at: pad.position)
+        } else {
+            let inWindow = lastLanding[playerId].map { clock - $0 <= config.comboWindow } ?? false
+            let combo = inWindow ? min(players[index].combo + 1, config.maxCombo) : 1
+            players[index].combo = combo
+            lastLanding[playerId] = clock
+
+            var points = (Scoring.landing + (jump.aimedAtCenter ? Scoring.centerBonus : 0)) * combo
+            var label = "+\(points)"
+            if jump.aimedAtCenter {
+                label += " centro!"
+                stats[playerId, default: PlayerStats()].centerLandings += 1
+            }
+            if pad.hasFirefly {
+                points += Scoring.firefly
+                label = "+\(points) vaga-lume!"
+                pads[padIndex].hasFirefly = false
+                pads[padIndex].type = .normal
+                fireflyDeadlines[pad.id] = nil
+                stats[playerId, default: PlayerStats()].fireflies += 1
+            }
+            players[index].score += points
+            stats[playerId, default: PlayerStats()].bestCombo = max(stats[playerId]?.bestCombo ?? 0, combo)
+            addEffect(.score(label, big: jump.aimedAtCenter || pad.hasFirefly), at: pad.position)
+        }
+
+        if pad.type == .unstable, sinkDeadlines[pad.id] == nil {
+            let delay = stage == .finalStretch ? config.finalStretchSinkDelay : config.unstableSinkDelay
+            sinkDeadlines[pad.id] = clock + delay
+            pads[padIndex].isSinking = true
+        }
+    }
+
+    private func sinkPads() {
+        let sunk = sinkDeadlines.filter { $0.value <= clock }.map(\.key)
+        for padId in sunk {
+            guard let pad = self.pad(padId) else { sinkDeadlines[padId] = nil; continue }
+            removePad(padId)
+            addEffect(.splash, at: pad.position)
+            for index in players.indices
+            where players[index].currentPadId == padId && !players[index].isJumping && !players[index].isInWater {
+                fallInWater(playerAt: index)
+            }
+        }
+    }
+
+    private func fallInWater(playerAt index: Int) {
+        let playerId = players[index].id
+        jumps[playerId] = nil
+        players[index].isJumping = false
+        players[index].isInWater = true
+        players[index].combo = 0
+        players[index].currentPadId = -1
+        lastLanding[playerId] = nil
+        cameFrom[playerId] = nil
+        splashUntil[playerId] = clock + config.splashDuration
+        addEffect(.splash, at: players[index].position)
+    }
+
+    /// Depois do mergulho, o sapo sobe na folha livre mais perto.
+    private func recoverFromSplash() {
+        for (playerId, until) in splashUntil where until <= clock {
+            guard let index = players.firstIndex(where: { $0.id == playerId }) else {
+                splashUntil[playerId] = nil
+                continue
+            }
+            let here = players[index].position
+            let free = pads.filter { !isOccupied($0.id) && sinkDeadlines[$0.id] == nil }
+            let nearest = free.min { PondGeometry.distance($0.position, here) < PondGeometry.distance($1.position, here) }
+            guard let pad = nearest ?? spawnPad(near: here, allowSpecial: false) else { continue }
+            splashUntil[playerId] = nil
+            players[index].isInWater = false
+            players[index].currentPadId = pad.id
+            players[index].position = pad.position
+            addEffect(.ripple, at: pad.position)
+        }
+    }
+
+    private func expireCombos() {
+        for index in players.indices where players[index].combo > 0 && !players[index].isJumping {
+            if let last = lastLanding[players[index].id], clock - last > config.comboWindow {
+                players[index].combo = 0
+            }
+        }
+    }
+
+    private func expireFireflies() {
+        for (padId, deadline) in fireflyDeadlines where deadline <= clock {
+            fireflyDeadlines[padId] = nil
+            if let index = pads.firstIndex(where: { $0.id == padId }) {
+                pads[index].hasFirefly = false
+                pads[index].type = .normal
+            }
+        }
+    }
+
+    // MARK: Folhas novas
+
+    private func spawnIfDue() {
+        guard clock >= nextSpawnAt else { return }
+        nextSpawnAt = clock + config.spawnInterval
+
+        // Primeiro, socorre quem ficou sem nenhuma folha livre ao alcance.
+        for player in players where !player.isInWater && !player.isJumping {
+            if !hasReachableFreePad(player), pads.count < config.maxPadCount + 2 {
+                spawnPad(near: player.position, maxDistance: reach(for: player.id) * 0.9, allowSpecial: false)
+                return
+            }
+        }
+        guard pads.count < config.maxPadCount else { return }
+        spawnPad(allowSpecial: true)
+    }
+
+    private func hasReachableFreePad(_ player: PlayerState) -> Bool {
+        let reach = reach(for: player.id)
+        return pads.contains {
+            $0.id != player.currentPadId && !isOccupied($0.id, excluding: player.id)
+                && PondGeometry.distance($0.position, player.position) <= reach
+        }
+    }
+
+    /// Cria uma folha num lugar livre, perto de outra folha para a lagoa
+    /// continuar conectada. Devolve `nil` se não achar espaço.
+    @discardableResult
+    private func spawnPad(near origin: CGPoint? = nil, maxDistance: CGFloat? = nil, allowSpecial: Bool) -> LilyPad? {
+        let radius = CGFloat.random(in: 0.055...0.07, using: &rng)
+        let maxDistance = maxDistance ?? config.jumpReach * 0.9
+        for attempt in 0..<40 {
+            let candidate: CGPoint
+            let anchor = origin ?? pads.randomElement(using: &rng)?.position
+            if let anchor, attempt < 30 {
+                let distance = CGFloat.random(in: (radius * 2 + 0.03)...max(radius * 2 + 0.04, maxDistance), using: &rng)
+                let angle = CGFloat.random(in: 0..<(2 * .pi), using: &rng)
+                candidate = PondGeometry.point(from: anchor, distance: distance, angle: angle)
+            } else {
+                candidate = CGPoint(x: CGFloat.random(in: 0...1, using: &rng), y: CGFloat.random(in: 0...1, using: &rng))
+            }
+            guard fits(candidate, radius: radius) else { continue }
+            let pad = LilyPad(id: nextPadId, position: candidate, radius: radius, type: .normal)
+            nextPadId += 1
+            insert(allowSpecial ? decorate(pad) : pad)
+            addEffect(.ripple, at: candidate)
+            return self.pad(pad.id)
+        }
+        return nil
+    }
+
+    private func decorate(_ pad: LilyPad) -> LilyPad {
+        var pad = pad
+        let fireflies = pads.filter(\.hasFirefly).count
+        let wantedFireflies = stage == .finalStretch ? 2 : 1
+        let roll = Double.random(in: 0..<1, using: &rng)
+        if fireflies < wantedFireflies, stage == .finalStretch || roll < 0.15 {
+            pad.type = .golden
+            pad.hasFirefly = true
+            return pad
+        }
+        let unstableChance = stage == .calm ? 0.12 : 0.25
+        let typeRoll = Double.random(in: 0..<1, using: &rng)
+        if typeRoll < unstableChance {
+            pad.type = .unstable
+        } else if typeRoll < unstableChance + 0.10 {
+            pad.type = .elastic
+        }
+        return pad
+    }
+
+    /// Dentro da lagoa (fora da faixa do placar) e sem encostar em outra folha,
+    /// contando com o balanço da correnteza.
+    private func fits(_ point: CGPoint, radius: CGFloat) -> Bool {
+        let marginX = radius / PondGeometry.aspect + config.driftAmplitude + 0.02
+        guard point.x >= marginX, point.x <= 1 - marginX,
+              point.y >= 0.17 + radius, point.y <= 0.97 - radius else { return false }
+        let gap = 0.03 + config.driftAmplitude * 2 * PondGeometry.aspect
+        return pads.allSatisfy { other in
+            let anchor = padAnchors[other.id] ?? other.position
+            return PondGeometry.distance(anchor, point) >= other.radius + radius + gap
+        }
+    }
+
+    // MARK: Utilitários
+
+    private func resetMatch() {
+        clock = 0
+        isPaused = false
+        pads = []
+        jumps = [:]
+        effects = []
+        padBirth = [:]
+        sinkDeadlines = [:]
+        padAnchors = [:]
+        fireflyDeadlines = [:]
+        lastLanding = [:]
+        cameFrom = [:]
+        splashUntil = [:]
+        nextPadId = 0
+        nextSpawnAt = config.spawnInterval
+        currentStartedAt = nil
+        lastNow = nil
+        stats = Dictionary(uniqueKeysWithValues: players.map { ($0.id, PlayerStats()) })
+        for index in players.indices {
+            players[index].score = 0
+            players[index].combo = 0
+            players[index].isJumping = false
+            players[index].isInWater = false
+        }
+    }
+
+    private func placePlayers(on padIds: [Int]) {
+        for index in players.indices {
+            let padId = padIds.isEmpty ? -1 : padIds[index % padIds.count]
+            players[index].currentPadId = padId
+            players[index].position = self.pad(padId)?.position ?? CGPoint(x: 0.5, y: 0.5)
+        }
+    }
+
+    private func insert(_ pad: LilyPad) {
+        pads.append(pad)
+        padAnchors[pad.id] = pad.position
+        padBirth[pad.id] = clock
+        if pad.hasFirefly { fireflyDeadlines[pad.id] = clock + config.fireflyLifetime }
+    }
+
+    private func removePad(_ padId: Int) {
+        pads.removeAll { $0.id == padId }
+        padAnchors[padId] = nil
+        padBirth[padId] = nil
+        sinkDeadlines[padId] = nil
+        fireflyDeadlines[padId] = nil
+    }
+
+    /// A folha sob o toque, com uma folga para dedos.
+    private func padUnder(_ point: CGPoint) -> LilyPad? {
+        pads
+            .filter { PondGeometry.distance($0.position, point) <= $0.radius * 1.15 }
+            .min { PondGeometry.distance($0.position, point) < PondGeometry.distance($1.position, point) }
+    }
+
+    private func addEffect(_ kind: PondEffect.Kind, at position: CGPoint) {
+        effects.append(PondEffect(id: nextEffectId, kind: kind, position: position, start: clock))
+        nextEffectId += 1
+    }
+
+    private func interpolate(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint {
+        CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+    }
+}
+
+// MARK: - Aleatoriedade com semente
+
+/// SplitMix64: mesma semente, mesma lagoa. Deixa os testes determinísticos
+/// e, na Etapa 3, permite que o host gere a lagoa de forma reproduzível.
+struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) { state = seed }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
