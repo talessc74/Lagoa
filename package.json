@@ -1,0 +1,14 @@
+{
+  "name": "lagoa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App Lagoa — governado pelo ARGUS + XDRS",
+  "scripts": {
+    "governance:install": "argus-xdrs-governance install",
+    "governance:check": "argus-xdrs-governance check",
+    "xdrs:lint": "xdrs-core lint ."
+  },
+  "devDependencies": {
+    "argus-xdrs-governance": "1.6.1"
+  }
+}
