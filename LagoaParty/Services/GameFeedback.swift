@@ -5,6 +5,8 @@ enum FeedbackEvent: Equatable {
     case started
     case jump(local: Bool, elastic: Bool)
     case land(local: Bool, combo: Int, center: Bool, firefly: Bool)
+    /// Modo Equipe: dois sapos juntos na flor gigante.
+    case assist(local: Bool)
     /// Pousou numa folha sem pontuar (voltou para a folha de onde veio).
     case softLand(local: Bool)
     case fall(local: Bool)
@@ -28,6 +30,7 @@ struct FeedbackFrame: Equatable {
         var centerLandings: Int
         var fireflies: Int
         var jumpFromElastic: Bool
+        var assists: Int = 0
     }
 
     var phase: GamePhase
@@ -38,6 +41,7 @@ struct FeedbackFrame: Equatable {
     var padIds: Set<Int>
     var sinkingPads: Set<Int>
     var fireflyPads: Set<Int>
+    var mode: GameMode = .versus
 
     /// Contagem regressiva com som nos últimos segundos.
     static let countdownFrom = 5
@@ -60,19 +64,23 @@ struct FeedbackFrame: Equatable {
                 padId: player.currentPadId,
                 centerLandings: stats.centerLandings,
                 fireflies: stats.fireflies,
-                jumpFromElastic: fromPad?.type == .elastic
+                jumpFromElastic: fromPad?.type == .elastic,
+                assists: stats.assists
             )
         }
         self.frogs = frogs
         padIds = Set(engine.pads.map(\.id))
         sinkingPads = Set(engine.sinkDeadlines.keys)
         fireflyPads = Set(engine.pads.filter(\.hasFirefly).map(\.id))
+        mode = engine.config.mode
     }
 
     init(
         phase: GamePhase, isPaused: Bool = false, secondsRemaining: Int, stage: MatchStage = .calm,
-        frogs: [String: Frog], padIds: Set<Int> = [], sinkingPads: Set<Int> = [], fireflyPads: Set<Int> = []
+        frogs: [String: Frog], padIds: Set<Int> = [], sinkingPads: Set<Int> = [], fireflyPads: Set<Int> = [],
+        mode: GameMode = .versus
     ) {
+        self.mode = mode
         self.phase = phase
         self.isPaused = isPaused
         self.secondsRemaining = secondsRemaining
@@ -90,6 +98,11 @@ struct FeedbackFrame: Equatable {
             return [.started]
         }
         if phase == .finished, old.phase == .playing {
+            if mode == .team {
+                // Na Equipe a vitória é de todo mundo junto.
+                let total = frogs.values.reduce(0) { $0 + $1.score }
+                return [.finished(localWon: total > 0)]
+            }
             let best = frogs.values.map(\.score).max() ?? 0
             let mine = frogs[localPlayerId]?.score ?? -1
             return [.finished(localWon: best > 0 && mine == best)]
@@ -97,6 +110,8 @@ struct FeedbackFrame: Equatable {
         guard phase == .playing, old.phase == .playing else { return [] }
 
         var events: [FeedbackEvent] = []
+        // Assistência: os dois ganham pontos ao mesmo tempo; um som só.
+        let assisted = Set(frogs.filter { id, frog in frog.assists > (old.frogs[id]?.assists ?? frog.assists) }.map(\.key))
         for (id, frog) in frogs.sorted(by: { $0.key < $1.key }) {
             guard let before = old.frogs[id] else { continue }
             let local = id == localPlayerId
@@ -105,6 +120,8 @@ struct FeedbackFrame: Equatable {
             }
             if frog.isInWater, !before.isInWater {
                 events.append(.fall(local: local))
+            } else if assisted.contains(id) {
+                continue
             } else if frog.score > before.score {
                 events.append(.land(
                     local: local,
@@ -115,6 +132,10 @@ struct FeedbackFrame: Equatable {
             } else if before.isJumping, !frog.isJumping, !frog.isInWater {
                 events.append(.softLand(local: local))
             }
+        }
+
+        if !assisted.isEmpty {
+            events.append(.assist(local: assisted.contains(localPlayerId)))
         }
 
         let sank = old.sinkingPads.subtracting(sinkingPads).subtracting(padIds)
@@ -195,6 +216,9 @@ final class GameFeedback {
                 sound.play(center ? .centerLand(combo: combo) : .land(combo: combo))
             }
             if local { Haptics.play(center || firefly ? .perfect : .land(combo: combo)) }
+        case .assist(let local):
+            sound.play(.firefly)
+            if local { Haptics.play(.perfect) }
         case .softLand(let local):
             sound.play(.land(combo: 1))
             if local { Haptics.play(.land(combo: 0)) }

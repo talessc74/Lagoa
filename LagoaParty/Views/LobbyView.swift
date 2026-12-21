@@ -7,6 +7,9 @@ struct LobbyView: View {
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @State private var practiceEngine: GameEngine?
+    @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
+    @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
+    @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
 
     var body: some View {
         ZStack {
@@ -303,20 +306,40 @@ struct LobbyView: View {
                 }
             }
 
+            if multipeer.role == .host {
+                MatchSettingsPanel(
+                    mode: $matchMode,
+                    duration: $matchDuration,
+                    difficulty: $matchDifficulty,
+                    compact: compact,
+                    playerCount: multipeer.roster.count
+                )
+            }
+
             Spacer(minLength: 0)
 
             HStack(spacing: 18) {
                 if multipeer.role == .host {
                     Button {
-                        match.startMatch()
+                        match.startMatch(settings: MatchSettings(
+                            mode: matchMode,
+                            duration: MatchSettings.durations.contains(matchDuration) ? matchDuration : 120,
+                            difficulty: matchDifficulty
+                        ))
                     } label: {
                         Label("Iniciar partida", systemImage: "play.fill")
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
-                    Text("Dá para começar sozinho para testar, ou esperar os irmãos.")
-                        .font(AppFont.body(14, weight: 600))
-                        .foregroundStyle(Palette.inkSoft)
-                        .frame(width: 190, alignment: .leading)
+                    if compact {
+                        Button("Sair da sala") { multipeer.leave() }
+                            .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
+                            .frame(maxWidth: 180)
+                    } else {
+                        Text("Dá para começar sozinho para testar, ou esperar os irmãos.")
+                            .font(AppFont.body(14, weight: 600))
+                            .foregroundStyle(Palette.inkSoft)
+                            .frame(width: 190, alignment: .leading)
+                    }
                 } else if match.canRejoin {
                     Button {
                         match.rejoin()
@@ -332,9 +355,11 @@ struct LobbyView: View {
                 }
             }
 
-            Button("Sair da sala") { multipeer.leave() }
-                .buttonStyle(ToyButtonStyle(kind: .secondary, height: 48, fontSize: 17))
-                .frame(maxWidth: 220)
+            if !(compact && multipeer.role == .host) {
+                Button("Sair da sala") { multipeer.leave() }
+                    .buttonStyle(ToyButtonStyle(kind: .secondary, height: 48, fontSize: 17))
+                    .frame(maxWidth: 220)
+            }
         }
         .foregroundStyle(Palette.ink)
         .toyCard(padding: compact ? 16 : 24)
@@ -452,6 +477,7 @@ struct PadSwatch: View {
                 case .unstable: return (Color(hex: "#F2E38A"), Palette.leafUnstable, Palette.leafUnstableRim)
                 case .elastic: return (Color(hex: "#D6F2A6"), Palette.leafLight, Palette.padRim)
                 case .golden: return (Palette.leafGoldenLight, Palette.leafGolden, Palette.leafGoldenRim)
+                case .giant: return (Palette.leafGiantLight, Palette.leafGiant, Palette.leafGiantRim)
                 }
             }()
             context.fill(leaf, with: .radialGradient(Gradient(colors: [light, base]), center: CGPoint(x: -radius * 0.25, y: -radius * 0.25), startRadius: 0, endRadius: radius * 1.1))
@@ -464,7 +490,7 @@ struct PadSwatch: View {
                 crack.addLine(to: CGPoint(x: -radius * 0.05, y: radius * 0.3))
                 crack.addLine(to: CGPoint(x: radius * 0.3, y: radius * 0.5))
                 context.stroke(crack, with: .color(Palette.crack), style: StrokeStyle(lineWidth: max(1.5, radius * 0.08), lineCap: .round))
-            case .elastic:
+            case .elastic, .giant:
                 let petal = radius * 0.5
                 for index in 0..<6 {
                     var layer = context

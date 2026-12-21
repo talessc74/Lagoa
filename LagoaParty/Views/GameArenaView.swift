@@ -111,7 +111,7 @@ struct GameArenaView: View {
     }
 
     private var results: some View {
-        let summary = RoundSummary(players: engine.players, stats: engine.stats)
+        let summary = RoundSummary(players: engine.players, stats: engine.stats, mode: engine.config.mode)
         let isTraining = !engine.isMirror && onRestart == nil
         let playAgain: (() -> Void)? = engine.isMirror ? nil : {
             if let onRestart { onRestart() } else { engine.start() }
@@ -141,7 +141,8 @@ struct GameArenaView: View {
             : "\(seconds) segundos"
         if isTraining { return "Treino · \(duration)" }
         let count = engine.players.count
-        return "\(count) \(count == 1 ? "jogador" : "jogadores") · \(duration)"
+        let players = "\(count) \(count == 1 ? "jogador" : "jogadores") · \(duration)"
+        return engine.config.mode == .team ? "Equipe · \(players)" : players
     }
 }
 

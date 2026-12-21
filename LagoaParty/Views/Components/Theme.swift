@@ -39,6 +39,10 @@ enum Palette {
     static let leafGolden = Color(hex: "#E9B730")
     static let leafGoldenLight = Color(hex: "#FFE38A")
     static let leafGoldenRim = Color(hex: "#C48F12")
+    /// Flor gigante do modo Equipe.
+    static let leafGiantLight = Color(hex: "#D3F0A2")
+    static let leafGiant = Color(hex: "#5FAE45")
+    static let leafGiantRim = Color(hex: "#3E7F2A")
     static let vein = Color(hex: "#1F4D1A")
     static let crack = Color(hex: "#6B5A12")
     static let petal = Color(hex: "#F49AB8")

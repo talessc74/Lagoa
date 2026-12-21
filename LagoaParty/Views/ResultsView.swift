@@ -81,6 +81,9 @@ struct ResultsView: View {
 
     private func sidePanel(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 14) {
+            if summary.mode == .team {
+                TeamBanner(score: summary.teamScore, compact: compact)
+            }
             Text("Destaques da rodada")
                 .font(AppFont.display(compact ? 20 : 26, relativeTo: .title2))
                 .foregroundStyle(Palette.ink)
@@ -176,6 +179,8 @@ private struct HighlightRow: View {
             .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
         case .precision:
             Image(systemName: "scope").font(.system(size: compact ? 20 : 26, weight: .bold)).foregroundStyle(Palette.precision)
+        case .teamwork:
+            Image(systemName: "person.2.fill").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         }
     }
 
@@ -184,6 +189,7 @@ private struct HighlightRow: View {
         case .bestCombo: return Color(hex: "#FDE2D3")
         case .fireflyHunter: return Color(hex: "#FFF0C7")
         case .precision: return Color(hex: "#DDF1F6")
+        case .teamwork: return Color(hex: "#DFF2DA")
         }
     }
 
@@ -192,7 +198,42 @@ private struct HighlightRow: View {
         case .bestCombo: return Palette.actionDark
         case .fireflyHunter: return Color(hex: "#8A5A00")
         case .precision: return Palette.precision
+        case .teamwork: return Palette.goText
         }
+    }
+}
+
+/// Modo Equipe: o placar que todo mundo fez junto.
+private struct TeamBanner: View {
+    let score: Int
+    let compact: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.3.fill")
+                .font(.system(size: compact ? 18 : 22, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
+                .background(Palette.go, in: Circle())
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Placar da equipe")
+                    .font(AppFont.body(15, weight: 800))
+                    .foregroundStyle(Palette.goText)
+                Text("Juntos, vocês fizeram")
+                    .font(AppFont.body(14, weight: 600))
+                    .foregroundStyle(Palette.inkMid)
+            }
+            Spacer(minLength: 4)
+            Text("\(score) pts")
+                .font(AppFont.display(compact ? 26 : 32))
+                .foregroundStyle(Palette.ink)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, compact ? 8 : 12)
+        .background(Color(hex: "#EAF6E4"), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Palette.go.opacity(0.45), lineWidth: 3))
+        .accessibilityElement(children: .combine)
     }
 }
 

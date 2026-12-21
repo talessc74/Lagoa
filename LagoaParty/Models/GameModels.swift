@@ -73,6 +73,49 @@ enum PadType: String, Codable {
     case unstable   // Afunda após 1.2s
     case elastic    // Impulso longo
     case golden     // Vale mais pontos
+    case giant      // Modo Equipe: cabem dois sapos; os dois juntos ganham a assistência
+}
+
+// MARK: - Ajustes da partida
+
+/// Disputa: cada um por si. Equipe: os pontos somam num placar só.
+enum GameMode: String, Codable, CaseIterable, Identifiable {
+    case versus
+    case team
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .versus: return "Disputa"
+        case .team: return "Equipe"
+        }
+    }
+}
+
+enum Difficulty: String, Codable, CaseIterable, Identifiable {
+    case calm
+    case breeze
+    case current
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .calm: return "Calmaria"
+        case .breeze: return "Brisa"
+        case .current: return "Correnteza"
+        }
+    }
+}
+
+/// O que o anfitrião escolhe no lobby antes de começar.
+struct MatchSettings: Equatable {
+    static let durations = [60, 120, 180]
+
+    var mode: GameMode = .versus
+    var duration: Int = 120
+    var difficulty: Difficulty = .breeze
 }
 
 struct LilyPad: Identifiable, Codable, Equatable {
@@ -140,6 +183,7 @@ struct MatchSnapshot: Codable, Equatable {
     var sinkDeadlines: [Int: TimeInterval]
     var effects: [PondEffect]
     var stats: [String: PlayerStats]
+    var mode: GameMode = .versus
 
     /// Segundos inteiros para o cronômetro.
     var timeRemaining: Int { Int(max(0, duration - clock).rounded(.up)) }

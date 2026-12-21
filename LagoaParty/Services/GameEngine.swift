@@ -44,12 +44,47 @@ struct GameConfig: Equatable {
     /// Deslocamento lateral máximo da correnteza (fração da largura).
     var driftAmplitude: CGFloat = 0.025
     var effectLifetime: TimeInterval = 1.2
+    /// Disputa (cada um por si) ou Equipe (placar somado e flor gigante).
+    var mode: GameMode = .versus
+    /// Multiplica a chance de surgir folha instável.
+    var unstableRate: Double = 1.0
+    /// Tamanho da flor gigante do modo Equipe.
+    var giantRadius: CGFloat = 0.1
+    /// Chance de uma folha nova ser a flor gigante (quando não há nenhuma).
+    var giantChance: Double = 0.3
+}
+
+extension GameConfig {
+    /// O que o anfitrião escolheu no lobby vira regra do motor.
+    init(settings: MatchSettings) {
+        self.init()
+        duration = TimeInterval(settings.duration)
+        mode = settings.mode
+        switch settings.difficulty {
+        case .calm:
+            unstableRate = 0.6
+            unstableSinkDelay = 1.5
+            finalStretchSinkDelay = 1.2
+            spawnInterval = 1.8
+            driftAmplitude = 0.018
+        case .breeze:
+            break
+        case .current:
+            unstableRate = 1.5
+            unstableSinkDelay = 1.0
+            finalStretchSinkDelay = 0.75
+            spawnInterval = 2.2
+            driftAmplitude = 0.032
+        }
+    }
 }
 
 enum Scoring {
     static let landing = 10
     static let centerBonus = 15
     static let firefly = 100
+    /// Modo Equipe: dois sapos juntos na flor gigante, para cada um.
+    static let assist = 50
     /// Um toque dentro desta fração do raio conta como "no centro".
     static let centerFraction: CGFloat = 0.45
 }
@@ -109,6 +144,8 @@ struct PlayerStats: Equatable, Codable {
     var bestCombo = 0
     var centerLandings = 0
     var fireflies = 0
+    /// Modo Equipe: vezes em que pousou junto com outro sapo na flor gigante.
+    var assists = 0
 }
 
 /// Pulo em andamento.
@@ -216,9 +253,34 @@ final class GameEngine: Identifiable {
         return min(1, max(0, (clock - jump.start) / config.jumpDuration))
     }
 
-    /// Uma folha está ocupada se há um sapo nela ou um sapo a caminho dela.
+    /// Placar somado do modo Equipe.
+    var teamScore: Int { players.reduce(0) { $0 + $1.score } }
+
+    /// Quantos sapos cabem na folha: a flor gigante leva dois.
+    func capacity(of padId: Int) -> Int {
+        self.pad(padId)?.type == .giant ? 2 : 1
+    }
+
+    /// Uma folha está ocupada se já tem tantos sapos quanto cabem nela
+    /// (contando quem está a caminho dela).
     func isOccupied(_ padId: Int, excluding playerId: String? = nil) -> Bool {
-        players.contains { $0.id != playerId && !$0.isInWater && $0.currentPadId == padId }
+        let count = players.filter { $0.id != playerId && !$0.isInWater && $0.currentPadId == padId }.count
+        return count >= capacity(of: padId)
+    }
+
+    /// Onde o sapo fica em cima da folha: no meio, ou lado a lado quando
+    /// dois dividem a flor gigante.
+    func standPoint(for playerId: String, on pad: LilyPad) -> CGPoint {
+        let standing = players.filter { !$0.isInWater && !$0.isJumping && $0.currentPadId == pad.id }
+        guard standing.count > 1, let slot = standing.firstIndex(where: { $0.id == playerId }) else { return pad.position }
+        let offset = pad.radius * 0.45 / PondGeometry.aspect
+        return CGPoint(x: pad.position.x + (slot == 0 ? -offset : offset), y: pad.position.y)
+    }
+
+    /// Só fora de uma partida em andamento (o anfitrião mudou os ajustes).
+    func setConfig(_ newConfig: GameConfig) {
+        guard !isMirror, phase != .playing else { return }
+        config = newConfig
     }
 
     // MARK: Ciclo da partida
@@ -233,6 +295,9 @@ final class GameEngine: Identifiable {
         while placed < config.initialPadCount {
             if spawnPad(allowSpecial: placed >= plainPads) == nil { break }
             placed += 1
+        }
+        if config.mode == .team, players.count >= 2 {
+            spawnPad(allowSpecial: true, forceGiant: true)
         }
         let startPads = pads.filter { $0.type == .normal }.map(\.id)
         placePlayers(on: startPads.isEmpty ? pads.map(\.id) : startPads)
@@ -390,7 +455,8 @@ final class GameEngine: Identifiable {
             padBirth: padBirth,
             sinkDeadlines: sinkDeadlines,
             effects: effects,
-            stats: stats
+            stats: stats,
+            mode: config.mode
         )
     }
 
@@ -403,6 +469,7 @@ final class GameEngine: Identifiable {
             effects.removeAll()
         }
         if snapshot.duration.isFinite, snapshot.duration > 0 { config.duration = snapshot.duration }
+        config.mode = snapshot.mode
         phase = snapshot.phase
         isPaused = snapshot.isPaused
         clock = snapshot.clock
@@ -439,6 +506,7 @@ final class GameEngine: Identifiable {
         clock += dt
         applyCurrent()
         landFinishedJumps()
+        settleFrogs()
         sinkPads()
         expireFireflies()
         recoverFromSplash()
@@ -468,9 +536,13 @@ final class GameEngine: Identifiable {
             let wave = sin(CGFloat(clock) * 0.6 + CGFloat(pad.id) * 1.7)
             pads[index].position.x = anchor.x + config.driftAmplitude * wave * ramp
         }
+    }
+
+    /// Quem está parado acompanha a folha (correnteza) e o lugar dela.
+    private func settleFrogs() {
         for index in players.indices where !players[index].isJumping && !players[index].isInWater {
             if let pad = self.pad(players[index].currentPadId) {
-                players[index].position = pad.position
+                players[index].position = standPoint(for: players[index].id, on: pad)
             }
         }
     }
@@ -501,8 +573,21 @@ final class GameEngine: Identifiable {
             return
         }
         let pad = pads[padIndex]
-        players[index].position = pad.position
+        players[index].position = standPoint(for: playerId, on: pad)
         addEffect(.ripple, at: pad.position)
+
+        // Modo Equipe: chegou na flor gigante onde outro sapo já espera.
+        if pad.type == .giant, config.mode == .team,
+           let partner = players.indices.first(where: {
+               $0 != index && !players[$0].isInWater && !players[$0].isJumping && players[$0].currentPadId == pad.id
+           }) {
+            players[index].score += Scoring.assist
+            players[partner].score += Scoring.assist
+            stats[playerId, default: PlayerStats()].assists += 1
+            stats[players[partner].id, default: PlayerStats()].assists += 1
+            pads[padIndex].type = .normal
+            addEffect(.score("+\(Scoring.assist) juntos!", big: true), at: pad.position)
+        }
 
         let repeated = cameFrom[playerId] == pad.id
         cameFrom[playerId] = jump.fromPadId
@@ -633,8 +718,14 @@ final class GameEngine: Identifiable {
     /// Cria uma folha num lugar livre, perto de outra folha para a lagoa
     /// continuar conectada. Devolve `nil` se não achar espaço.
     @discardableResult
-    private func spawnPad(near origin: CGPoint? = nil, maxDistance: CGFloat? = nil, allowSpecial: Bool) -> LilyPad? {
-        let radius = CGFloat.random(in: 0.055...0.07, using: &rng)
+    private func spawnPad(
+        near origin: CGPoint? = nil,
+        maxDistance: CGFloat? = nil,
+        allowSpecial: Bool,
+        forceGiant: Bool = false
+    ) -> LilyPad? {
+        let giant = forceGiant || (allowSpecial && wantsGiant())
+        let radius = giant ? config.giantRadius : CGFloat.random(in: 0.055...0.07, using: &rng)
         let maxDistance = maxDistance ?? config.jumpReach * 0.9
         for attempt in 0..<40 {
             let candidate: CGPoint
@@ -647,13 +738,20 @@ final class GameEngine: Identifiable {
                 candidate = CGPoint(x: CGFloat.random(in: 0...1, using: &rng), y: CGFloat.random(in: 0...1, using: &rng))
             }
             guard fits(candidate, radius: radius) else { continue }
-            let pad = LilyPad(id: nextPadId, position: candidate, radius: radius, type: .normal)
+            let pad = LilyPad(id: nextPadId, position: candidate, radius: radius, type: giant ? .giant : .normal)
             nextPadId += 1
-            insert(allowSpecial ? decorate(pad) : pad)
+            insert(allowSpecial && !giant ? decorate(pad) : pad)
             addEffect(.ripple, at: candidate)
             return self.pad(pad.id)
         }
         return nil
+    }
+
+    /// Modo Equipe com dois ou mais sapos: às vezes a folha nova é a flor gigante
+    /// (uma por vez). Na Disputa não sorteia nada, para a lagoa ser a mesma de sempre.
+    private func wantsGiant() -> Bool {
+        guard config.mode == .team, players.count >= 2, !pads.contains(where: { $0.type == .giant }) else { return false }
+        return Double.random(in: 0..<1, using: &rng) < config.giantChance
     }
 
     private func decorate(_ pad: LilyPad) -> LilyPad {
@@ -666,7 +764,7 @@ final class GameEngine: Identifiable {
             pad.hasFirefly = true
             return pad
         }
-        let unstableChance = stage == .calm ? 0.12 : 0.25
+        let unstableChance = (stage == .calm ? 0.12 : 0.25) * config.unstableRate
         let typeRoll = Double.random(in: 0..<1, using: &rng)
         if typeRoll < unstableChance {
             pad.type = .unstable
@@ -724,6 +822,7 @@ final class GameEngine: Identifiable {
             players[index].currentPadId = padId
             players[index].position = self.pad(padId)?.position ?? CGPoint(x: 0.5, y: 0.5)
         }
+        settleFrogs()
     }
 
     private func insert(_ pad: LilyPad) {

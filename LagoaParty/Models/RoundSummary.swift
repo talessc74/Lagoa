@@ -14,6 +14,7 @@ struct RoundSummary: Equatable {
             case bestCombo
             case fireflyHunter
             case precision
+            case teamwork
         }
 
         let kind: Kind
@@ -27,6 +28,7 @@ struct RoundSummary: Equatable {
             case .bestCombo: return "Maior combo"
             case .fireflyHunter: return "Caçador de vaga-lumes"
             case .precision: return "Rei da precisão"
+            case .teamwork: return "Dupla dinâmica"
             }
         }
 
@@ -39,14 +41,22 @@ struct RoundSummary: Equatable {
         }
 
         var detail: String {
-            kind == .precision ? "\(names) · pulos no centro" : names
+            switch kind {
+            case .precision: return "\(names) · pulos no centro"
+            case .teamwork: return "\(names) · pousos juntos"
+            case .bestCombo, .fireflyHunter: return names
+            }
         }
     }
 
     let placements: [Placement]
     let highlights: [Highlight]
+    /// Modo Equipe: o placar de todos somado.
+    let teamScore: Int
+    let mode: GameMode
 
-    init(players: [PlayerState], stats: [String: PlayerStats]) {
+    init(players: [PlayerState], stats: [String: PlayerStats], mode: GameMode = .versus) {
+        self.mode = mode
         let ordered = players.sorted {
             $0.score != $1.score ? $0.score > $1.score : $0.name.localizedCompare($1.name) == .orderedAscending
         }
@@ -56,6 +66,7 @@ struct RoundSummary: Equatable {
             placements.append(Placement(rank: rank, player: player))
         }
         self.placements = placements
+        teamScore = players.reduce(0) { $0 + $1.score }
 
         func highlight(_ kind: Highlight.Kind, minimum: Int, value: (PlayerStats) -> Int) -> Highlight? {
             let values = ordered.map { ($0, value(stats[$0.id] ?? PlayerStats())) }
@@ -66,6 +77,7 @@ struct RoundSummary: Equatable {
             highlight(.bestCombo, minimum: 2) { $0.bestCombo },
             highlight(.fireflyHunter, minimum: 1) { $0.fireflies },
             highlight(.precision, minimum: 1) { $0.centerLandings },
+            highlight(.teamwork, minimum: 1) { $0.assists },
         ].compactMap { $0 }
     }
 

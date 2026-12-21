@@ -14,8 +14,34 @@ struct TopHUDView: View {
             TimerBadge(seconds: engine.secondsRemaining)
             ForEach(rightPlayers) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId) }
             Spacer(minLength: 0)
-            stagePill
+            if engine.config.mode == .team {
+                teamPill
+            } else {
+                stagePill
+            }
         }
+    }
+
+    /// Modo Equipe: placar somado, com a fase embaixo.
+    private var teamPill: some View {
+        VStack(spacing: 0) {
+            Text("Equipe · \(engine.teamScore)")
+                .font(AppFont.displayFixed(18))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy, value: engine.teamScore)
+            Text(engine.stage.title)
+                .font(AppFont.bodyFixed(11, weight: 800))
+                .opacity(0.85)
+        }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .background(Palette.goShadow.opacity(0.92), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Placar da equipe \(engine.teamScore) pontos. \(engine.stage.title)")
     }
 
     private var leftPlayers: [PlayerState] { Array(engine.players.prefix((engine.players.count + 1) / 2)) }

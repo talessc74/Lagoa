@@ -257,6 +257,8 @@ private struct PondRenderer {
             drawLotus(radius: radius * 0.55, in: &layer)
         case .golden:
             drawGlint(radius: radius, in: &layer)
+        case .giant:
+            drawGiantFlower(radius: radius, in: &layer)
         case .normal:
             break
         }
@@ -284,7 +286,20 @@ private struct PondRenderer {
         case .unstable: return (Color(hex: "#F2E38A"), Palette.leafUnstable, Palette.leafUnstableRim)
         case .elastic: return (Color(hex: "#D6F2A6"), Palette.leafLight, Palette.padRim)
         case .golden: return (Palette.leafGoldenLight, Palette.leafGolden, Palette.leafGoldenRim)
+        case .giant: return (Palette.leafGiantLight, Palette.leafGiant, Palette.leafGiantRim)
         }
+    }
+
+    /// Flor gigante: anel pontilhado que pulsa (cabem dois) e uma lótus grande no meio.
+    private func drawGiantFlower(radius: CGFloat, in context: inout GraphicsContext) {
+        let pulse = 1 + 0.04 * CGFloat(sin(time * 2.4))
+        let ring = radius * 0.78 * pulse
+        context.stroke(
+            Path(ellipseIn: CGRect(x: -ring, y: -ring, width: ring * 2, height: ring * 2)),
+            with: .color(.white.opacity(0.7)),
+            style: StrokeStyle(lineWidth: max(1.5, radius * 0.05), lineCap: .round, dash: [radius * 0.12, radius * 0.1])
+        )
+        drawLotus(radius: radius * 0.42, in: &context)
     }
 
     /// Brilho que passa pela folha dourada.
