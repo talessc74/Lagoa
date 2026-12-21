@@ -79,9 +79,11 @@ enum PadType: String, Codable {
 // MARK: - Ajustes da partida
 
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
+/// Memória: jogo da memória, cada um na sua vez (sempre individual).
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
+    case memory
 
     var id: String { rawValue }
 
@@ -89,6 +91,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .versus: return "Disputa"
         case .team: return "Equipe"
+        case .memory: return "Memória"
         }
     }
 }
@@ -253,6 +256,10 @@ enum NetworkPacket: Codable, Equatable {
     case startGame
     /// Cliente → host, logo ao entrar: quem é este jogador.
     case hello(playerId: String, colorHex: String)
+    /// Host → clientes: estado do jogo da memória (a cada mudança).
+    case memoryState(MemorySnapshot)
+    /// Cliente → host: "meu sapinho quer pular nesta folha".
+    case memoryFlip(playerId: String, tileId: Int)
 }
 
 extension NetworkPacket {
@@ -272,14 +279,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello: return true
-            case .stateUpdate, .startGame: return false
+            case .chat, .playerJump, .hello, .memoryFlip: return true
+            case .stateUpdate, .startGame, .memoryState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame: return true
-        case .playerJump, .hello: return false
+        case .chat, .stateUpdate, .startGame, .memoryState: return true
+        case .playerJump, .hello, .memoryFlip: return false
         }
     }
 

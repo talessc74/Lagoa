@@ -20,8 +20,12 @@ struct MatchSettingsPanel: View {
         if compact {
             HStack(spacing: 8) {
                 menu("Modo", value: mode.title, options: GameMode.allCases, title: \.title, selection: $mode)
-                menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
-                menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                if mode == .memory {
+                    menu("Peças", value: MemoryBoard.title(for: difficulty), options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else {
+                    menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
+                    menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
@@ -29,8 +33,12 @@ struct MatchSettingsPanel: View {
                     .font(AppFont.display(20, relativeTo: .title3))
                     .accessibilityAddTraits(.isHeader)
                 row("Modo", options: GameMode.allCases, title: \.title, selection: $mode)
-                row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
-                row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                if mode == .memory {
+                    row("Peças", options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else {
+                    row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
+                    row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                }
                 Text(note)
                     .font(AppFont.body(14, weight: 600))
                     .foregroundStyle(Palette.inkSoft)
@@ -49,6 +57,8 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Equipe: os pontos somam num placar só. Pousem juntos na flor gigante: +50 para cada um!"
                 : "Equipe: os pontos somam num placar só. A flor gigante aparece com 2 ou mais sapos."
+        case .memory:
+            return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
         }
     }
 

@@ -7,6 +7,7 @@ struct LobbyView: View {
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @State private var practiceEngine: GameEngine?
+    @State private var practiceMemory: MemoryEngine?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
@@ -34,13 +35,25 @@ struct LobbyView: View {
             let mine = message.senderName == multipeer.localName
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
         }
-        .fullScreenCover(item: arenaEngine) { engine in
-            if engine === practiceEngine {
+        .fullScreenCover(item: arena) { arena in
+            switch arena {
+            case .pond(let engine) where engine === practiceEngine:
                 GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
                     practiceEngine = nil
                 }
-            } else {
+            case .pond(let engine):
                 GameArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .memory(let engine) where engine === practiceMemory:
+                MemoryArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceMemory = nil
+                }
+            case .memory(let engine):
+                MemoryArenaView(
                     engine: engine,
                     localPlayerId: match.localPlayerId,
                     onRestart: match.isHost ? { match.startMatch() } : nil,
@@ -50,15 +63,36 @@ struct LobbyView: View {
         }
     }
 
+    /// O que a tela cheia mostra: a lagoa ou o jogo da memória.
+    private enum Arena: Identifiable {
+        case pond(GameEngine)
+        case memory(MemoryEngine)
+
+        var id: UUID {
+            switch self {
+            case .pond(let engine): return engine.id
+            case .memory(let engine): return engine.id
+            }
+        }
+    }
+
     /// A arena mostra o treino ou a partida em rede (uma de cada vez).
-    private var arenaEngine: Binding<GameEngine?> {
+    private var arena: Binding<Arena?> {
         Binding(
-            get: { practiceEngine ?? match.engine },
+            get: {
+                if let practiceEngine { return .pond(practiceEngine) }
+                if let practiceMemory { return .memory(practiceMemory) }
+                if let engine = match.engine { return .pond(engine) }
+                if let memory = match.memory { return .memory(memory) }
+                return nil
+            },
             set: { newValue in
                 guard newValue == nil else { return }
                 if practiceEngine != nil {
                     practiceEngine = nil
-                } else if match.engine != nil {
+                } else if practiceMemory != nil {
+                    practiceMemory = nil
+                } else if match.engine != nil || match.memory != nil {
                     match.closeArena()
                 }
             }
@@ -76,6 +110,16 @@ struct LobbyView: View {
             colorHex: frogColor.hex
         )
         practiceEngine = GameEngine(players: [player])
+    }
+
+    /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
+    private func startMemoryPractice() {
+        let player = PlayerState(
+            id: Self.practicePlayerId,
+            name: MultipeerManager.sanitizedName(playerName),
+            colorHex: frogColor.hex
+        )
+        practiceMemory = MemoryEngine(players: [player], difficulty: matchDifficulty)
     }
 
     // MARK: Identidade
@@ -197,12 +241,22 @@ struct LobbyView: View {
                 .foregroundStyle(Palette.inkSoft)
             Spacer(minLength: 0)
             FeedbackToggles()
-            Button {
-                startPractice()
-            } label: {
-                Label("Treinar sozinho", systemImage: "play.fill")
+            HStack(spacing: 10) {
+                Button {
+                    startPractice()
+                } label: {
+                    Label("Treinar sozinho", systemImage: "play.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
+                Button {
+                    startMemoryPractice()
+                } label: {
+                    Label("Memória", systemImage: "square.grid.2x2.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
+                .accessibilityLabel("Treinar o jogo da memória sozinho")
+                .frame(maxWidth: compact ? 170 : 200)
             }
-            .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
         }
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -19,6 +19,8 @@ final class MatchController {
 
     /// Partida em rede aberta neste aparelho (a arena mostra este motor).
     private(set) var engine: GameEngine?
+    /// Jogo da memória em rede aberto neste aparelho (no lugar da lagoa).
+    private(set) var memory: MemoryEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -39,6 +41,7 @@ final class MatchController {
     /// Última foto aceita, para reabrir a arena na hora (com a rodada já no fim,
     /// o host para de transmitir).
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
+    @ObservationIgnored private var lastMemorySnapshot: MemorySnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -51,7 +54,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && memory == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -62,6 +65,11 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .memory {
+            startMemory()
+            return
+        }
+        memory = nil
         let engine = self.engine ?? makeHostEngine()
         engine.setPlayers(multipeer.roster)
         engine.setConfig(GameConfig(settings: settings))
@@ -76,19 +84,48 @@ final class MatchController {
     func closeArena() {
         if isHost {
             engine = nil
+            memory = nil
             broadcastLobby()
         } else {
             dismissedMatchId = remoteMatchId
             engine = nil
+            memory = nil
         }
+    }
+
+    private func startMemory() {
+        engine = nil
+        let memory = self.memory ?? makeHostMemory()
+        memory.setPlayers(multipeer.roster)
+        memory.setDifficulty(settings.difficulty)
+        matchId += 1
+        self.memory = memory
+        multipeer.send(.startGame)
+        memory.start()
+    }
+
+    private func makeHostMemory() -> MemoryEngine {
+        let memory = MemoryEngine(players: multipeer.roster, difficulty: settings.difficulty)
+        memory.onChange = { [weak self] in self?.broadcastMemory() }
+        return memory
+    }
+
+    private func broadcastMemory() {
+        guard isHost, let memory else { return }
+        sequence += 1
+        multipeer.send(.memoryState(memory.snapshot(matchId: matchId, sequence: sequence)), reliable: true)
     }
 
     // MARK: - Cliente
 
     func rejoin() {
-        guard canRejoin, let snapshot = lastSnapshot else { return }
+        guard canRejoin else { return }
         dismissedMatchId = nil
-        show(snapshot)
+        if let memorySnapshot = lastMemorySnapshot, memorySnapshot.matchId == remoteMatchId {
+            showMemory(memorySnapshot)
+        } else if let snapshot = lastSnapshot {
+            show(snapshot)
+        }
     }
 
     // MARK: - Pacotes
@@ -105,9 +142,39 @@ final class MatchController {
         case .stateUpdate(let snapshot):
             guard !isHost else { return }
             apply(snapshot)
+        case .memoryFlip(let playerId, let tileId):
+            guard isHost, let memory, multipeer.playerId(for: peer) == playerId else { return }
+            memory.remoteFlip(tileId, by: playerId)
+        case .memoryState(let snapshot):
+            guard !isHost else { return }
+            applyMemory(snapshot)
         case .chat, .hello:
             break
         }
+    }
+
+    private func applyMemory(_ snapshot: MemorySnapshot) {
+        // Host manda a memória com entrega garantida e em ordem; ainda assim, descarta foto velha.
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastMemorySnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showMemory(snapshot)
+    }
+
+    private func showMemory(_ snapshot: MemorySnapshot) {
+        if memory == nil {
+            let mirror = MemoryEngine(players: [], isMirror: true)
+            mirror.onFlipRequest = { [weak self] tileId in
+                guard let self else { return }
+                self.multipeer.send(.memoryFlip(playerId: self.localPlayerId, tileId: tileId))
+            }
+            memory = mirror
+        }
+        memory?.apply(snapshot)
     }
 
     private func apply(_ snapshot: MatchSnapshot) {
@@ -119,8 +186,12 @@ final class MatchController {
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
             engine = nil
+            memory = nil
+            lastMemorySnapshot = nil
             return
         }
+        memory = nil
+        lastMemorySnapshot = nil
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         show(snapshot)
@@ -184,6 +255,14 @@ final class MatchController {
     /// Host: alguém entrou, saiu ou se apresentou.
     private func rosterChanged() {
         guard isHost else { return }
+        if let memory, memory.phase != .lobby {
+            let present = Set(multipeer.roster.map(\.id))
+            for player in memory.players where !present.contains(player.id) {
+                memory.removePlayer(player.id)
+            }
+            broadcastMemory()
+            return
+        }
         guard let engine, engine.phase != .lobby else {
             broadcastLobby()
             return
@@ -198,6 +277,8 @@ final class MatchController {
 
     private func reset() {
         engine = nil
+        memory = nil
+        lastMemorySnapshot = nil
         remoteMatchId = nil
         matchId = 0
         sequence = 0
