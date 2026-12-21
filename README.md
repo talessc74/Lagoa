@@ -29,15 +29,17 @@ rode `npm install` e depois `npm run governance:install`.
 
 Projeto SwiftUI em `LagoaParty.xcodeproj` (iOS 17+, Xcode 16+, só paisagem).
 O plano de construção completo está no blueprint do projeto; hoje o app cobre a
-**Etapa 1**: modelos de dados e rede local com chat.
+**Etapa 1** (modelos de dados e rede local com chat) e a **Etapa 2** (motor do jogo
+e lagoa, em modo local).
 
 ```
 LagoaParty/
   App/        LagoaPartyApp.swift, Info.plist (rede local + _lagoagame._tcp)
   Models/     GameModels.swift
-  Services/   MultipeerManager.swift
-  Views/      LobbyView.swift, Components/ChatSidebarView.swift
-LagoaPartyTests/  testes dos pacotes de rede
+  Services/   MultipeerManager.swift, GameEngine.swift
+  Views/      LobbyView.swift, GameArenaView.swift
+              Components/ChatSidebarView.swift, PondCanvasView.swift, TopHUDView.swift
+LagoaPartyTests/  testes dos pacotes de rede e do motor do jogo
 ```
 
 Como testar o chat em 2 aparelhos:
@@ -46,5 +48,19 @@ Como testar o chat em 2 aparelhos:
 2. Na primeira vez, aceite o pedido de **Rede Local** em cada aparelho.
 3. Em um aparelho toque em **Criar sala**; no outro, **Entrar em sala** e escolha a sala.
 4. Troque mensagens (texto ou botões rápidos). Se a mensagem chegou nos dois lados, a rede está pronta.
+
+Como testar o jogo sozinho (Etapa 2): no lobby, toque em **Treinar sozinho**.
+Regras desta etapa:
+
+- Toque numa folha dentro do círculo tracejado para pular. Folha longe demais ou
+  **ocupada por outro sapo** não gasta o pulo (o sapo só treme).
+- Pouso vale 10 pontos, +15 se o toque foi no centro da folha, +100 com vaga-lume.
+  Pulos em menos de 3,5 s sobem o combo (x2 até x10), que multiplica os pontos.
+  Voltar para a folha de onde acabou de sair não pontua.
+- **Folhas novas surgem durante a partida**; as amarelas rachadas afundam 1,2 s
+  depois do pouso (0,9 s na reta final). Quem cai na água perde o combo e volta
+  numa folha livre depois de 1 s.
+- Fases: Calmaria (1º terço), Correnteza (folhas balançam de lado) e Reta final
+  (2 vaga-lumes ao mesmo tempo).
 
 Testes: `xcodebuild test -scheme LagoaParty -destination 'platform=iOS Simulator,name=iPhone 16'`.
