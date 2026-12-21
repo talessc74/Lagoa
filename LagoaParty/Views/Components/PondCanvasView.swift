@@ -106,7 +106,7 @@ private struct PondSnapshot: Sendable {
         }
         jumpProgress = progress
         localReach = engine.reach(for: localPlayerId)
-        effectLifetime = engine.effectLifetime
+        effectLifetime = engine.config.effectLifetime
     }
 
     func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
