@@ -156,6 +156,26 @@ struct GameEngineTests {
         #expect(engine.stats["a"]?.fireflies == 1)
     }
 
+    @Test func fireflyArrivesOnItsOwnEvenWithoutNewPads() {
+        let engine = lineEngine()
+        engine.advance(by: engine.config.fireflyFirstAt - 0.1)
+        #expect(engine.pads.allSatisfy { !$0.hasFirefly })
+        engine.advance(by: 0.2)
+        let lit = engine.pads.filter(\.hasFirefly)
+        #expect(lit.count == 1)
+        // Nunca na folha onde o sapo está.
+        #expect(lit.first?.id != engine.player("a")?.currentPadId)
+        #expect(lit.first?.type == .golden)
+    }
+
+    @Test func fireflyRhythmSpeedsUpByStage() {
+        let config = GameConfig()
+        #expect(config.fireflyInterval(in: .calm) > config.fireflyInterval(in: .current))
+        #expect(config.fireflyInterval(in: .current) > config.fireflyInterval(in: .finalStretch))
+        #expect(config.maxFireflies(in: .finalStretch) == 2)
+        #expect(config.maxFireflies(in: .calm) == 1)
+    }
+
     @Test func fireflyFliesAwayAfterItsLifetime() {
         let engine = GameEngine(players: [frog("a")], config: Self.quiet, seed: 1)
         engine.start(pads: [pad(0, 0.3, 0.5), pad(1, 0.4, 0.5, .golden, firefly: true)], startPadIds: [0])

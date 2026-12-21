@@ -40,6 +40,15 @@ struct GameConfig: Equatable {
     var spawnInterval: TimeInterval = 2.0
     var initialPadCount = 11
     var maxPadCount = 16
+    /// Vaga-lumes (+100). Ajuste aqui: quando o primeiro aparece, de quanto em
+    /// quanto tempo vem outro em cada fase, quantos ao mesmo tempo e quanto duram.
+    var fireflyFirstAt: TimeInterval = 5
+    var fireflyIntervalCalm: TimeInterval = 15
+    var fireflyIntervalCurrent: TimeInterval = 11
+    var fireflyIntervalFinal: TimeInterval = 7
+    var fireflyMaxCalm = 1
+    var fireflyMaxCurrent = 1
+    var fireflyMaxFinal = 2
     var fireflyLifetime: TimeInterval = 8
     /// Deslocamento lateral máximo da correnteza (fração da largura).
     var driftAmplitude: CGFloat = 0.025
@@ -55,6 +64,22 @@ struct GameConfig: Equatable {
 }
 
 extension GameConfig {
+    func fireflyInterval(in stage: MatchStage) -> TimeInterval {
+        switch stage {
+        case .calm: return fireflyIntervalCalm
+        case .current: return fireflyIntervalCurrent
+        case .finalStretch: return fireflyIntervalFinal
+        }
+    }
+
+    func maxFireflies(in stage: MatchStage) -> Int {
+        switch stage {
+        case .calm: return fireflyMaxCalm
+        case .current: return fireflyMaxCurrent
+        case .finalStretch: return fireflyMaxFinal
+        }
+    }
+
     /// O que o anfitrião escolheu no lobby vira regra do motor.
     init(settings: MatchSettings) {
         self.init()
@@ -206,6 +231,7 @@ final class GameEngine: Identifiable {
     @ObservationIgnored private var nextPadId = 0
     @ObservationIgnored private var nextEffectId = 0
     @ObservationIgnored private var nextSpawnAt: TimeInterval = 0
+    @ObservationIgnored private var nextFireflyAt: TimeInterval = 0
     @ObservationIgnored private var currentStartedAt: TimeInterval?
     /// Espelho: efeitos criados aqui (toque na água, tremida) têm id negativo
     /// para não colidir com os do host.
@@ -512,6 +538,7 @@ final class GameEngine: Identifiable {
         recoverFromSplash()
         expireCombos()
         spawnIfDue()
+        releaseFireflyIfDue()
         effects.removeAll { clock - $0.start > config.effectLifetime }
         if clock >= config.duration { finish() }
     }
@@ -754,16 +781,26 @@ final class GameEngine: Identifiable {
         return Double.random(in: 0..<1, using: &rng) < config.giantChance
     }
 
+    /// Vaga-lume pousa numa folha comum livre, num ritmo que acelera a cada fase.
+    /// Não depende de folha nova nascer (a lagoa cheia não fica sem vaga-lume).
+    private func releaseFireflyIfDue() {
+        guard clock >= nextFireflyAt else { return }
+        guard pads.filter(\.hasFirefly).count < config.maxFireflies(in: stage) else { return }
+        let free = pads.filter {
+            $0.type == .normal && !$0.hasFirefly && sinkDeadlines[$0.id] == nil
+                && !players.contains { player in !player.isInWater && player.currentPadId == $0.id }
+        }
+        guard let pick = free.randomElement(using: &rng),
+              let index = pads.firstIndex(where: { $0.id == pick.id }) else { return }
+        pads[index].type = .golden
+        pads[index].hasFirefly = true
+        fireflyDeadlines[pick.id] = clock + config.fireflyLifetime
+        nextFireflyAt = clock + config.fireflyInterval(in: stage)
+        addEffect(.ripple, at: pick.position)
+    }
+
     private func decorate(_ pad: LilyPad) -> LilyPad {
         var pad = pad
-        let fireflies = pads.filter(\.hasFirefly).count
-        let wantedFireflies = stage == .finalStretch ? 2 : 1
-        let roll = Double.random(in: 0..<1, using: &rng)
-        if fireflies < wantedFireflies, stage == .finalStretch || roll < 0.15 {
-            pad.type = .golden
-            pad.hasFirefly = true
-            return pad
-        }
         let unstableChance = (stage == .calm ? 0.12 : 0.25) * config.unstableRate
         let typeRoll = Double.random(in: 0..<1, using: &rng)
         if typeRoll < unstableChance {
@@ -804,6 +841,7 @@ final class GameEngine: Identifiable {
         splashUntil = [:]
         nextPadId = 0
         nextSpawnAt = config.spawnInterval
+        nextFireflyAt = config.fireflyFirstAt
         currentStartedAt = nil
         lastNow = nil
         revision += 1
