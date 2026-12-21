@@ -23,7 +23,7 @@ final class SoundManager {
     static let shared = SoundManager()
 
     static let effectsVolume: Float = 0.9
-    static let ambientVolume: Float = 0.32
+    static let ambientVolume: Float = 0.16
 
     private let engine = AVAudioEngine()
     private let ambientPlayer = AVAudioPlayerNode()
@@ -34,6 +34,7 @@ final class SoundManager {
     private let format = AVAudioFormat(standardFormatWithSampleRate: SoundSynth.sampleRate, channels: 1)!
     private var isSetUp = false
     private var wantsAmbient = false
+    private var isMakingAmbient = false
     private var observers: [NSObjectProtocol] = []
     private let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "som")
 
@@ -56,8 +57,20 @@ final class SoundManager {
             return
         }
         guard startIfNeeded(), !ambientPlayer.isPlaying else { return }
-        if ambientBuffer == nil { ambientBuffer = makeBuffer(SoundSynth.ambientWater()) }
-        guard let ambientBuffer else { return }
+        guard let ambientBuffer else {
+            // 16 s de lagoa demoram um pouco para sintetizar: fora da tela principal.
+            guard !isMakingAmbient else { return }
+            isMakingAmbient = true
+            Task.detached(priority: .utility) {
+                let samples = SoundSynth.ambientPond()
+                await MainActor.run {
+                    self.ambientBuffer = self.makeBuffer(samples)
+                    self.isMakingAmbient = false
+                    self.setAmbient(self.wantsAmbient)
+                }
+            }
+            return
+        }
         ambientPlayer.scheduleBuffer(ambientBuffer, at: nil, options: .loops)
         ambientPlayer.play()
     }

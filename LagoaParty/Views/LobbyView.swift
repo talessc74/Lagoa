@@ -25,6 +25,12 @@ struct LobbyView: View {
                 identityForm
             }
         }
+        // Som do chat (aqui, uma vez só, vale para o lobby e para a arena).
+        .onChange(of: multipeer.messages.last?.id) { _, id in
+            guard id != nil, let message = multipeer.messages.last, !message.isSystemEvent else { return }
+            let mine = message.senderName == multipeer.localName
+            SoundManager.shared.play(mine ? .messageSent : .messageReceived)
+        }
         .fullScreenCover(item: arenaEngine) { engine in
             if engine === practiceEngine {
                 GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {

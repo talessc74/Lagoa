@@ -26,6 +26,7 @@ struct SoundSynthTests {
     static let allEffects: [SoundEffect] = [
         .jump, .boing, .land(combo: 1), .land(combo: 10), .centerLand(combo: 3), .firefly, .splash,
         .blocked, .drip, .wobble, .tick(final: false), .tick(final: true), .stageChime, .fanfare, .twinkle, .start,
+        .messageSent, .messageReceived,
     ]
 
     @Test(arguments: allEffects)
@@ -45,12 +46,24 @@ struct SoundSynthTests {
         #expect(SoundSynth.samples(for: .splash) == SoundSynth.samples(for: .splash))
     }
 
-    @Test func aguaAmbienteFechaOLoopSemSalto() {
-        let loop = SoundSynth.ambientWater(duration: 2)
-        #expect(loop.count == Int(2 * SoundSynth.sampleRate))
+    @Test func fundoDaLagoaFechaOLoopSemSaltoEFicaBaixinho() {
+        let loop = SoundSynth.ambientPond(duration: 4)
+        #expect(loop.count == Int(4 * SoundSynth.sampleRate))
         let jump = abs((loop.first ?? 0) - (loop.last ?? 0))
         #expect(jump < 0.05)
-        #expect((loop.map(abs).max() ?? 0) > 0.1)
+        let peak = loop.map(abs).max() ?? 0
+        #expect(peak > 0.05)
+        #expect(peak < 0.8)
+        #expect(loop.allSatisfy { $0.isFinite })
+    }
+
+    @Test func coaxarPulsa() {
+        let croak = SoundSynth.croak(pitch: 200, pulses: 4)
+        #expect(!croak.isEmpty)
+        // Entre um pulso e outro o som quase some.
+        let gap = Int(SoundSynth.sampleRate / 28)
+        #expect(abs(croak[gap]) < 0.05)
+        #expect((croak.map(abs).max() ?? 0) > 0.9)
     }
 }
 

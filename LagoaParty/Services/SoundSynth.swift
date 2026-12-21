@@ -41,6 +41,10 @@ enum SoundEffect: Hashable {
     case fanfare
     case twinkle
     case start
+    /// Chat: mensagem que eu mandei.
+    case messageSent
+    /// Chat: mensagem que chegou de outro irmão.
+    case messageReceived
 }
 
 /// Síntese simples em PCM mono (Float, -1…1): senoides com parciais,
@@ -101,35 +105,100 @@ enum SoundSynth {
             return normalized(arpeggio([15, 17], spacing: 0.08, duration: 0.35, decay: 10, partials: bell), peak: 0.3)
         case .start:
             return normalized(arpeggio([5, 10], spacing: 0.1, duration: 0.4, decay: 8, partials: marimba), peak: 0.5)
+        case .messageSent:
+            // "Fiu" subindo: a mensagem saiu.
+            return normalized(tone(f(9, Pentatonic.root), to: f(12, Pentatonic.root), duration: 0.12, decay: 20, partials: pure), peak: 0.3)
+        case .messageReceived:
+            // Bolhinha dupla descendo: chegou mensagem.
+            return normalized(arpeggio([14, 12], spacing: 0.08, duration: 0.25, decay: 14, partials: bell), peak: 0.35)
         }
     }
 
-    /// Som ambiente de água: ruído grave que "respira" devagar e algumas gotas.
-    /// Fecha em loop sem emenda (o fim se mistura com o começo).
-    static func ambientWater(duration: Double = 8) -> [Float] {
+    /// Fundo da lagoa: água bem suave (grave, quase sem chiado), sapinhos
+    /// coaxando de vez em quando e grilos ao longe. Fecha em loop sem emenda
+    /// (o fim se mistura com o começo).
+    static func ambientPond(duration: Double = 16) -> [Float] {
         let tail = 0.5
-        var out = noise(duration: duration + tail, cutoff: 450, decay: 0, seed: 11)
-        let count = out.count
-        for index in 0..<count {
+        let total = duration + tail
+        // Dois filtros seguidos deixam só o "marulho" grave.
+        var water = noise(duration: total, cutoff: 260, decay: 0, seed: 11)
+        water = lowpass(water, cutoff: 320)
+        for index in water.indices {
             let t = Double(index) / sampleRate
             // Ciclos inteiros dentro do loop, para não ter salto na emenda.
-            let swell = 0.65 + 0.2 * sin(2 * .pi * t / duration) + 0.15 * sin(2 * .pi * 3 * t / duration + 1.3)
-            out[index] *= Float(swell)
+            let swell = 0.6 + 0.25 * sin(2 * .pi * 2 * t / duration) + 0.15 * sin(2 * .pi * 5 * t / duration + 1.3)
+            water[index] *= Float(swell)
         }
-        out = normalized(out, peak: 0.5)
+        var out = normalized(water, peak: 0.25)
+
         var rng = SeededGenerator(seed: 23)
-        for _ in 0..<6 {
+        // Gotinhas.
+        for _ in 0..<5 {
             let at = Double.random(in: 0.2...(duration - 1), using: &rng)
             let step = Int.random(in: 15...19, using: &rng)
-            mix(tone(Pentatonic.frequency(step: step), duration: 0.3, decay: 18, partials: bell), into: &out, at: at, gain: 0.12)
+            mix(tone(Pentatonic.frequency(step: step), duration: 0.3, decay: 18, partials: bell), into: &out, at: at, gain: 0.06)
         }
+        // Sapinhos: alguns "croc" e "cro-croc" em alturas diferentes.
+        var at = 0.8
+        while at < duration - 1 {
+            let pitch = Double.random(in: 150...260, using: &rng)
+            let double = Bool.random(using: &rng)
+            mix(croak(pitch: pitch, pulses: Int.random(in: 3...5, using: &rng)), into: &out, at: at, gain: 0.45)
+            if double {
+                mix(croak(pitch: pitch * 1.12, pulses: 3), into: &out, at: at + 0.32, gain: 0.35)
+            }
+            at += Double.random(in: 1.6...3.4, using: &rng)
+        }
+        // Grilos ao longe: trinados curtos e agudos, bem baixinhos.
+        var chirpAt = 0.3
+        while chirpAt < duration - 0.5 {
+            mix(chirp(frequency: 4_200 + Double.random(in: -150...150, using: &rng)), into: &out, at: chirpAt, gain: 0.05)
+            chirpAt += Double.random(in: 0.55...1.1, using: &rng)
+        }
+
         let loopLength = Int(duration * sampleRate)
-        let fade = count - loopLength
+        if out.count < loopLength + Int(tail * sampleRate) {
+            out.append(contentsOf: [Float](repeating: 0, count: loopLength + Int(tail * sampleRate) - out.count))
+        }
+        let fade = Int(tail * sampleRate)
         for index in 0..<fade {
             let w = Float(index) / Float(fade)
             out[index] = out[index] * w + out[loopLength + index] * (1 - w)
         }
         return Array(out[0..<loopLength])
+    }
+
+    /// Coaxar: tom grave e "rouco" (vários harmônicos) que pulsa rápido.
+    static func croak(pitch: Double, pulses: Int) -> [Float] {
+        let pulseRate = 28.0
+        let duration = Double(pulses) / pulseRate + 0.03
+        let partials = (1...6).map { Partial(ratio: Double($0), amplitude: 1 / Double($0)) }
+        var out = tone(pitch, to: pitch * 0.92, duration: duration, attack: 0.01, decay: 2, partials: partials)
+        for index in out.indices {
+            let t = Double(index) / sampleRate
+            let pulse = max(0, sin(.pi * pulseRate * t))
+            out[index] *= Float(pulse * pulse)
+        }
+        return normalized(out, peak: 1)
+    }
+
+    /// Grilo: 3 pulsos agudos bem curtinhos.
+    static func chirp(frequency: Double) -> [Float] {
+        var out: [Float] = []
+        for index in 0..<3 {
+            mix(tone(frequency, duration: 0.018, attack: 0.002, decay: 60, partials: pure), into: &out, at: Double(index) * 0.032, gain: 1)
+        }
+        return out
+    }
+
+    /// Passa-baixa de um polo (deixa o som mais abafado).
+    static func lowpass(_ samples: [Float], cutoff: Double) -> [Float] {
+        let a = Float(1 - exp(-2 * .pi * cutoff / sampleRate))
+        var y: Float = 0
+        return samples.map { x in
+            y += a * (x - y)
+            return y
+        }
     }
 
     // MARK: Peças
