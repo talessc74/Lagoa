@@ -4,6 +4,7 @@ import Testing
 
 /// Regras que todo jogo precisa cumprir para aparecer na tela de escolha.
 /// Valem sozinhas para jogos novos, porque percorrem `GameMode.allCases`.
+@MainActor
 struct GameCatalogTests {
     @Test(arguments: GameMode.allCases)
     func todoJogoTemTextosCurtos(game: GameMode) {
