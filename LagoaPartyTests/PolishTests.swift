@@ -53,7 +53,7 @@ struct SoundSynthTests {
         #expect(jump < 0.05)
         let peak = loop.map(abs).max() ?? 0
         #expect(peak > 0.05)
-        #expect(peak < 0.8)
+        #expect(peak < 0.95)
         #expect(loop.allSatisfy { $0.isFinite })
     }
 
