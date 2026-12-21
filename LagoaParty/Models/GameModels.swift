@@ -11,6 +11,15 @@ enum GamePhase: String, Codable {
 
 // MARK: - Jogador
 
+/// Id longo demais ou vazio não entra na sala.
+enum PlayerID {
+    static let maxLength = 64
+
+    static func isValid(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= maxLength
+    }
+}
+
 struct PlayerState: Identifiable, Codable, Equatable {
     let id: String
     var name: String
@@ -39,6 +48,11 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
         case .solar: return "Amarelo Solar"
         case .neon: return "Roxo Neon"
         }
+    }
+
+    /// A cor escolhida, ou a padrão se o texto não for uma das cores do jogo.
+    static func validatedHex(_ hex: String) -> String {
+        allCases.first { $0.hex == hex }?.hex ?? FrogColor.esmeralda.hex
     }
 
     var hex: String {
@@ -105,20 +119,61 @@ struct ChatMessage: Identifiable, Codable, Equatable {
 
 // MARK: - Rede
 
+/// Foto completa da partida que o host transmite. O cliente desenha a lagoa
+/// só a partir disto: nada de pontuação, tempo ou folha é decidido no cliente.
+struct MatchSnapshot: Codable, Equatable {
+    /// Número da rodada; muda a cada "Iniciar" ou "Jogar de novo".
+    var matchId: Int
+    /// Cresce a cada envio do host. O cliente descarta fotos mais velhas
+    /// (o envio contínuo não garante ordem de chegada).
+    var sequence: Int
+    var phase: GamePhase
+    var isPaused: Bool
+    /// Relógio do jogo no host, em segundos desde o início da rodada.
+    var clock: TimeInterval
+    var duration: TimeInterval
+    var players: [PlayerState]
+    var pads: [LilyPad]
+    var jumps: [String: Jump]
+    var padBirth: [Int: TimeInterval]
+    var sinkDeadlines: [Int: TimeInterval]
+    var effects: [PondEffect]
+    var stats: [String: PlayerStats]
+
+    /// Segundos inteiros para o cronômetro.
+    var timeRemaining: Int { Int(max(0, duration - clock).rounded(.up)) }
+
+    /// Sala de espera: só a lista de jogadores.
+    static func lobby(matchId: Int, sequence: Int, players: [PlayerState]) -> MatchSnapshot {
+        MatchSnapshot(
+            matchId: matchId, sequence: sequence, phase: .lobby, isPaused: false,
+            clock: 0, duration: 0, players: players, pads: [], jumps: [:],
+            padBirth: [:], sinkDeadlines: [:], effects: [], stats: [:]
+        )
+    }
+}
+
 /// Tudo o que trafega na rede via Multipeer Connectivity.
 enum NetworkPacket: Codable, Equatable {
-    case stateUpdate(phase: GamePhase, timeRemaining: Int, players: [PlayerState], pads: [LilyPad])
-    case playerJump(playerId: String, targetPadId: Int)
+    /// Host → clientes: estado da partida (~16 vezes por segundo).
+    case stateUpdate(MatchSnapshot)
+    /// Cliente → host: "quero pular nesta folha". `aimOffset` é onde o dedo
+    /// tocou em relação ao centro da folha (vale para o bônus de centro).
+    case playerJump(playerId: String, targetPadId: Int, aimOffset: CGPoint)
     case chat(ChatMessage)
+    /// Host → clientes: uma rodada nova vai começar.
     case startGame
+    /// Cliente → host, logo ao entrar: quem é este jogador.
+    case hello(playerId: String, colorHex: String)
 }
 
 extension NetworkPacket {
-    /// Tamanho máximo aceito para um pacote recebido. Um stateUpdate com 4 jogadores
-    /// e dezenas de folhas fica bem abaixo disso.
+    /// Tamanho máximo aceito para um pacote recebido. Um stateUpdate com 4 jogadores,
+    /// 18 folhas e os efeitos do momento fica na casa de poucos KB.
     static let maxPayloadBytes = 64 * 1024
 
     /// `stateUpdate` contínuo pode ir sem garantia de entrega; o resto precisa chegar.
+    /// Mudanças de fase e pausa o host manda com entrega garantida (ver MatchController).
     var requiresReliableDelivery: Bool {
         if case .stateUpdate = self { return false }
         return true
@@ -129,14 +184,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump: return true
+            case .chat, .playerJump, .hello: return true
             case .stateUpdate, .startGame: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
         case .chat, .stateUpdate, .startGame: return true
-        case .playerJump: return false
+        case .playerJump, .hello: return false
         }
     }
 

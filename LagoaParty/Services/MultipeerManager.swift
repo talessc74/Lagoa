@@ -3,8 +3,8 @@ import MultipeerConnectivity
 import Observation
 
 /// Conecta até 4 aparelhos na mesma rede local, no modelo host-authoritative:
-/// o host anuncia a sala e retransmite o chat; os clientes procuram, entram e
-/// conversam só com o host.
+/// o host anuncia a sala, guarda a lista de jogadores e retransmite o chat;
+/// os clientes procuram, entram, se apresentam (`hello`) e conversam só com o host.
 @MainActor
 @Observable
 final class MultipeerManager: NSObject {
@@ -46,9 +46,21 @@ final class MultipeerManager: NSObject {
     private(set) var messages: [ChatMessage] = []
     private(set) var localName = ""
     private(set) var localColorHex = FrogColor.esmeralda.hex
+    /// Id deste jogador na partida. Muda a cada abertura do app.
+    let localPlayerId = UUID().uuidString
+    /// Quem está na sala, com o jogador local primeiro no host.
+    /// No cliente, vem da última foto (`stateUpdate`) do host.
+    private(set) var roster: [PlayerState] = []
 
-    /// Pacotes de jogo (pulo, estado, início) para o GameEngine das próximas etapas.
+    /// Pacotes de jogo (pulo, estado, início) para o MatchController.
     @ObservationIgnored var onGamePacket: ((NetworkPacket, MCPeerID) -> Void)?
+    /// Host: a lista de jogadores mudou (entrou, saiu, se apresentou).
+    @ObservationIgnored var onRosterChanged: (() -> Void)?
+    /// A sala acabou para este aparelho (saiu, ou o host sumiu).
+    @ObservationIgnored var onRoomClosed: (() -> Void)?
+
+    /// Host: id de jogador de cada cliente, vindo do `hello`.
+    @ObservationIgnored private var peerPlayers: [MCPeerID: PlayerState] = [:]
 
     // MARK: Multipeer
 
@@ -65,9 +77,9 @@ final class MultipeerManager: NSObject {
         }
     }
 
-    /// Nomes de todos na sala, com o jogador local primeiro.
-    var playerNames: [String] {
-        [localName] + connectedPeers.map(\.displayName)
+    /// Host: o jogador que fala por este aparelho, se ele já se apresentou.
+    func playerId(for peer: MCPeerID) -> String? {
+        peerPlayers[peer]?.id
     }
 
     // MARK: - Ações
@@ -86,6 +98,7 @@ final class MultipeerManager: NSObject {
         advertiser.delegate = self
         advertiser.startAdvertisingPeer()
         self.advertiser = advertiser
+        rebuildHostRoster()
         messages.append(.system("Sala criada. Esperando os irmãos entrarem…"))
     }
 
@@ -109,6 +122,7 @@ final class MultipeerManager: NSObject {
     }
 
     func leave() {
+        let wasInRoom = role != .idle
         advertiser?.stopAdvertisingPeer()
         browser?.stopBrowsingForPeers()
         session?.disconnect()
@@ -121,6 +135,9 @@ final class MultipeerManager: NSObject {
         connectedPeers = []
         discoveredRooms = []
         messages = []
+        roster = []
+        peerPlayers = [:]
+        if wasInRoom { onRoomClosed?() }
     }
 
     func sendChat(_ rawText: String) {
@@ -132,8 +149,17 @@ final class MultipeerManager: NSObject {
     }
 
     /// Envia um pacote de jogo. O host manda para todos; o cliente, só para o host.
-    func send(_ packet: NetworkPacket) {
-        send(packet, to: connectedPeers)
+    /// `reliable` força o modo de entrega (ex.: foto de fim de partida).
+    func send(_ packet: NetworkPacket, reliable: Bool? = nil) {
+        send(packet, to: connectedPeers, reliable: reliable)
+    }
+
+    /// Cliente: atualiza a lista de jogadores a partir da foto do host.
+    func updateRoster(from snapshot: MatchSnapshot) {
+        guard role == .client else { return }
+        roster = snapshot.players.map {
+            PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex)
+        }
     }
 
     // MARK: - Internos
@@ -151,11 +177,12 @@ final class MultipeerManager: NSObject {
         return peer
     }
 
-    private func send(_ packet: NetworkPacket, to peers: [MCPeerID]) {
+    private func send(_ packet: NetworkPacket, to peers: [MCPeerID], reliable: Bool? = nil) {
         guard let session, !peers.isEmpty else { return }
         do {
             let data = try packet.encoded()
-            try session.send(data, toPeers: peers, with: packet.requiresReliableDelivery ? .reliable : .unreliable)
+            let isReliable = reliable ?? packet.requiresReliableDelivery
+            try session.send(data, toPeers: peers, with: isReliable ? .reliable : .unreliable)
         } catch {
             messages.append(.system("Não consegui enviar: \(error.localizedDescription)"))
         }
@@ -169,6 +196,8 @@ final class MultipeerManager: NSObject {
             if role == .client, peer == hostPeerID {
                 status = .connected(hostName: peer.displayName)
                 browser?.stopBrowsingForPeers()
+                roster = [PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex)]
+                send(.hello(playerId: localPlayerId, colorHex: localColorHex), to: [peer])
             }
             if role == .host {
                 announce("\(peer.displayName) entrou na sala")
@@ -181,8 +210,12 @@ final class MultipeerManager: NSObject {
                 status = wasConnected
                     ? .failed("A sala foi fechada ou a conexão caiu.")
                     : .failed("Não deu para entrar na sala. Tente de novo.")
+                roster = []
                 browser?.startBrowsingForPeers()
+                if wasConnected { onRoomClosed?() }
             } else if role == .host, wasConnected {
+                peerPlayers[peer] = nil
+                rebuildHostRoster()
                 announce("\(peer.displayName) saiu da sala")
             }
         case .connecting:
@@ -229,9 +262,38 @@ final class MultipeerManager: NSObject {
                 )
                 messages.append(message)
             }
-        case .stateUpdate, .playerJump, .startGame:
+        case .hello(let playerId, let colorHex):
+            registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex)
+        case .stateUpdate(let snapshot):
+            updateRoster(from: snapshot)
+            onGamePacket?(packet, peer)
+        case .playerJump, .startGame:
             onGamePacket?(packet, peer)
         }
+    }
+
+    /// Host: o cliente disse quem é. O nome vem do próprio aparelho conectado
+    /// (o mesmo que assina o chat) e a cor precisa ser uma das do jogo.
+    private func registerPlayer(peer: MCPeerID, playerId: String, colorHex: String) {
+        guard role == .host, PlayerID.isValid(playerId) else { return }
+        let takenByOther = playerId == localPlayerId
+            || peerPlayers.contains { $0.key != peer && $0.value.id == playerId }
+        // Um aparelho não troca de id no meio da sala.
+        guard !takenByOther, peerPlayers[peer] == nil || peerPlayers[peer]?.id == playerId else { return }
+        peerPlayers[peer] = PlayerState(
+            id: playerId,
+            name: Self.sanitizedName(peer.displayName),
+            colorHex: FrogColor.validatedHex(colorHex)
+        )
+        rebuildHostRoster()
+    }
+
+    /// Host: ele mesmo primeiro, depois os clientes na ordem em que entraram.
+    private func rebuildHostRoster() {
+        guard role == .host else { return }
+        let me = PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex)
+        roster = [me] + connectedPeers.compactMap { peerPlayers[$0] }
+        onRosterChanged?()
     }
 
     private func handleInvitation(from peer: MCPeerID, reply: @escaping (Bool, MCSession?) -> Void) {

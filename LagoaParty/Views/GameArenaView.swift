@@ -6,6 +6,9 @@ struct GameArenaView: View {
     @Environment(MultipeerManager.self) private var multipeer
     let engine: GameEngine
     let localPlayerId: String
+    /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
+    /// No cliente (motor espelho) quem recomeça é o host.
+    var onRestart: (() -> Void)? = nil
     let onExit: () -> Void
 
     var body: some View {
@@ -22,7 +25,7 @@ struct GameArenaView: View {
         }
         .background(Palette.cream.ignoresSafeArea())
         .onAppear {
-            if engine.phase != .playing { engine.start() }
+            if !engine.isMirror, engine.phase != .playing { engine.start() }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -36,8 +39,8 @@ struct GameArenaView: View {
                 TopHUDView(engine: engine, localPlayerId: localPlayerId, onExit: onExit)
                     .padding(10)
                 Spacer()
-                if showsHint {
-                    Text("Toque numa folha dentro do círculo para pular")
+                if let hint {
+                    Text(hint)
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.cream)
                         .padding(.horizontal, 18)
@@ -48,7 +51,7 @@ struct GameArenaView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .animation(.easeOut(duration: 0.3), value: showsHint)
+            .animation(.easeOut(duration: 0.3), value: hint)
 
             if engine.isPaused { pauseOverlay }
             if engine.phase == .finished { finishedOverlay }
@@ -58,17 +61,23 @@ struct GameArenaView: View {
         .shadow(color: Palette.woodDark, radius: 0, y: 5)
     }
 
-    /// A dica some no primeiro pulo.
-    private var showsHint: Bool {
-        engine.phase == .playing && (engine.stats[localPlayerId]?.jumps ?? 0) == 0
+    /// A dica some no primeiro pulo. Quem entrou com a rodada andando só assiste.
+    private var hint: String? {
+        guard engine.phase == .playing, !engine.isPaused else { return nil }
+        guard engine.player(localPlayerId) != nil else {
+            return "Você está assistindo. Entra na próxima rodada!"
+        }
+        return (engine.stats[localPlayerId]?.jumps ?? 0) == 0 ? "Toque numa folha dentro do círculo para pular" : nil
     }
 
     // MARK: Pausa e fim
 
     private var pauseOverlay: some View {
-        OverlayCard(title: "Pausado") {
-            Button("Continuar") { engine.togglePause() }
-                .buttonStyle(ArenaButtonStyle(prominent: true))
+        OverlayCard(title: engine.isMirror ? "Pausado pelo host" : "Pausado") {
+            if !engine.isMirror {
+                Button("Continuar") { engine.togglePause() }
+                    .buttonStyle(ArenaButtonStyle(prominent: true))
+            }
             Button("Sair da partida", action: onExit)
                 .buttonStyle(ArenaButtonStyle(prominent: false))
         }
@@ -93,9 +102,18 @@ struct GameArenaView: View {
                     .padding(.top, 4)
             }
             .frame(width: 300)
+            if engine.isMirror {
+                Text("Esperando o host começar outra rodada…")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.ink.opacity(0.75))
+            }
             HStack(spacing: 12) {
-                Button("Jogar de novo") { engine.start() }
+                if !engine.isMirror {
+                    Button("Jogar de novo") {
+                        if let onRestart { onRestart() } else { engine.start() }
+                    }
                     .buttonStyle(ArenaButtonStyle(prominent: true))
+                }
                 Button("Voltar ao lobby", action: onExit)
                     .buttonStyle(ArenaButtonStyle(prominent: false))
             }
