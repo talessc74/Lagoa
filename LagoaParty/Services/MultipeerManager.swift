@@ -1,5 +1,5 @@
 import Foundation
-import MultipeerConnectivity
+@preconcurrency import MultipeerConnectivity
 import Observation
 
 /// Conecta até 4 aparelhos na mesma rede local, no modelo host-authoritative:
