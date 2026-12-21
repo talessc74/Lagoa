@@ -57,10 +57,11 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
 
     var hex: String {
         switch self {
-        case .esmeralda: return "#2EAD5B"
-        case .ciano: return "#1FA9D6"
-        case .solar: return "#F2B705"
-        case .neon: return "#9B4DDB"
+        // Tokens frog.* do Design/DesignSystem.md (diferem também em luminosidade).
+        case .esmeralda: return "#3FA34D"
+        case .ciano: return "#2BA6C4"
+        case .solar: return "#F2B429"
+        case .neon: return "#9B5DE5"
         }
     }
 }

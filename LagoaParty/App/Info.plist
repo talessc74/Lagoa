@@ -8,5 +8,10 @@
 	<array>
 		<string>_lagoagame._tcp</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Baloo2-Variable.ttf</string>
+		<string>Nunito-Variable.ttf</string>
+	</array>
 </dict>
 </plist>

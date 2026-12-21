@@ -11,6 +11,16 @@ struct GameArenaView: View {
     var onRestart: (() -> Void)? = nil
     let onExit: () -> Void
 
+    @State private var feedback: GameFeedback
+
+    init(engine: GameEngine, localPlayerId: String, onRestart: (() -> Void)? = nil, onExit: @escaping () -> Void) {
+        self.engine = engine
+        self.localPlayerId = localPlayerId
+        self.onRestart = onRestart
+        self.onExit = onExit
+        _feedback = State(initialValue: GameFeedback(localPlayerId: localPlayerId))
+    }
+
     var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
@@ -24,16 +34,33 @@ struct GameArenaView: View {
             }
         }
         .background(Palette.cream.ignoresSafeArea())
+        .overlay {
+            if engine.phase == .finished {
+                results.transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: engine.phase)
         .onAppear {
             if !engine.isMirror, engine.phase != .playing { engine.start() }
+            Haptics.prepare()
+            feedback.update(with: engine)
         }
+        .onDisappear { feedback.stop() }
+        // O cliente recebe fim e pausa por foto do host, às vezes com o relógio parado.
+        .onChange(of: engine.phase) { feedback.update(with: engine) }
+        .onChange(of: engine.isPaused) { feedback.update(with: engine) }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 
     private var pond: some View {
         ZStack {
-            PondCanvasView(engine: engine, localPlayerId: localPlayerId)
+            PondCanvasView(
+                engine: engine,
+                localPlayerId: localPlayerId,
+                onFrame: { feedback.update(with: engine) },
+                onTap: { feedback.tapped($0) }
+            )
 
             VStack {
                 TopHUDView(engine: engine, localPlayerId: localPlayerId, onExit: onExit)
@@ -41,7 +68,7 @@ struct GameArenaView: View {
                 Spacer()
                 if let hint {
                     Text(hint)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(AppFont.body(15, weight: 700))
                         .foregroundStyle(Palette.cream)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
@@ -53,8 +80,7 @@ struct GameArenaView: View {
             }
             .animation(.easeOut(duration: 0.3), value: hint)
 
-            if engine.isPaused { pauseOverlay }
-            if engine.phase == .finished { finishedOverlay }
+            if engine.isPaused, engine.phase == .playing { pauseOverlay }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.wood, lineWidth: 12))
@@ -73,51 +99,85 @@ struct GameArenaView: View {
     // MARK: Pausa e fim
 
     private var pauseOverlay: some View {
-        OverlayCard(title: engine.isMirror ? "Pausado pelo host" : "Pausado") {
+        OverlayCard(title: engine.isMirror ? "Pausado pelo anfitrião" : "Pausado") {
+            FeedbackToggles()
             if !engine.isMirror {
                 Button("Continuar") { engine.togglePause() }
-                    .buttonStyle(ArenaButtonStyle(prominent: true))
+                    .buttonStyle(ToyButtonStyle(kind: .primary))
             }
             Button("Sair da partida", action: onExit)
-                .buttonStyle(ArenaButtonStyle(prominent: false))
+                .buttonStyle(ToyButtonStyle(kind: .secondary))
         }
     }
 
-    private var finishedOverlay: some View {
-        let ranking = engine.players.sorted { $0.score > $1.score }
-        let stats = engine.stats[localPlayerId] ?? PlayerStats()
-        return OverlayCard(title: "Fim de partida!") {
-            VStack(spacing: 6) {
-                ForEach(ranking) { player in
-                    HStack {
-                        Circle().fill(Color(hex: player.colorHex)).frame(width: 16, height: 16)
-                        Text(player.name).font(.system(size: 17, weight: .bold, design: .rounded))
-                        Spacer()
-                        Text("\(player.score) pts").font(.system(size: 17, weight: .heavy, design: .rounded)).monospacedDigit()
-                    }
-                }
-                Text("Maior combo x\(stats.bestCombo) · \(stats.centerLandings) no centro · \(stats.fireflies) vaga-lumes")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.ink.opacity(0.75))
-                    .padding(.top, 4)
-            }
-            .frame(width: 300)
-            if engine.isMirror {
-                Text("Esperando o host começar outra rodada…")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.ink.opacity(0.75))
-            }
-            HStack(spacing: 12) {
-                if !engine.isMirror {
-                    Button("Jogar de novo") {
-                        if let onRestart { onRestart() } else { engine.start() }
-                    }
-                    .buttonStyle(ArenaButtonStyle(prominent: true))
-                }
-                Button("Voltar ao lobby", action: onExit)
-                    .buttonStyle(ArenaButtonStyle(prominent: false))
-            }
+    private var results: some View {
+        let summary = RoundSummary(players: engine.players, stats: engine.stats)
+        let isTraining = !engine.isMirror && onRestart == nil
+        let playAgain: (() -> Void)? = engine.isMirror ? nil : {
+            if let onRestart { onRestart() } else { engine.start() }
         }
+        let note: String
+        if engine.isMirror {
+            note = "Esperando o anfitrião começar outra rodada…"
+        } else if isTraining {
+            note = "A lagoa recomeça do zero."
+        } else {
+            note = "Todo mundo continua na sala e o placar volta a zero."
+        }
+        return ResultsView(
+            summary: summary,
+            subtitle: subtitle(isTraining: isTraining),
+            localPlayerId: localPlayerId,
+            onPlayAgain: playAgain,
+            playAgainNote: note,
+            onBackToLobby: onExit
+        )
+    }
+
+    private func subtitle(isTraining: Bool) -> String {
+        let seconds = Int(engine.config.duration.rounded())
+        let duration = seconds % 60 == 0
+            ? (seconds == 60 ? "1 minuto" : "\(seconds / 60) minutos")
+            : "\(seconds) segundos"
+        if isTraining { return "Treino · \(duration)" }
+        let count = engine.players.count
+        return "\(count) \(count == 1 ? "jogador" : "jogadores") · \(duration)"
+    }
+}
+
+/// Liga e desliga som e vibração (fica guardado no aparelho).
+struct FeedbackToggles: View {
+    @AppStorage(AppSettings.soundKey) private var soundOn = true
+    @AppStorage(AppSettings.hapticsKey) private var hapticsOn = true
+
+    var body: some View {
+        ViewThatFits {
+            HStack(spacing: 10) { toggles }
+            VStack(spacing: 8) { toggles }
+        }
+        .onChange(of: soundOn) { SoundManager.shared.soundSettingChanged() }
+    }
+
+    @ViewBuilder
+    private var toggles: some View {
+        toggle(soundOn ? "Som ligado" : "Som desligado", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill", isOn: $soundOn)
+        toggle(hapticsOn ? "Vibração ligada" : "Vibração desligada", icon: hapticsOn ? "iphone.radiowaves.left.and.right" : "iphone.slash", isOn: $hapticsOn)
+    }
+
+    private func toggle(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label(title, systemImage: icon)
+                .font(AppFont.body(15, weight: 800))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(isOn.wrappedValue ? .white : Palette.sand, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
     }
 }
 
@@ -130,30 +190,16 @@ private struct OverlayCard<Content: View>: View {
             Color.black.opacity(0.35)
             VStack(spacing: 16) {
                 Text(title)
-                    .font(.system(size: 32, weight: .heavy, design: .rounded))
+                    .font(AppFont.display(32))
                     .foregroundStyle(Palette.ink)
                 content
             }
+            .frame(maxWidth: 380)
             .padding(28)
             .background(Palette.cream, in: RoundedRectangle(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28).stroke(Palette.wood, lineWidth: 4))
         }
         .transition(.opacity)
-    }
-}
-
-private struct ArenaButtonStyle: ButtonStyle {
-    let prominent: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 17, weight: .heavy, design: .rounded))
-            .foregroundStyle(prominent ? .white : Palette.ink)
-            .padding(.horizontal, 22)
-            .frame(minHeight: 48)
-            .background(prominent ? Palette.action : .white, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(prominent ? .clear : Color(hex: "#D9BC98"), lineWidth: 2))
-            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 

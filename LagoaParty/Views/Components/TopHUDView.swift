@@ -42,13 +42,13 @@ struct TopHUDView: View {
 
     private var stagePill: some View {
         Label(engine.stage.title, systemImage: "water.waves")
-            .font(.system(size: 14, weight: .heavy, design: .rounded))
+            .font(AppFont.bodyFixed(14, weight: 800))
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 14)
             .frame(height: 40)
-            .background(Palette.waterDeep.opacity(0.88), in: Capsule())
+            .background(Palette.stagePill.opacity(0.88), in: Capsule())
     }
 }
 
@@ -65,11 +65,11 @@ private struct ScoreCard: View {
                 .overlay(Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 2))
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal ? "\(player.name) (você)" : player.name)
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
                     .lineLimit(1)
                 Text("\(player.score)")
-                    .font(.system(size: 21, weight: .heavy, design: .rounded))
+                    .font(AppFont.displayFixed(21))
                     .foregroundStyle(Palette.ink)
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -83,11 +83,11 @@ private struct ScoreCard: View {
         .overlay(alignment: .topTrailing) {
             if player.combo >= 2 {
                 Text("x\(player.combo)")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(AppFont.bodyFixed(14, weight: 800))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(Palette.action, in: Capsule())
+                    .background(Palette.actionStrong, in: Capsule())
                     .overlay(Capsule().stroke(Palette.cream, lineWidth: 2))
                     .rotationEffect(.degrees(8))
                     .offset(x: 8, y: -10)
@@ -108,7 +108,7 @@ private struct TimerBadge: View {
 
     var body: some View {
         Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-            .font(.system(size: 30, weight: .heavy, design: .rounded))
+            .font(AppFont.displayFixed(30))
             .monospacedDigit()
             .foregroundStyle(Palette.cream)
             .frame(width: 108, height: 56)
