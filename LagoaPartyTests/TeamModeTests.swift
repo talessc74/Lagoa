@@ -81,13 +81,13 @@ struct TeamModeTests {
 
     @Test func doisJuntosNaFlorGiganteGanhamCinquentaCada() {
         let engine = giantEngine()
-        #expect(engine.jump(playerId: "a", to: 1) == .jumped)
+        #expect(engine.jump(playerId: "a", to: 1, tapPoint: .zero) == .jumped)
         land(engine)
         #expect(engine.player("a")?.score == Scoring.landing)
         #expect(engine.pad(1)?.type == .giant)
 
         // Cabem dois: o segundo pode pular.
-        #expect(engine.jump(playerId: "b", to: 1) == .jumped)
+        #expect(engine.jump(playerId: "b", to: 1, tapPoint: .zero) == .jumped)
         land(engine)
         #expect(engine.player("a")?.score == Scoring.landing + Scoring.assist)
         #expect(engine.player("b")?.score == Scoring.landing + Scoring.assist)
@@ -105,9 +105,9 @@ struct TeamModeTests {
 
     @Test func terceiroSapoNaoCabeNaFlorGigante() {
         let engine = giantEngine(players: ["a", "b", "c"], startPadIds: [0, 2, 3])
-        engine.jump(playerId: "a", to: 1)
-        engine.jump(playerId: "b", to: 1)
-        #expect(engine.jump(playerId: "c", to: 1) == .occupied)
+        engine.jump(playerId: "a", to: 1, tapPoint: .zero)
+        engine.jump(playerId: "b", to: 1, tapPoint: .zero)
+        #expect(engine.jump(playerId: "c", to: 1, tapPoint: .zero) == .occupied)
     }
 
     @Test func folhaComumContinuaParaUmSoSapo() {
@@ -121,9 +121,9 @@ struct TeamModeTests {
         var config = Self.quietTeam
         config.mode = .versus
         let engine = giantEngine(config: config)
-        engine.jump(playerId: "a", to: 1)
+        engine.jump(playerId: "a", to: 1, tapPoint: .zero)
         land(engine)
-        engine.jump(playerId: "b", to: 1)
+        engine.jump(playerId: "b", to: 1, tapPoint: .zero)
         land(engine)
         #expect(engine.player("a")?.score == Scoring.landing)
         #expect(engine.player("b")?.score == Scoring.landing)

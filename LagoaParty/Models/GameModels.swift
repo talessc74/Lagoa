@@ -127,6 +127,48 @@ struct LilyPad: Identifiable, Codable, Equatable {
     var isSinking: Bool = false
 }
 
+// MARK: - Vaga-lume
+
+/// Vaga-lume que voa pela lagoa e pousa numa folha livre por alguns segundos.
+/// Só vale os +100 enquanto está pousado. O host decide o voo; o cliente
+/// recebe os dados e calcula a posição com o próprio relógio.
+struct Firefly: Identifiable, Codable, Equatable {
+    let id: Int
+    var from: CGPoint
+    /// Fim do voo: a folha escolhida ou um ponto fora da lagoa (indo embora).
+    var to: CGPoint
+    var departedAt: TimeInterval
+    var flightDuration: TimeInterval
+    /// `nil` quando está indo embora.
+    var targetPadId: Int?
+    /// Pousado até este horário.
+    var perchedUntil: TimeInterval?
+    /// Quantos pousos ainda faz antes de ir embora.
+    var hopsLeft: Int
+
+    var isPerched: Bool { perchedUntil != nil }
+
+    func hasArrived(at clock: TimeInterval) -> Bool { clock >= departedAt + flightDuration }
+
+    /// Onde está agora. `padPosition` é a posição atual da folha de destino
+    /// (ela balança com a correnteza).
+    func position(at clock: TimeInterval, padPosition: CGPoint?) -> CGPoint {
+        let destination = padPosition ?? to
+        if isPerched { return destination }
+        let t = CGFloat(min(1, max(0, (clock - departedAt) / max(flightDuration, 0.01))))
+        let eased = t * t * (3 - 2 * t)
+        let dx = destination.x - from.x
+        let dy = destination.y - from.y
+        let length = max(0.0001, (dx * dx + dy * dy).squareRoot())
+        // Voo em zigue-zague suave, que acalma ao chegar.
+        let wobble = 0.05 * sin(t * .pi) * sin(t * .pi * 3 + CGFloat(id))
+        return CGPoint(
+            x: from.x + dx * eased - dy / length * wobble,
+            y: from.y + dy * eased + dx / length * wobble
+        )
+    }
+}
+
 // MARK: - Chat
 
 struct ChatMessage: Identifiable, Codable, Equatable {
@@ -184,6 +226,7 @@ struct MatchSnapshot: Codable, Equatable {
     var effects: [PondEffect]
     var stats: [String: PlayerStats]
     var mode: GameMode = .versus
+    var fireflies: [Firefly] = []
 
     /// Segundos inteiros para o cronômetro.
     var timeRemaining: Int { Int(max(0, duration - clock).rounded(.up)) }

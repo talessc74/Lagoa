@@ -97,6 +97,8 @@ private struct PondSnapshot: Sendable {
     let effectLifetime: TimeInterval
     /// Sapos que saíram de uma flor-de-lótus: o arco do pulo é mais alto.
     let elasticJumpers: Set<String>
+    /// Vaga-lumes no ar (os pousados são desenhados na folha).
+    let flyingFireflies: [(id: Int, position: CGPoint)]
 
     @MainActor
     init(engine: GameEngine, localPlayerId: String) {
@@ -117,6 +119,7 @@ private struct PondSnapshot: Sendable {
         elasticJumpers = Set(engine.jumps.compactMap { playerId, jump in
             engine.pad(jump.fromPadId)?.type == .elastic ? playerId : nil
         })
+        flyingFireflies = engine.fireflies.filter { !$0.isPerched }.map { ($0.id, engine.position(of: $0)) }
     }
 
     func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
@@ -137,6 +140,7 @@ private struct PondRenderer {
         drawReach(in: &context)
         for pad in engine.pads { drawPad(pad, in: &context) }
         for player in engine.players { drawFrog(player, in: &context) }
+        for firefly in engine.flyingFireflies { drawFlyingFirefly(firefly.id, at: firefly.position, in: &context) }
         drawEffects(in: &context, kinds: .labels)
     }
 
@@ -340,6 +344,22 @@ private struct PondRenderer {
         }
         let core = CGRect(x: -radius * 0.3, y: -radius * 0.3, width: radius * 0.6, height: radius * 0.6)
         context.fill(Path(ellipseIn: core), with: .color(Palette.pollen))
+    }
+
+    /// No ar: o mesmo bichinho, piscando, com um rastro de brilho.
+    private func drawFlyingFirefly(_ id: Int, at position: CGPoint, in context: inout GraphicsContext) {
+        let point = layout.point(position)
+        let radius = layout.length(0.065)
+        let blink = 0.55 + 0.45 * sin(time * 9 + Double(id))
+        let halo = radius * 1.3
+        context.fill(
+            Path(ellipseIn: CGRect(x: point.x - halo, y: point.y - halo, width: halo * 2, height: halo * 2)),
+            with: .radialGradient(
+                Gradient(colors: [Palette.glow.opacity(0.5 * blink), Palette.glow.opacity(0)]),
+                center: point, startRadius: 0, endRadius: halo
+            )
+        )
+        drawFirefly(at: CGPoint(x: point.x, y: point.y + radius * 0.8), radius: radius, in: &context)
     }
 
     private func drawFirefly(at padCenter: CGPoint, radius: CGFloat, in context: inout GraphicsContext) {

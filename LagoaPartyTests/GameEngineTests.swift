@@ -156,16 +156,65 @@ struct GameEngineTests {
         #expect(engine.stats["a"]?.fireflies == 1)
     }
 
-    @Test func fireflyArrivesOnItsOwnEvenWithoutNewPads() {
+    @Test func fireflyFliesInAndPerchesOnAFreePad() {
         let engine = lineEngine()
         engine.advance(by: engine.config.fireflyFirstAt - 0.1)
-        #expect(engine.pads.allSatisfy { !$0.hasFirefly })
+        #expect(engine.fireflies.isEmpty)
         engine.advance(by: 0.2)
-        let lit = engine.pads.filter(\.hasFirefly)
-        #expect(lit.count == 1)
-        // Nunca na folha onde o sapo está.
-        #expect(lit.first?.id != engine.player("a")?.currentPadId)
-        #expect(lit.first?.type == .golden)
+        #expect(engine.fireflies.count == 1)
+        let firefly = engine.fireflies[0]
+        // Entra voando pela borda: ainda não vale ponto.
+        #expect(!firefly.isPerched)
+        #expect(engine.pads.allSatisfy { !$0.hasFirefly })
+        #expect(firefly.targetPadId != engine.player("a")?.currentPadId)
+
+        engine.advance(by: firefly.flightDuration + 0.05)
+        let perched = engine.fireflies[0]
+        #expect(perched.isPerched)
+        #expect(engine.pad(perched.targetPadId!)?.hasFirefly == true)
+        #expect(engine.pad(perched.targetPadId!)?.type == .golden)
+        #expect(engine.position(of: perched) == engine.pad(perched.targetPadId!)?.position)
+    }
+
+    @Test func fireflyTakesOffAfterPerchingAndTheLeafGoesBackToNormal() {
+        var config = Self.quiet
+        config.fireflyHops = 1
+        let engine = lineEngine(config: config)
+        engine.advance(by: config.fireflyFirstAt + 0.05)
+        engine.advance(by: engine.fireflies[0].flightDuration + 0.05)
+        let padId = engine.fireflies[0].targetPadId!
+        engine.advance(by: config.fireflyPerch + 0.05)
+        #expect(engine.pad(padId)?.hasFirefly == false)
+        #expect(engine.pad(padId)?.type == .normal)
+        // Último pouso: vai embora da lagoa.
+        #expect(engine.fireflies.first?.targetPadId == nil)
+        engine.advance(by: engine.fireflies[0].flightDuration + 0.05)
+        #expect(engine.fireflies.isEmpty)
+    }
+
+    @Test func catchingAPerchedFireflyScoresAndRemovesIt() {
+        let engine = lineEngine()
+        engine.advance(by: engine.config.fireflyFirstAt + 0.05)
+        engine.advance(by: engine.fireflies[0].flightDuration + 0.05)
+        let padId = engine.fireflies[0].targetPadId!
+        // O sapo está na folha 0; as folhas 1 e 2 estão a 0,2 e 0,4 (alcance 0,3).
+        if padId == 2 { engine.jump(playerId: "a", to: 1, tapPoint: .zero); land(engine) }
+        let before = engine.player("a")!.score
+        #expect(engine.jump(playerId: "a", to: padId, tapPoint: .zero) == .jumped)
+        land(engine)
+        #expect(engine.player("a")!.score - before >= Scoring.firefly)
+        #expect(engine.fireflies.isEmpty)
+        #expect(engine.stats["a"]?.fireflies == 1)
+    }
+
+    @Test func clientSeesTheFireflyFlight() throws {
+        let host = lineEngine()
+        host.advance(by: host.config.fireflyFirstAt + 0.05)
+        let client = GameEngine(players: [], isMirror: true)
+        let snapshot = try JSONDecoder().decode(MatchSnapshot.self, from: JSONEncoder().encode(host.snapshot(matchId: 1, sequence: 1)))
+        client.apply(snapshot)
+        #expect(client.fireflies == host.fireflies)
+        #expect(client.position(of: client.fireflies[0]) == host.position(of: host.fireflies[0]))
     }
 
     @Test func fireflyRhythmSpeedsUpByStage() {

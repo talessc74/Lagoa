@@ -190,7 +190,7 @@ struct LobbyView: View {
                 legendRow(.normal, title: "Comum", detail: "Firme. +10 por pouso, +15 no centro.")
                 legendRow(.unstable, title: "Rachada", detail: "Afunda logo depois que você pisa.")
                 legendRow(.elastic, title: "Flor-de-lótus", detail: "Mola: o próximo pulo vai mais longe.")
-                legendRow(.golden, title: "Dourada", detail: "Tem vaga-lume: +100 para quem chegar primeiro.")
+                legendRow(.golden, title: "Vaga-lume", detail: "Voa e pousa numa folha. Chegue lá antes dele voar: +100.")
             }
             Text("Pule de novo em menos de 3,5 s para subir o combo até x10.")
                 .font(AppFont.body(14, weight: 600))
