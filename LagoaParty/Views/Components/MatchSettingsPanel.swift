@@ -7,30 +7,43 @@ enum MatchSettingsKeys {
     static let difficulty = "matchDifficulty"
 }
 
-/// Anfitrião: modo, duração e ritmo da próxima partida.
-/// No iPad são fileiras de botões; no iPhone, três menus numa linha só.
+/// Anfitrião: jogo (escolhido na tela de escolha), duração e ritmo da próxima partida.
+/// No iPad são fileiras de botões; no iPhone, tudo numa linha só.
 struct MatchSettingsPanel: View {
-    @Binding var mode: GameMode
+    let mode: GameMode
     @Binding var duration: Int
     @Binding var difficulty: Difficulty
     let compact: Bool
     let playerCount: Int
+    let onChooseGame: () -> Void
 
     var body: some View {
         if compact {
             HStack(spacing: 8) {
-                menu("Modo", value: mode.title, options: GameMode.allCases, title: \.title, selection: $mode)
-                menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
-                menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                gameButton
+                if mode == .battle {
+                    menu("Lagoa", value: Self.battleTitle(difficulty), options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
+                } else if mode == .memory {
+                    menu("Peças", value: MemoryBoard.title(for: difficulty), options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else {
+                    menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
+                    menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Ajustes da partida")
                     .font(AppFont.display(20, relativeTo: .title3))
                     .accessibilityAddTraits(.isHeader)
-                row("Modo", options: GameMode.allCases, title: \.title, selection: $mode)
-                row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
-                row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                gameButton
+                if mode == .battle {
+                    row("Lagoa", options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
+                } else if mode == .memory {
+                    row("Peças", options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else {
+                    row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
+                    row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                }
                 Text(note)
                     .font(AppFont.body(14, weight: 600))
                     .foregroundStyle(Palette.inkSoft)
@@ -39,7 +52,42 @@ struct MatchSettingsPanel: View {
         }
     }
 
+    /// Mostra o jogo atual e abre a tela de escolha.
+    private var gameButton: some View {
+        Button(action: onChooseGame) {
+            HStack(spacing: compact ? 6 : 14) {
+                GameEmblemView(emblem: mode.info.emblem)
+                    .frame(width: compact ? 28 : 48, height: compact ? 28 : 48)
+                Text(compact ? mode.title : mode.info.title)
+                    .font(AppFont.display(compact ? 16 : 22, relativeTo: .headline))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                if !compact {
+                    Text("Trocar jogo").font(AppFont.body(17, weight: 800)).foregroundStyle(Palette.actionDark)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: compact ? 12 : 17, weight: .heavy))
+                    .foregroundStyle(Palette.actionDark)
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, compact ? 10 : 16)
+            .frame(maxWidth: .infinity, minHeight: compact ? 44 : 64)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.action, lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Jogo: \(mode.info.title)")
+        .accessibilityHint("Abre a tela de escolha dos jogos")
+    }
+
     static func durationTitle(_ seconds: Int) -> String { "\(seconds / 60) min" }
+
+    /// Batalha: o ritmo vira o tamanho da lagoa ("6×6 · 4 sapos").
+    static func battleTitle(_ difficulty: Difficulty) -> String {
+        let rules = BattleRules(difficulty: difficulty)
+        return "\(rules.size)×\(rules.size) · \(rules.frogCount) sapos"
+    }
 
     private var note: String {
         switch mode {
@@ -49,6 +97,12 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Equipe: os pontos somam num placar só. Pousem juntos na flor gigante: +50 para cada um!"
                 : "Equipe: os pontos somam num placar só. A flor gigante aparece com 2 ou mais sapos."
+        case .battle:
+            return playerCount >= 2
+                ? "Batalha: cada um esconde seus sapinhos e tenta achar os do outro. Joga o anfitrião contra o primeiro que entrou."
+                : "Batalha: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
+        case .memory:
+            return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
         }
     }
 
@@ -105,14 +159,13 @@ struct MatchSettingsPanel: View {
 }
 
 private struct MatchSettingsPreview: View {
-    @State private var mode = GameMode.team
     @State private var duration = 120
     @State private var difficulty = Difficulty.breeze
 
     var body: some View {
         VStack(spacing: 30) {
-            MatchSettingsPanel(mode: $mode, duration: $duration, difficulty: $difficulty, compact: false, playerCount: 3)
-            MatchSettingsPanel(mode: $mode, duration: $duration, difficulty: $difficulty, compact: true, playerCount: 3)
+            MatchSettingsPanel(mode: .team, duration: $duration, difficulty: $difficulty, compact: false, playerCount: 3, onChooseGame: {})
+            MatchSettingsPanel(mode: .team, duration: $duration, difficulty: $difficulty, compact: true, playerCount: 3, onChooseGame: {})
         }
         .padding()
         .background(Palette.cream)

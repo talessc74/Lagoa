@@ -49,7 +49,8 @@ Como testar o chat em 2 aparelhos:
 3. Em um aparelho toque em **Criar sala**; no outro, **Entrar em sala** e escolha a sala.
 4. Troque mensagens (texto ou botões rápidos). Se a mensagem chegou nos dois lados, a rede está pronta.
 
-Como testar o jogo sozinho (Etapa 2): no lobby, toque em **Treinar sozinho**.
+Como testar o jogo sozinho (Etapa 2): no lobby, toque em **Escolher jogo**, depois em
+**Disputa** e **Jogar**.
 Regras desta etapa:
 
 - Toque numa folha dentro do círculo tracejado para pular. Folha longe demais ou
@@ -64,3 +65,17 @@ Regras desta etapa:
   (2 vaga-lumes ao mesmo tempo).
 
 Testes: `xcodebuild test -scheme LagoaParty -destination 'platform=iOS Simulator,name=iPhone 16'`.
+
+### Tela de escolha dos jogos
+
+`LagoaParty/Views/GamePicker/` tem a lista de jogos e uma simulação animada de cada um.
+Para pôr um jogo novo:
+
+1. Crie o `case` em `GameMode`. A ordem dos cases é a ordem na tela.
+2. Crie a simulação: um `GamePreviewScene` com 2 a 4 passos (frase curta e duração) e uma
+   função `draw` que desenha a cena a partir do tempo, com o `PreviewBrush`.
+3. Descreva o jogo em `GameCatalog.swift` (nome, frase, quantos jogam, emblema). Sem isso o
+   app não compila.
+4. Ligue o início do jogo em `LobbyView.startPractice(of:)` e em `MatchController.startMatch`.
+
+`GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
