@@ -57,10 +57,11 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
 
     var hex: String {
         switch self {
-        case .esmeralda: return "#2EAD5B"
-        case .ciano: return "#1FA9D6"
-        case .solar: return "#F2B705"
-        case .neon: return "#9B4DDB"
+        // Tokens frog.* do Design/DesignSystem.md (diferem também em luminosidade).
+        case .esmeralda: return "#3FA34D"
+        case .ciano: return "#2BA6C4"
+        case .solar: return "#F2B429"
+        case .neon: return "#9B5DE5"
         }
     }
 }
@@ -72,6 +73,49 @@ enum PadType: String, Codable {
     case unstable   // Afunda após 1.2s
     case elastic    // Impulso longo
     case golden     // Vale mais pontos
+    case giant      // Modo Equipe: cabem dois sapos; os dois juntos ganham a assistência
+}
+
+// MARK: - Ajustes da partida
+
+/// Disputa: cada um por si. Equipe: os pontos somam num placar só.
+enum GameMode: String, Codable, CaseIterable, Identifiable {
+    case versus
+    case team
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .versus: return "Disputa"
+        case .team: return "Equipe"
+        }
+    }
+}
+
+enum Difficulty: String, Codable, CaseIterable, Identifiable {
+    case calm
+    case breeze
+    case current
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .calm: return "Calmaria"
+        case .breeze: return "Brisa"
+        case .current: return "Correnteza"
+        }
+    }
+}
+
+/// O que o anfitrião escolhe no lobby antes de começar.
+struct MatchSettings: Equatable {
+    static let durations = [60, 120, 180]
+
+    var mode: GameMode = .versus
+    var duration: Int = 120
+    var difficulty: Difficulty = .breeze
 }
 
 struct LilyPad: Identifiable, Codable, Equatable {
@@ -81,6 +125,48 @@ struct LilyPad: Identifiable, Codable, Equatable {
     var type: PadType
     var hasFirefly: Bool = false
     var isSinking: Bool = false
+}
+
+// MARK: - Vaga-lume
+
+/// Vaga-lume que voa pela lagoa e pousa numa folha livre por alguns segundos.
+/// Só vale os +100 enquanto está pousado. O host decide o voo; o cliente
+/// recebe os dados e calcula a posição com o próprio relógio.
+struct Firefly: Identifiable, Codable, Equatable {
+    let id: Int
+    var from: CGPoint
+    /// Fim do voo: a folha escolhida ou um ponto fora da lagoa (indo embora).
+    var to: CGPoint
+    var departedAt: TimeInterval
+    var flightDuration: TimeInterval
+    /// `nil` quando está indo embora.
+    var targetPadId: Int?
+    /// Pousado até este horário.
+    var perchedUntil: TimeInterval?
+    /// Quantos pousos ainda faz antes de ir embora.
+    var hopsLeft: Int
+
+    var isPerched: Bool { perchedUntil != nil }
+
+    func hasArrived(at clock: TimeInterval) -> Bool { clock >= departedAt + flightDuration }
+
+    /// Onde está agora. `padPosition` é a posição atual da folha de destino
+    /// (ela balança com a correnteza).
+    func position(at clock: TimeInterval, padPosition: CGPoint?) -> CGPoint {
+        let destination = padPosition ?? to
+        if isPerched { return destination }
+        let t = CGFloat(min(1, max(0, (clock - departedAt) / max(flightDuration, 0.01))))
+        let eased = t * t * (3 - 2 * t)
+        let dx = destination.x - from.x
+        let dy = destination.y - from.y
+        let length = max(0.0001, (dx * dx + dy * dy).squareRoot())
+        // Voo em zigue-zague suave, que acalma ao chegar.
+        let wobble = 0.05 * sin(t * .pi) * sin(t * .pi * 3 + CGFloat(id))
+        return CGPoint(
+            x: from.x + dx * eased - dy / length * wobble,
+            y: from.y + dy * eased + dx / length * wobble
+        )
+    }
 }
 
 // MARK: - Chat
@@ -139,6 +225,8 @@ struct MatchSnapshot: Codable, Equatable {
     var sinkDeadlines: [Int: TimeInterval]
     var effects: [PondEffect]
     var stats: [String: PlayerStats]
+    var mode: GameMode = .versus
+    var fireflies: [Firefly] = []
 
     /// Segundos inteiros para o cronômetro.
     var timeRemaining: Int { Int(max(0, duration - clock).rounded(.up)) }

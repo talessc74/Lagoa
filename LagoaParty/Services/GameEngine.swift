@@ -40,16 +40,87 @@ struct GameConfig: Equatable {
     var spawnInterval: TimeInterval = 2.0
     var initialPadCount = 11
     var maxPadCount = 16
+    /// Vaga-lumes (+100). Ajuste aqui: quando o primeiro chega, de quanto em
+    /// quanto tempo vem outro em cada fase, quantos ao mesmo tempo, a velocidade
+    /// do voo (alturas da lagoa por segundo), quanto tempo fica pousado e
+    /// quantos pousos faz antes de ir embora.
+    var fireflyFirstAt: TimeInterval = 5
+    var fireflyIntervalCalm: TimeInterval = 15
+    var fireflyIntervalCurrent: TimeInterval = 11
+    var fireflyIntervalFinal: TimeInterval = 7
+    var fireflyMaxCalm = 1
+    var fireflyMaxCurrent = 1
+    var fireflyMaxFinal = 2
+    var fireflySpeed: CGFloat = 0.32
+    var fireflyPerch: TimeInterval = 3.5
+    var fireflyHops = 3
+    /// Só para folhas que já começam com vaga-lume (montagens de teste).
     var fireflyLifetime: TimeInterval = 8
     /// Deslocamento lateral máximo da correnteza (fração da largura).
     var driftAmplitude: CGFloat = 0.025
     var effectLifetime: TimeInterval = 1.2
+    /// Disputa (cada um por si) ou Equipe (placar somado e flor gigante).
+    var mode: GameMode = .versus
+    /// Multiplica a chance de surgir folha instável.
+    var unstableRate: Double = 1.0
+    /// Tamanho da flor gigante do modo Equipe.
+    var giantRadius: CGFloat = 0.1
+    /// Chance de uma folha nova ser a flor gigante (quando não há nenhuma).
+    var giantChance: Double = 0.3
+}
+
+extension GameConfig {
+    func fireflyInterval(in stage: MatchStage) -> TimeInterval {
+        switch stage {
+        case .calm: return fireflyIntervalCalm
+        case .current: return fireflyIntervalCurrent
+        case .finalStretch: return fireflyIntervalFinal
+        }
+    }
+
+    func maxFireflies(in stage: MatchStage) -> Int {
+        switch stage {
+        case .calm: return fireflyMaxCalm
+        case .current: return fireflyMaxCurrent
+        case .finalStretch: return fireflyMaxFinal
+        }
+    }
+
+    /// O que o anfitrião escolheu no lobby vira regra do motor.
+    init(settings: MatchSettings) {
+        self.init()
+        duration = TimeInterval(settings.duration)
+        mode = settings.mode
+        switch settings.difficulty {
+        case .calm:
+            fireflySpeed = 0.25
+            fireflyPerch = 4.5
+            unstableRate = 0.6
+            unstableSinkDelay = 1.5
+            finalStretchSinkDelay = 1.2
+            spawnInterval = 1.8
+            driftAmplitude = 0.018
+        case .breeze:
+            break
+        case .current:
+            fireflySpeed = 0.45
+            fireflyPerch = 2.2
+            fireflyHops = 4
+            unstableRate = 1.5
+            unstableSinkDelay = 1.0
+            finalStretchSinkDelay = 0.75
+            spawnInterval = 2.2
+            driftAmplitude = 0.032
+        }
+    }
 }
 
 enum Scoring {
     static let landing = 10
     static let centerBonus = 15
     static let firefly = 100
+    /// Modo Equipe: dois sapos juntos na flor gigante, para cada um.
+    static let assist = 50
     /// Um toque dentro desta fração do raio conta como "no centro".
     static let centerFraction: CGFloat = 0.45
 }
@@ -109,6 +180,8 @@ struct PlayerStats: Equatable, Codable {
     var bestCombo = 0
     var centerLandings = 0
     var fireflies = 0
+    /// Modo Equipe: vezes em que pousou junto com outro sapo na flor gigante.
+    var assists = 0
 }
 
 /// Pulo em andamento.
@@ -154,6 +227,8 @@ final class GameEngine: Identifiable {
     private(set) var jumps: [String: Jump] = [:]
     private(set) var effects: [PondEffect] = []
     private(set) var stats: [String: PlayerStats] = [:]
+    /// Vaga-lumes voando ou pousados.
+    private(set) var fireflies: [Firefly] = []
     /// Quando cada folha surgiu (para a animação de nascer).
     private(set) var padBirth: [Int: TimeInterval] = [:]
     /// Quando cada folha instável vai afundar.
@@ -169,6 +244,8 @@ final class GameEngine: Identifiable {
     @ObservationIgnored private var nextPadId = 0
     @ObservationIgnored private var nextEffectId = 0
     @ObservationIgnored private var nextSpawnAt: TimeInterval = 0
+    @ObservationIgnored private var nextFireflyAt: TimeInterval = 0
+    @ObservationIgnored private var nextFireflyId = 0
     @ObservationIgnored private var currentStartedAt: TimeInterval?
     /// Espelho: efeitos criados aqui (toque na água, tremida) têm id negativo
     /// para não colidir com os do host.
@@ -204,6 +281,11 @@ final class GameEngine: Identifiable {
 
     func pad(_ id: Int) -> LilyPad? { pads.first { $0.id == id } }
 
+    /// Onde o vaga-lume está agora (segue a folha de destino se ela balança).
+    func position(of firefly: Firefly) -> CGPoint {
+        firefly.position(at: clock, padPosition: firefly.targetPadId.flatMap { self.pad($0)?.position })
+    }
+
     /// Alcance do jogador agora (maior quando ele está numa flor-de-lótus).
     func reach(for playerId: String) -> CGFloat {
         guard let player = self.player(playerId), let pad = self.pad(player.currentPadId) else { return config.jumpReach }
@@ -216,9 +298,34 @@ final class GameEngine: Identifiable {
         return min(1, max(0, (clock - jump.start) / config.jumpDuration))
     }
 
-    /// Uma folha está ocupada se há um sapo nela ou um sapo a caminho dela.
+    /// Placar somado do modo Equipe.
+    var teamScore: Int { players.reduce(0) { $0 + $1.score } }
+
+    /// Quantos sapos cabem na folha: a flor gigante leva dois.
+    func capacity(of padId: Int) -> Int {
+        self.pad(padId)?.type == .giant ? 2 : 1
+    }
+
+    /// Uma folha está ocupada se já tem tantos sapos quanto cabem nela
+    /// (contando quem está a caminho dela).
     func isOccupied(_ padId: Int, excluding playerId: String? = nil) -> Bool {
-        players.contains { $0.id != playerId && !$0.isInWater && $0.currentPadId == padId }
+        let count = players.filter { $0.id != playerId && !$0.isInWater && $0.currentPadId == padId }.count
+        return count >= capacity(of: padId)
+    }
+
+    /// Onde o sapo fica em cima da folha: no meio, ou lado a lado quando
+    /// dois dividem a flor gigante.
+    func standPoint(for playerId: String, on pad: LilyPad) -> CGPoint {
+        let standing = players.filter { !$0.isInWater && !$0.isJumping && $0.currentPadId == pad.id }
+        guard standing.count > 1, let slot = standing.firstIndex(where: { $0.id == playerId }) else { return pad.position }
+        let offset = pad.radius * 0.45 / PondGeometry.aspect
+        return CGPoint(x: pad.position.x + (slot == 0 ? -offset : offset), y: pad.position.y)
+    }
+
+    /// Só fora de uma partida em andamento (o anfitrião mudou os ajustes).
+    func setConfig(_ newConfig: GameConfig) {
+        guard !isMirror, phase != .playing else { return }
+        config = newConfig
     }
 
     // MARK: Ciclo da partida
@@ -233,6 +340,9 @@ final class GameEngine: Identifiable {
         while placed < config.initialPadCount {
             if spawnPad(allowSpecial: placed >= plainPads) == nil { break }
             placed += 1
+        }
+        if config.mode == .team, players.count >= 2 {
+            spawnPad(allowSpecial: true, forceGiant: true)
         }
         let startPads = pads.filter { $0.type == .normal }.map(\.id)
         placePlayers(on: startPads.isEmpty ? pads.map(\.id) : startPads)
@@ -390,7 +500,9 @@ final class GameEngine: Identifiable {
             padBirth: padBirth,
             sinkDeadlines: sinkDeadlines,
             effects: effects,
-            stats: stats
+            stats: stats,
+            mode: config.mode,
+            fireflies: fireflies
         )
     }
 
@@ -403,6 +515,7 @@ final class GameEngine: Identifiable {
             effects.removeAll()
         }
         if snapshot.duration.isFinite, snapshot.duration > 0 { config.duration = snapshot.duration }
+        config.mode = snapshot.mode
         phase = snapshot.phase
         isPaused = snapshot.isPaused
         clock = snapshot.clock
@@ -412,6 +525,7 @@ final class GameEngine: Identifiable {
         padBirth = snapshot.padBirth
         sinkDeadlines = snapshot.sinkDeadlines
         stats = snapshot.stats
+        fireflies = snapshot.fireflies
         effects = snapshot.effects + effects.filter { $0.id < 0 }
         // O host aceitou (o pulo apareceu) ou demorou demais: libera novo pedido.
         if let pending = pendingJump,
@@ -439,11 +553,14 @@ final class GameEngine: Identifiable {
         clock += dt
         applyCurrent()
         landFinishedJumps()
+        settleFrogs()
         sinkPads()
         expireFireflies()
         recoverFromSplash()
         expireCombos()
         spawnIfDue()
+        releaseFireflyIfDue()
+        moveFireflies()
         effects.removeAll { clock - $0.start > config.effectLifetime }
         if clock >= config.duration { finish() }
     }
@@ -468,9 +585,13 @@ final class GameEngine: Identifiable {
             let wave = sin(CGFloat(clock) * 0.6 + CGFloat(pad.id) * 1.7)
             pads[index].position.x = anchor.x + config.driftAmplitude * wave * ramp
         }
+    }
+
+    /// Quem está parado acompanha a folha (correnteza) e o lugar dela.
+    private func settleFrogs() {
         for index in players.indices where !players[index].isJumping && !players[index].isInWater {
             if let pad = self.pad(players[index].currentPadId) {
-                players[index].position = pad.position
+                players[index].position = standPoint(for: players[index].id, on: pad)
             }
         }
     }
@@ -501,8 +622,21 @@ final class GameEngine: Identifiable {
             return
         }
         let pad = pads[padIndex]
-        players[index].position = pad.position
+        players[index].position = standPoint(for: playerId, on: pad)
         addEffect(.ripple, at: pad.position)
+
+        // Modo Equipe: chegou na flor gigante onde outro sapo já espera.
+        if pad.type == .giant, config.mode == .team,
+           let partner = players.indices.first(where: {
+               $0 != index && !players[$0].isInWater && !players[$0].isJumping && players[$0].currentPadId == pad.id
+           }) {
+            players[index].score += Scoring.assist
+            players[partner].score += Scoring.assist
+            stats[playerId, default: PlayerStats()].assists += 1
+            stats[players[partner].id, default: PlayerStats()].assists += 1
+            pads[padIndex].type = .normal
+            addEffect(.score("+\(Scoring.assist) juntos!", big: true), at: pad.position)
+        }
 
         let repeated = cameFrom[playerId] == pad.id
         cameFrom[playerId] = jump.fromPadId
@@ -527,6 +661,8 @@ final class GameEngine: Identifiable {
                 pads[padIndex].hasFirefly = false
                 pads[padIndex].type = .normal
                 fireflyDeadlines[pad.id] = nil
+                // Pegou: esse vaga-lume acabou.
+                fireflies.removeAll { $0.targetPadId == pad.id && $0.isPerched }
                 stats[playerId, default: PlayerStats()].fireflies += 1
             }
             players[index].score += points
@@ -633,8 +769,14 @@ final class GameEngine: Identifiable {
     /// Cria uma folha num lugar livre, perto de outra folha para a lagoa
     /// continuar conectada. Devolve `nil` se não achar espaço.
     @discardableResult
-    private func spawnPad(near origin: CGPoint? = nil, maxDistance: CGFloat? = nil, allowSpecial: Bool) -> LilyPad? {
-        let radius = CGFloat.random(in: 0.055...0.07, using: &rng)
+    private func spawnPad(
+        near origin: CGPoint? = nil,
+        maxDistance: CGFloat? = nil,
+        allowSpecial: Bool,
+        forceGiant: Bool = false
+    ) -> LilyPad? {
+        let giant = forceGiant || (allowSpecial && wantsGiant())
+        let radius = giant ? config.giantRadius : CGFloat.random(in: 0.055...0.07, using: &rng)
         let maxDistance = maxDistance ?? config.jumpReach * 0.9
         for attempt in 0..<40 {
             let candidate: CGPoint
@@ -647,26 +789,133 @@ final class GameEngine: Identifiable {
                 candidate = CGPoint(x: CGFloat.random(in: 0...1, using: &rng), y: CGFloat.random(in: 0...1, using: &rng))
             }
             guard fits(candidate, radius: radius) else { continue }
-            let pad = LilyPad(id: nextPadId, position: candidate, radius: radius, type: .normal)
+            let pad = LilyPad(id: nextPadId, position: candidate, radius: radius, type: giant ? .giant : .normal)
             nextPadId += 1
-            insert(allowSpecial ? decorate(pad) : pad)
+            insert(allowSpecial && !giant ? decorate(pad) : pad)
             addEffect(.ripple, at: candidate)
             return self.pad(pad.id)
         }
         return nil
     }
 
+    /// Modo Equipe com dois ou mais sapos: às vezes a folha nova é a flor gigante
+    /// (uma por vez). Na Disputa não sorteia nada, para a lagoa ser a mesma de sempre.
+    private func wantsGiant() -> Bool {
+        guard config.mode == .team, players.count >= 2, !pads.contains(where: { $0.type == .giant }) else { return false }
+        return Double.random(in: 0..<1, using: &rng) < config.giantChance
+    }
+
+    /// Um vaga-lume novo entra voando pela borda, num ritmo que acelera a cada fase.
+    /// Não depende de folha nova nascer (a lagoa cheia não fica sem vaga-lume).
+    private func releaseFireflyIfDue() {
+        guard clock >= nextFireflyAt, fireflies.count < config.maxFireflies(in: stage) else { return }
+        let side: CGFloat = Bool.random(using: &rng) ? -0.05 : 1.05
+        let entry = CGPoint(x: side, y: CGFloat.random(in: 0.3...0.9, using: &rng))
+        guard let target = fireflyTarget(from: entry, avoiding: nil) else { return }
+        let firefly = Firefly(
+            id: nextFireflyId, from: entry, to: target.position, departedAt: clock,
+            flightDuration: flightTime(from: entry, to: target.position),
+            targetPadId: target.id, perchedUntil: nil, hopsLeft: config.fireflyHops
+        )
+        nextFireflyId += 1
+        fireflies.append(firefly)
+        nextFireflyAt = clock + config.fireflyInterval(in: stage)
+        revision += 1
+    }
+
+    /// Voo, pouso, decolagem e ida embora de cada vaga-lume.
+    private func moveFireflies() {
+        for index in fireflies.indices.reversed() {
+            let firefly = fireflies[index]
+            if let until = firefly.perchedUntil {
+                if until <= clock || firefly.targetPadId.flatMap({ self.pad($0) }) == nil {
+                    takeOff(index)
+                }
+                continue
+            }
+            guard firefly.hasArrived(at: clock) else { continue }
+            guard let padId = firefly.targetPadId else {
+                // Saiu da lagoa.
+                fireflies.remove(at: index)
+                revision += 1
+                continue
+            }
+            let here = position(of: firefly)
+            if let padIndex = pads.firstIndex(where: { $0.id == padId }), canPerch(on: pads[padIndex], excluding: firefly.id) {
+                pads[padIndex].type = .golden
+                pads[padIndex].hasFirefly = true
+                fireflies[index].to = pads[padIndex].position
+                fireflies[index].perchedUntil = clock + config.fireflyPerch
+                addEffect(.ripple, at: pads[padIndex].position)
+            } else {
+                // A folha afundou ou alguém chegou antes: procura outra.
+                fly(index, from: here, avoiding: padId)
+            }
+        }
+    }
+
+    /// Fim do pouso: a folha volta a ser comum e o vaga-lume segue viagem.
+    private func takeOff(_ index: Int) {
+        let firefly = fireflies[index]
+        let here = position(of: firefly)
+        if let padId = firefly.targetPadId, let padIndex = pads.firstIndex(where: { $0.id == padId }) {
+            pads[padIndex].hasFirefly = false
+            pads[padIndex].type = .normal
+        }
+        fireflies[index].perchedUntil = nil
+        fireflies[index].hopsLeft -= 1
+        if fireflies[index].hopsLeft > 0 {
+            fly(index, from: here, avoiding: firefly.targetPadId)
+        } else {
+            leave(index, from: here)
+        }
+        revision += 1
+    }
+
+    private func fly(_ index: Int, from here: CGPoint, avoiding padId: Int?) {
+        guard let target = fireflyTarget(from: here, avoiding: padId) else {
+            leave(index, from: here)
+            return
+        }
+        fireflies[index].from = here
+        fireflies[index].to = target.position
+        fireflies[index].departedAt = clock
+        fireflies[index].flightDuration = flightTime(from: here, to: target.position)
+        fireflies[index].targetPadId = target.id
+        fireflies[index].perchedUntil = nil
+    }
+
+    private func leave(_ index: Int, from here: CGPoint) {
+        let exit = CGPoint(x: here.x < 0.5 ? -0.08 : 1.08, y: max(0.1, here.y - 0.2))
+        fireflies[index].from = here
+        fireflies[index].to = exit
+        fireflies[index].departedAt = clock
+        fireflies[index].flightDuration = flightTime(from: here, to: exit)
+        fireflies[index].targetPadId = nil
+        fireflies[index].perchedUntil = nil
+    }
+
+    private func flightTime(from a: CGPoint, to b: CGPoint) -> TimeInterval {
+        max(0.6, TimeInterval(PondGeometry.distance(a, b) / max(config.fireflySpeed, 0.05)))
+    }
+
+    /// Folha comum, firme, sem sapo nela nem a caminho dela, e sem outro vaga-lume.
+    private func canPerch(on pad: LilyPad, excluding fireflyId: Int?) -> Bool {
+        pad.type == .normal && !pad.hasFirefly && sinkDeadlines[pad.id] == nil
+            && !players.contains { !$0.isInWater && $0.currentPadId == pad.id }
+            && !fireflies.contains { $0.id != fireflyId && $0.targetPadId == pad.id }
+    }
+
+    /// Sorteia o próximo pouso, de preferência longe de onde ele está (para dar corrida).
+    private func fireflyTarget(from here: CGPoint, avoiding padId: Int?) -> LilyPad? {
+        let options = pads.filter { $0.id != padId && canPerch(on: $0, excluding: nil) }
+        let far = options.filter { PondGeometry.distance($0.position, here) >= 0.25 }
+        return (far.isEmpty ? options : far).randomElement(using: &rng)
+    }
+
     private func decorate(_ pad: LilyPad) -> LilyPad {
         var pad = pad
-        let fireflies = pads.filter(\.hasFirefly).count
-        let wantedFireflies = stage == .finalStretch ? 2 : 1
-        let roll = Double.random(in: 0..<1, using: &rng)
-        if fireflies < wantedFireflies, stage == .finalStretch || roll < 0.15 {
-            pad.type = .golden
-            pad.hasFirefly = true
-            return pad
-        }
-        let unstableChance = stage == .calm ? 0.12 : 0.25
+        let unstableChance = (stage == .calm ? 0.12 : 0.25) * config.unstableRate
         let typeRoll = Double.random(in: 0..<1, using: &rng)
         if typeRoll < unstableChance {
             pad.type = .unstable
@@ -706,6 +955,9 @@ final class GameEngine: Identifiable {
         splashUntil = [:]
         nextPadId = 0
         nextSpawnAt = config.spawnInterval
+        nextFireflyAt = config.fireflyFirstAt
+        fireflies = []
+        nextFireflyId = 0
         currentStartedAt = nil
         lastNow = nil
         revision += 1
@@ -724,6 +976,7 @@ final class GameEngine: Identifiable {
             players[index].currentPadId = padId
             players[index].position = self.pad(padId)?.position ?? CGPoint(x: 0.5, y: 0.5)
         }
+        settleFrogs()
     }
 
     private func insert(_ pad: LilyPad) {

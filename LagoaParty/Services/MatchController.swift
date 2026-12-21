@@ -55,11 +55,16 @@ final class MatchController {
 
     // MARK: - Host
 
-    /// Começa uma rodada com todos que estão na sala.
-    func startMatch() {
+    /// Ajustes da última partida (o "Jogar novamente" repete).
+    private(set) var settings = MatchSettings()
+
+    /// Começa uma rodada com todos que estão na sala. Sem `settings`, repete os últimos.
+    func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
+        if let newSettings { settings = newSettings }
         let engine = self.engine ?? makeHostEngine()
         engine.setPlayers(multipeer.roster)
+        engine.setConfig(GameConfig(settings: settings))
         engine.start()
         matchId += 1
         self.engine = engine

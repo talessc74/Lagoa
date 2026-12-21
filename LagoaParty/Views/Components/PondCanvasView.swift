@@ -38,6 +38,10 @@ struct PondLayout {
 struct PondCanvasView: View {
     let engine: GameEngine
     let localPlayerId: String
+    /// Depois de cada quadro (sons e vibração olham o estado aqui).
+    var onFrame: () -> Void = {}
+    /// Resultado do toque do próprio jogador.
+    var onTap: (TapOutcome) -> Void = { _ in }
 
     var body: some View {
         GeometryReader { geo in
@@ -55,13 +59,14 @@ struct PondCanvasView: View {
                 }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
+                    onFrame()
                 }
             }
             .contentShape(Rectangle())
             .gesture(
                 SpatialTapGesture().onEnded { value in
                     let point = PondLayout(size: geo.size).normalized(value.location)
-                    engine.handleTap(playerId: localPlayerId, at: point)
+                    onTap(engine.handleTap(playerId: localPlayerId, at: point))
                 }
             )
             .accessibilityElement()
@@ -90,6 +95,10 @@ private struct PondSnapshot: Sendable {
     let jumpProgress: [String: Double]
     let localReach: CGFloat
     let effectLifetime: TimeInterval
+    /// Sapos que saíram de uma flor-de-lótus: o arco do pulo é mais alto.
+    let elasticJumpers: Set<String>
+    /// Vaga-lumes no ar (os pousados são desenhados na folha).
+    let flyingFireflies: [(id: Int, position: CGPoint)]
 
     @MainActor
     init(engine: GameEngine, localPlayerId: String) {
@@ -107,6 +116,10 @@ private struct PondSnapshot: Sendable {
         jumpProgress = progress
         localReach = engine.reach(for: localPlayerId)
         effectLifetime = engine.config.effectLifetime
+        elasticJumpers = Set(engine.jumps.compactMap { playerId, jump in
+            engine.pad(jump.fromPadId)?.type == .elastic ? playerId : nil
+        })
+        flyingFireflies = engine.fireflies.filter { !$0.isPerched }.map { ($0.id, engine.position(of: $0)) }
     }
 
     func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
@@ -127,6 +140,7 @@ private struct PondRenderer {
         drawReach(in: &context)
         for pad in engine.pads { drawPad(pad, in: &context) }
         for player in engine.players { drawFrog(player, in: &context) }
+        for firefly in engine.flyingFireflies { drawFlyingFirefly(firefly.id, at: firefly.position, in: &context) }
         drawEffects(in: &context, kinds: .labels)
     }
 
@@ -202,6 +216,11 @@ private struct PondRenderer {
             }
         }
 
+        // Flor-de-lótus "respira" para mostrar que é de mola.
+        if pad.type == .elastic {
+            radius *= 1 + CGFloat(sin(time * 3 + Double(pad.id))) * 0.035
+        }
+
         var layer = context
         layer.opacity = opacity
         layer.translateBy(x: center.x, y: center.y)
@@ -212,7 +231,13 @@ private struct PondRenderer {
             Path(ellipseIn: CGRect(x: -radius, y: -radius * 0.9, width: radius * 2, height: radius * 2)),
             with: .color(.black.opacity(0.12))
         )
-        layer.fill(Self.leafPath(radius: radius), with: .color(color(for: pad)))
+        let colors = colors(for: pad)
+        let leaf = Self.leafPath(radius: radius)
+        layer.fill(leaf, with: .radialGradient(
+            Gradient(colors: [colors.light, colors.base]),
+            center: CGPoint(x: -radius * 0.25, y: -radius * 0.25), startRadius: 0, endRadius: radius * 1.1
+        ))
+        layer.stroke(leaf, with: .color(colors.rim), lineWidth: max(1.5, radius * 0.07))
         // Nervuras.
         var veins = Path()
         for angle in stride(from: 40.0, through: 320.0, by: 56.0) {
@@ -234,10 +259,17 @@ private struct PondRenderer {
             layer.stroke(crack, with: .color(Palette.crack), style: StrokeStyle(lineWidth: max(1.5, radius * 0.06), lineCap: .round))
         case .elastic:
             drawLotus(radius: radius * 0.55, in: &layer)
-        case .golden, .normal:
+        case .golden:
+            drawGlint(radius: radius, in: &layer)
+        case .giant:
+            drawGiantFlower(radius: radius, in: &layer)
+        case .normal:
             break
         }
 
+        if let deadline = engine.sinkDeadlines[pad.id] {
+            drawBubbles(around: center, radius: radius, left: deadline - clock, padId: pad.id, in: &context)
+        }
         if pad.hasFirefly {
             drawFirefly(at: center, radius: radius, in: &context)
         }
@@ -251,12 +283,54 @@ private struct PondRenderer {
         return path
     }
 
-    private func color(for pad: LilyPad) -> Color {
+    private func colors(for pad: LilyPad) -> (light: Color, base: Color, rim: Color) {
         switch pad.type {
-        case .normal: return pad.id.isMultiple(of: 2) ? Palette.leaf : Palette.leafDark
-        case .unstable: return Palette.leafUnstable
-        case .elastic: return Palette.leafLight
-        case .golden: return Palette.leafGolden
+        case .normal:
+            return (Palette.padLight, pad.id.isMultiple(of: 2) ? Palette.padBase : Palette.leaf, Palette.padRim)
+        case .unstable: return (Color(hex: "#F2E38A"), Palette.leafUnstable, Palette.leafUnstableRim)
+        case .elastic: return (Color(hex: "#D6F2A6"), Palette.leafLight, Palette.padRim)
+        case .golden: return (Palette.leafGoldenLight, Palette.leafGolden, Palette.leafGoldenRim)
+        case .giant: return (Palette.leafGiantLight, Palette.leafGiant, Palette.leafGiantRim)
+        }
+    }
+
+    /// Flor gigante: anel pontilhado que pulsa (cabem dois) e uma lótus grande no meio.
+    private func drawGiantFlower(radius: CGFloat, in context: inout GraphicsContext) {
+        let pulse = 1 + 0.04 * CGFloat(sin(time * 2.4))
+        let ring = radius * 0.78 * pulse
+        context.stroke(
+            Path(ellipseIn: CGRect(x: -ring, y: -ring, width: ring * 2, height: ring * 2)),
+            with: .color(.white.opacity(0.7)),
+            style: StrokeStyle(lineWidth: max(1.5, radius * 0.05), lineCap: .round, dash: [radius * 0.12, radius * 0.1])
+        )
+        drawLotus(radius: radius * 0.42, in: &context)
+    }
+
+    /// Brilho que passa pela folha dourada.
+    private func drawGlint(radius: CGFloat, in context: inout GraphicsContext) {
+        let phase = (time * 0.6).truncatingRemainder(dividingBy: 1)
+        let x = -radius + CGFloat(phase) * radius * 2.6
+        var glint = Path()
+        glint.move(to: CGPoint(x: x, y: -radius))
+        glint.addLine(to: CGPoint(x: x + radius * 0.25, y: -radius))
+        glint.addLine(to: CGPoint(x: x - radius * 0.15, y: radius))
+        glint.addLine(to: CGPoint(x: x - radius * 0.4, y: radius))
+        glint.closeSubpath()
+        var clipped = context
+        clipped.clip(to: Self.leafPath(radius: radius))
+        clipped.fill(glint, with: .color(.white.opacity(0.35)))
+    }
+
+    /// Bolhinhas subindo em volta da folha que vai afundar.
+    private func drawBubbles(around center: CGPoint, radius: CGFloat, left: TimeInterval, padId: Int, in context: inout GraphicsContext) {
+        for index in 0..<4 {
+            let cycle = (time * 1.6 + Double(index) * 0.27 + Double(padId) * 0.13).truncatingRemainder(dividingBy: 1)
+            let angle = Double(index) * 1.7 + Double(padId)
+            let distance = radius * (1.05 + 0.15 * CGFloat(cycle))
+            let point = CGPoint(x: center.x + CGFloat(cos(angle)) * distance, y: center.y + CGFloat(sin(angle)) * distance * 0.7 - radius * 0.3 * CGFloat(cycle))
+            let size = radius * (0.08 + 0.05 * CGFloat(cycle))
+            let bubble = circle(point, size)
+            context.stroke(bubble, with: .color(.white.opacity(0.8 * (1 - cycle))), lineWidth: 1.5)
         }
     }
 
@@ -270,6 +344,22 @@ private struct PondRenderer {
         }
         let core = CGRect(x: -radius * 0.3, y: -radius * 0.3, width: radius * 0.6, height: radius * 0.6)
         context.fill(Path(ellipseIn: core), with: .color(Palette.pollen))
+    }
+
+    /// No ar: o mesmo bichinho, piscando, com um rastro de brilho.
+    private func drawFlyingFirefly(_ id: Int, at position: CGPoint, in context: inout GraphicsContext) {
+        let point = layout.point(position)
+        let radius = layout.length(0.065)
+        let blink = 0.55 + 0.45 * sin(time * 9 + Double(id))
+        let halo = radius * 1.3
+        context.fill(
+            Path(ellipseIn: CGRect(x: point.x - halo, y: point.y - halo, width: halo * 2, height: halo * 2)),
+            with: .radialGradient(
+                Gradient(colors: [Palette.glow.opacity(0.5 * blink), Palette.glow.opacity(0)]),
+                center: point, startRadius: 0, endRadius: halo
+            )
+        )
+        drawFirefly(at: CGPoint(x: point.x, y: point.y + radius * 0.8), radius: radius, in: &context)
     }
 
     private func drawFirefly(at padCenter: CGPoint, radius: CGFloat, in context: inout GraphicsContext) {
@@ -309,7 +399,8 @@ private struct PondRenderer {
 
         let progress = engine.jumpProgress[player.id] ?? 0
         let lift = CGFloat(sin(progress * .pi))
-        let height = lift * layout.length(0.09)
+        let arc: CGFloat = engine.elasticJumpers.contains(player.id) ? 0.14 : 0.09
+        let height = lift * layout.length(arc)
         var shake: CGFloat = 0
         if let effect = engine.effects.last(where: { $0.kind == .shake(playerId: player.id) }) {
             let age = clock - effect.start
@@ -352,7 +443,7 @@ private struct PondRenderer {
         }
 
         if player.id == localPlayerId, engine.players.count > 1 {
-            frog.draw(Text("você").font(.system(size: max(10, size * 0.2), weight: .heavy, design: .rounded)).foregroundColor(.white),
+            frog.draw(Text("você").font(AppFont.displayFixed(max(11, size * 0.22))).foregroundColor(.white),
                       at: CGPoint(x: 0, y: -size * 0.68))
         }
     }
@@ -403,7 +494,7 @@ private struct PondRenderer {
         let point = CGPoint(x: anchor.x, y: anchor.y - layout.length(0.12) - layout.length(0.06) * CGFloat(t))
         let fontSize = max(13, layout.length(big ? 0.042 : 0.034))
         let resolved = context.resolve(
-            Text(text).font(.system(size: fontSize, weight: .heavy, design: .rounded)).foregroundColor(Palette.actionDark)
+            Text(text).font(AppFont.displayFixed(fontSize)).foregroundColor(Palette.actionDark)
         )
         let textSize = resolved.measure(in: CGSize(width: 400, height: 100))
         let pill = CGRect(
@@ -432,34 +523,4 @@ private struct PondRenderer {
         (CGPoint(x: 0.7, y: 0.91), CGSize(width: 0.032, height: 0.016)),
         (CGPoint(x: 0.05, y: 0.62), CGSize(width: 0.018, height: 0.01)),
     ]
-}
-
-// MARK: - Paleta (mockup aprovado)
-
-enum Palette {
-    static let cream = Color(hex: "#FFF4E2")
-    static let ink = Color(hex: "#3A2416")
-    static let wood = Color(hex: "#A86B43")
-    static let woodDark = Color(hex: "#7A4A2A")
-    static let action = Color(hex: "#C9511C")
-    static let actionDark = Color(hex: "#A8410F")
-    static let waterLight = Color(hex: "#5DB3A3")
-    static let water = Color(hex: "#2E837C")
-    static let waterDeep = Color(hex: "#1E5F63")
-    static let algae = Color(hex: "#3F9E6B")
-    static let leaf = Color(hex: "#5BAA4A")
-    static let leafDark = Color(hex: "#4E9E43")
-    static let leafLight = Color(hex: "#7BC46A")
-    static let leafUnstable = Color(hex: "#D9C24A")
-    static let leafGolden = Color(hex: "#E9B730")
-    static let vein = Color(hex: "#1F4D1A")
-    static let crack = Color(hex: "#6B5A12")
-    static let petal = Color(hex: "#F49AB8")
-    static let petalEdge = Color(hex: "#D9668E")
-    static let pollen = Color(hex: "#FFD25C")
-    static let glow = Color(hex: "#FFE066")
-    static let firefly = Color(hex: "#FFD84A")
-    static let fireflyEdge = Color(hex: "#C98A12")
-    static let cheek = Color(hex: "#F28B7B")
-    static let timerWarning = Color(hex: "#E0892B")
 }
