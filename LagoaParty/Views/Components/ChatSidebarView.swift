@@ -3,6 +3,8 @@ import SwiftUI
 /// Painel de chat lateral: feed, quick chat e campo de texto.
 struct ChatSidebarView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    /// No iPhone o painel abre por cima da lagoa e ganha um botão de fechar.
+    var onClose: (() -> Void)? = nil
     @State private var draft = ""
     @FocusState private var inputFocused: Bool
 
@@ -17,29 +19,54 @@ struct ChatSidebarView: View {
         }
         .padding(.vertical, 12)
         .padding(.trailing, 12)
-        .padding(.leading, 4)
+        .padding(.leading, onClose == nil ? 4 : 12)
         .background(Palette.cream)
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 6) {
             Text("Conversa")
                 .font(AppFont.display(22, relativeTo: .title3))
                 .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+                .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            HStack(spacing: 3) {
-                ForEach(multipeer.roster) { player in
-                    Circle().fill(Color(hex: player.colorHex)).frame(width: 10, height: 10)
-                }
-                Text("\(multipeer.roster.count) na lagoa")
-                    .font(AppFont.body(13, weight: 800, relativeTo: .caption))
-                    .foregroundStyle(Palette.inkSoft)
-                    .padding(.leading, 3)
+            // Em painel estreito fica só a contagem, para nada vazar da borda.
+            ViewThatFits(in: .horizontal) {
+                roster(showsLabel: true)
+                roster(showsLabel: false)
             }
             .accessibilityElement(children: .combine)
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 44, height: 44)
+                        .background(.white, in: Circle())
+                        .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Fechar conversa")
+            }
         }
         .padding(.horizontal, 4)
+    }
+
+    private func roster(showsLabel: Bool) -> some View {
+        HStack(spacing: 3) {
+            ForEach(multipeer.roster) { player in
+                Circle().fill(Color(hex: player.colorHex)).frame(width: 10, height: 10)
+            }
+            Text(showsLabel ? "\(multipeer.roster.count) na lagoa" : "\(multipeer.roster.count)")
+                .font(AppFont.body(13, weight: 800, relativeTo: .caption))
+                .foregroundStyle(Palette.inkSoft)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.leading, 3)
+        }
+        .accessibilityLabel("\(multipeer.roster.count) na lagoa")
     }
 
     private var feed: some View {
@@ -120,7 +147,7 @@ struct ChatSidebarView: View {
     }
 }
 
-private struct QuickReplyStyle: ButtonStyle {
+struct QuickReplyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppFont.body(16, weight: 800))

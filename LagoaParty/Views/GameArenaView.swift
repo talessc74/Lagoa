@@ -2,8 +2,13 @@ import SwiftUI
 
 /// Tela 2: lagoa com moldura de madeira, placar por cima e, quando há sala,
 /// o chat à direita (73% / 27%).
+/// No iPhone deitado (altura compacta) a lagoa é limitada pela altura: o placar
+/// vai para uma coluna à esquerda e o chat vira uma coluna estreita à direita,
+/// que abre o painel completo por cima só quando o jogador pede.
 struct GameArenaView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var isChatPanelOpen = false
     let engine: GameEngine
     let localPlayerId: String
     /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
@@ -21,15 +26,21 @@ struct GameArenaView: View {
         _feedback = State(initialValue: GameFeedback(localPlayerId: localPlayerId))
     }
 
+    private var isCompact: Bool { verticalSizeClass == .compact }
+
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
-                pond
-                    .padding(12)
-                    .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
-                if multipeer.isInRoom {
-                    ChatSidebarView()
-                        .frame(width: geo.size.width * 0.27)
+            if isCompact {
+                compactLayout(in: geo.size)
+            } else {
+                HStack(spacing: 0) {
+                    pond
+                        .padding(12)
+                        .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
+                    if multipeer.isInRoom {
+                        ChatSidebarView()
+                            .frame(width: geo.size.width * 0.27)
+                    }
                 }
             }
         }
@@ -53,6 +64,38 @@ struct GameArenaView: View {
         .persistentSystemOverlays(.hidden)
     }
 
+    /// iPhone deitado: placar | lagoa na altura toda | chat recolhido.
+    private func compactLayout(in size: CGSize) -> some View {
+        HStack(spacing: 10) {
+            TopHUDView(engine: engine, localPlayerId: localPlayerId, layout: .rail, onExit: onExit)
+                .frame(width: 116)
+            pond
+            if multipeer.isInRoom {
+                ChatDockView(isPanelOpen: $isChatPanelOpen)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .overlay(alignment: .trailing) {
+            if isChatPanelOpen, multipeer.isInRoom {
+                ChatSidebarView(onClose: { isChatPanelOpen = false })
+                    .frame(width: min(320, size.width * 0.44))
+                    .frame(maxHeight: .infinity)
+                    .background(Palette.cream, in: RoundedRectangle(cornerRadius: 24))
+                    .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.wood, lineWidth: 4))
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .shadow(color: Palette.ink.opacity(0.25), radius: 16, x: -4)
+                    .padding(.vertical, 6)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.3), value: isChatPanelOpen)
+    }
+
+    /// Moldura mais fina no iPhone: cada ponto conta.
+    private var frameWidth: CGFloat { isCompact ? 8 : 12 }
+    private var frameRadius: CGFloat { isCompact ? 20 : 26 }
+
     private var pond: some View {
         ZStack {
             PondCanvasView(
@@ -63,8 +106,10 @@ struct GameArenaView: View {
             )
 
             VStack {
-                TopHUDView(engine: engine, localPlayerId: localPlayerId, onExit: onExit)
-                    .padding(10)
+                if !isCompact {
+                    TopHUDView(engine: engine, localPlayerId: localPlayerId, onExit: onExit)
+                        .padding(10)
+                }
                 Spacer()
                 if let hint {
                     Text(hint)
@@ -82,9 +127,9 @@ struct GameArenaView: View {
 
             if engine.isPaused, engine.phase == .playing { pauseOverlay }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26))
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.wood, lineWidth: 12))
-        .shadow(color: Palette.woodDark, radius: 0, y: 5)
+        .clipShape(RoundedRectangle(cornerRadius: frameRadius))
+        .overlay(RoundedRectangle(cornerRadius: frameRadius).stroke(Palette.wood, lineWidth: frameWidth))
+        .shadow(color: Palette.woodDark, radius: 0, y: isCompact ? 3 : 5)
     }
 
     /// A dica some no primeiro pulo. Quem entrou com a rodada andando só assiste.
