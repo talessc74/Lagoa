@@ -15,6 +15,7 @@ struct RoundSummary: Equatable {
             case fireflyHunter
             case precision
             case teamwork
+            case memoryStreak
         }
 
         let kind: Kind
@@ -29,6 +30,7 @@ struct RoundSummary: Equatable {
             case .fireflyHunter: return "Caçador de vaga-lumes"
             case .precision: return "Rei da precisão"
             case .teamwork: return "Dupla dinâmica"
+            case .memoryStreak: return "Pares seguidos"
             }
         }
 
@@ -44,6 +46,7 @@ struct RoundSummary: Equatable {
             switch kind {
             case .precision: return "\(names) · pulos no centro"
             case .teamwork: return "\(names) · pousos juntos"
+            case .memoryStreak: return "\(names) · numa vez só"
             case .bestCombo, .fireflyHunter: return names
             }
         }
@@ -57,15 +60,8 @@ struct RoundSummary: Equatable {
 
     init(players: [PlayerState], stats: [String: PlayerStats], mode: GameMode = .versus) {
         self.mode = mode
-        let ordered = players.sorted {
-            $0.score != $1.score ? $0.score > $1.score : $0.name.localizedCompare($1.name) == .orderedAscending
-        }
-        var placements: [Placement] = []
-        for (index, player) in ordered.enumerated() {
-            let rank = index > 0 && ordered[index - 1].score == player.score ? placements[index - 1].rank : index + 1
-            placements.append(Placement(rank: rank, player: player))
-        }
-        self.placements = placements
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
         teamScore = players.reduce(0) { $0 + $1.score }
 
         func highlight(_ kind: Highlight.Kind, minimum: Int, value: (PlayerStats) -> Int) -> Highlight? {
@@ -80,6 +76,40 @@ struct RoundSummary: Equatable {
             highlight(.teamwork, minimum: 1) { $0.assists },
         ].compactMap { $0 }
     }
+
+    /// Jogo da Memória: `score` é o número de pares. Destaque: mais pares seguidos (2 ou mais).
+    init(memoryPlayers players: [PlayerState], stats: [String: MemoryStats]) {
+        mode = .memory
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        let streaks = ordered.map { ($0, stats[$0.id]?.bestStreak ?? 0) }
+        if let best = streaks.map(\.1).max(), best >= 2 {
+            highlights = [Highlight(kind: .memoryStreak, players: streaks.filter { $0.1 == best }.map(\.0), value: best)]
+        } else {
+            highlights = []
+        }
+    }
+
+    private static func ordered(_ players: [PlayerState]) -> [PlayerState] {
+        players.sorted {
+            $0.score != $1.score ? $0.score > $1.score : $0.name.localizedCompare($1.name) == .orderedAscending
+        }
+    }
+
+    /// Empate divide a colocação (1, 1, 3).
+    private static func placements(_ ordered: [PlayerState]) -> [Placement] {
+        var placements: [Placement] = []
+        for (index, player) in ordered.enumerated() {
+            let rank = index > 0 && ordered[index - 1].score == player.score ? placements[index - 1].rank : index + 1
+            placements.append(Placement(rank: rank, player: player))
+        }
+        return placements
+    }
+
+    /// Unidade do placar: pontos na lagoa, pares na memória.
+    var scoreUnit: String { mode == .memory ? "pares" : "pts" }
+    var scoreUnitSpoken: String { mode == .memory ? "pares" : "pontos" }
 
     /// Os três primeiros, na ordem do pódio (2º, 1º, 3º) para desenhar.
     var podium: [Placement] {

@@ -8,6 +8,7 @@ struct LobbyView: View {
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
+    @State private var practiceMemory: MemoryEngine?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
@@ -58,19 +59,32 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .memory(let engine) where engine === practiceMemory:
+                MemoryArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceMemory = nil
+                }
+            case .memory(let engine):
+                MemoryArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
 
-    /// O que a tela cheia mostra: a lagoa ou a Batalha dos Sapos.
+    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos ou o jogo da memória.
     private enum Arena: Identifiable {
         case pond(GameEngine)
         case battle(BattleEngine)
+        case memory(MemoryEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
+            case .memory(let engine): return engine.id
             }
         }
     }
@@ -81,8 +95,10 @@ struct LobbyView: View {
             get: {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
-                if let engine = match.engine { return .pond(engine) }
+                if let practiceMemory { return .memory(practiceMemory) }
                 if let battle = match.battle { return .battle(battle) }
+                if let engine = match.engine { return .pond(engine) }
+                if let memory = match.memory { return .memory(memory) }
                 return nil
             },
             set: { newValue in
@@ -91,7 +107,9 @@ struct LobbyView: View {
                     practiceEngine = nil
                 } else if practiceBattle != nil {
                     practiceBattle = nil
-                } else if match.engine != nil || match.battle != nil {
+                } else if practiceMemory != nil {
+                    practiceMemory = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil {
                     match.closeArena()
                 }
             }
@@ -102,23 +120,26 @@ struct LobbyView: View {
 
     private static let practicePlayerId = "local"
 
-    private func startPractice() {
-        let player = PlayerState(
+    private var practicePlayer: PlayerState {
+        PlayerState(
             id: Self.practicePlayerId,
             name: MultipeerManager.sanitizedName(playerName),
             colorHex: frogColor.hex
         )
-        practiceEngine = GameEngine(players: [player])
+    }
+
+    private func startPractice() {
+        practiceEngine = GameEngine(players: [practicePlayer])
     }
 
     /// Batalha dos Sapos contra o computador, no tamanho de lagoa escolhido nos ajustes.
     private func startBattlePractice() {
-        let player = PlayerState(
-            id: Self.practicePlayerId,
-            name: MultipeerManager.sanitizedName(playerName),
-            colorHex: frogColor.hex
-        )
-        practiceBattle = BattleEngine(players: [player], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
+        practiceBattle = BattleEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
+    }
+
+    /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
+    private func startMemoryPractice() {
+        practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
     }
 
     // MARK: Identidade
@@ -254,6 +275,13 @@ struct LobbyView: View {
                 }
                 .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
                 .accessibilityLabel("Batalha dos Sapos contra o computador")
+                Button {
+                    startMemoryPractice()
+                } label: {
+                    Label("Memória", systemImage: "square.grid.2x2.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
+                .accessibilityLabel("Treinar o jogo da memória sozinho")
                 .frame(maxWidth: compact ? 170 : 200)
             }
         }

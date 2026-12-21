@@ -22,6 +22,8 @@ struct MatchSettingsPanel: View {
                 menu("Modo", value: mode.title, options: GameMode.allCases, title: \.title, selection: $mode)
                 if mode == .battle {
                     menu("Lagoa", value: Self.battleTitle(difficulty), options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
+                } else if mode == .memory {
+                    menu("Peças", value: MemoryBoard.title(for: difficulty), options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -35,6 +37,8 @@ struct MatchSettingsPanel: View {
                 row("Modo", options: GameMode.allCases, title: \.title, selection: $mode)
                 if mode == .battle {
                     row("Lagoa", options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
+                } else if mode == .memory {
+                    row("Peças", options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -67,6 +71,8 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Batalha: cada um esconde seus sapinhos e tenta achar os do outro. Joga o anfitrião contra o primeiro que entrou."
                 : "Batalha: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
+        case .memory:
+            return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
         }
     }
 

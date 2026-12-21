@@ -162,8 +162,12 @@ final class MultipeerManager: NSObject {
 
     /// Cliente: atualiza a lista de jogadores a partir da foto do host.
     func updateRoster(from snapshot: MatchSnapshot) {
+        updateRoster(from: snapshot.players)
+    }
+
+    func updateRoster(from players: [PlayerState]) {
         guard role == .client else { return }
-        roster = snapshot.players.map {
+        roster = players.map {
             PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex)
         }
     }
@@ -276,7 +280,10 @@ final class MultipeerManager: NSObject {
         case .battleState(let snapshot):
             updateRoster(from: MatchSnapshot.lobby(matchId: snapshot.matchId, sequence: snapshot.sequence, players: snapshot.players))
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove:
+        case .memoryState(let snapshot):
+            updateRoster(from: snapshot.players)
+            onGamePacket?(packet, peer)
+        case .playerJump, .startGame, .battleMove, .memoryFlip:
             onGamePacket?(packet, peer)
         }
     }

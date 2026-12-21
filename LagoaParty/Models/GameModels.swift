@@ -80,10 +80,12 @@ enum PadType: String, Codable {
 
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
 /// Batalha: Batalha dos Sapos, 2 jogadores procurando os sapinhos escondidos.
+/// Memória: jogo da memória, cada um na sua vez (sempre individual).
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
     case battle
+    case memory
 
     var id: String { rawValue }
 
@@ -92,6 +94,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .versus: return "Disputa"
         case .team: return "Equipe"
         case .battle: return "Batalha"
+        case .memory: return "Memória"
         }
     }
 }
@@ -260,6 +263,10 @@ enum NetworkPacket: Codable, Equatable {
     case battleState(BattleSnapshot)
     /// Cliente → host: esconder os sapinhos ou pular numa folha.
     case battleMove(playerId: String, move: BattleMove)
+    /// Host → clientes: estado do jogo da memória (a cada mudança).
+    case memoryState(MemorySnapshot)
+    /// Cliente → host: "meu sapinho quer pular nesta folha".
+    case memoryFlip(playerId: String, tileId: Int)
 }
 
 extension NetworkPacket {
@@ -279,14 +286,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove: return true
-            case .stateUpdate, .startGame, .battleState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip: return true
+            case .stateUpdate, .startGame, .battleState, .memoryState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState: return true
-        case .playerJump, .hello, .battleMove: return false
+        case .chat, .stateUpdate, .startGame, .battleState, .memoryState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip: return false
         }
     }
 

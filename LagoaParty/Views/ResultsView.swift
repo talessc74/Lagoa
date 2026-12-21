@@ -62,7 +62,7 @@ struct ResultsView: View {
                             Text("\(placement.rank)º").font(AppFont.display(18))
                             FrogView(colorHex: placement.player.colorHex, showsBelly: false).frame(width: 30)
                             Text(placement.player.name).font(AppFont.body(16, weight: 800))
-                            Text("\(placement.player.score) pts").font(AppFont.body(15, weight: 700)).monospacedDigit()
+                            Text("\(placement.player.score) \(summary.scoreUnit)").font(AppFont.body(15, weight: 700)).monospacedDigit()
                         }
                         .foregroundStyle(Palette.ink)
                         .accessibilityElement(children: .combine)
@@ -90,7 +90,9 @@ struct ResultsView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if summary.highlights.isEmpty {
-                Text("Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
+                Text(summary.mode == .memory
+                     ? "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
+                     : "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
             }
@@ -181,6 +183,8 @@ private struct HighlightRow: View {
             Image(systemName: "scope").font(.system(size: compact ? 20 : 26, weight: .bold)).foregroundStyle(Palette.precision)
         case .teamwork:
             Image(systemName: "person.2.fill").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
+        case .memoryStreak:
+            MemoryFigureView(figure: .flor).frame(width: compact ? 26 : 32, height: compact ? 26 : 32)
         }
     }
 
@@ -190,6 +194,7 @@ private struct HighlightRow: View {
         case .fireflyHunter: return Color(hex: "#FFF0C7")
         case .precision: return Color(hex: "#DDF1F6")
         case .teamwork: return Color(hex: "#DFF2DA")
+        case .memoryStreak: return Color(hex: "#FCE3EC")
         }
     }
 
@@ -199,6 +204,7 @@ private struct HighlightRow: View {
         case .fireflyHunter: return Color(hex: "#8A5A00")
         case .precision: return Palette.precision
         case .teamwork: return Palette.goText
+        case .memoryStreak: return Color(hex: "#A8395F")
         }
     }
 }
@@ -263,7 +269,7 @@ private struct PodiumScene: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Pódio")
-        .accessibilityValue(summary.placements.map { "\($0.rank)º \($0.player.name), \($0.player.score) pontos" }.joined(separator: ". "))
+        .accessibilityValue(summary.placements.map { "\($0.rank)º \($0.player.name), \($0.player.score) \(summary.scoreUnitSpoken)" }.joined(separator: ". "))
     }
 
     private func blockHeight(rank: Int, max: CGFloat) -> CGFloat {
