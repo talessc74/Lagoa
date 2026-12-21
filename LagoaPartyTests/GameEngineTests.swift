@@ -9,7 +9,7 @@ struct GameEngineTests {
     // MARK: Montagem
 
     /// Sem folhas novas surgindo, para controlar a lagoa no teste.
-    private static let quiet: GameConfig = {
+    nonisolated private static let quiet: GameConfig = {
         var config = GameConfig()
         config.spawnInterval = 10_000
         return config
