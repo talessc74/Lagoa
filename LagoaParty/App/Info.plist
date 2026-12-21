@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Usado para conectar os 3 dispositivos na mesma partida da Lagoa.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_lagoagame._tcp</string>
+	</array>
+</dict>
+</plist>
