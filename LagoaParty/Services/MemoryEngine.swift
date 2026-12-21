@@ -160,6 +160,8 @@ final class MemoryEngine: Identifiable {
             frogTileId = nil
             streak = 0
             currentPlayerId = nextId == playerId ? nil : nextId
+            // Esconde de novo a folha que ele deixou virada.
+            updateFaces()
         }
         changed()
     }

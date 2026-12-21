@@ -268,8 +268,9 @@ struct LobbyView: View {
                 Circle().fill(Color(hex: color.hex)).frame(width: 24, height: 24)
                 Text(color.displayName)
                     .font(AppFont.body(14, weight: selected ? 800 : 700))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Palette.ink)
@@ -316,6 +317,7 @@ struct LobbyView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(AppFont.body(16, weight: 800))
                 Text(detail).font(AppFont.body(14, weight: 600)).foregroundStyle(Palette.inkMid)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)

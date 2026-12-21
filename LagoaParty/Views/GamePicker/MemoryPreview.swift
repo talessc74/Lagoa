@@ -31,11 +31,11 @@ enum MemoryPreview: GamePreviewScene {
     private static let matchTime = 7.4 + HopTrack.hopDuration + 0.35
 
     private static let frogHex = FrogColor.neon.hex
-    private static let bank = CGPoint(x: 13, y: 66)
-    private static let radius: CGFloat = 15
+    private static let bank = CGPoint(x: 18, y: 66)
+    private static let radius: CGFloat = 14
 
     private static func center(_ tile: Int) -> CGPoint {
-        CGPoint(x: 44 + CGFloat(tile % 4) * 33, y: 38 + CGFloat(tile / 4) * 36)
+        CGPoint(x: 47 + CGFloat(tile % 4) * 30, y: 38 + CGFloat(tile / 4) * 36)
     }
 
     static func draw(_ brush: PreviewBrush, at time: TimeInterval) {
