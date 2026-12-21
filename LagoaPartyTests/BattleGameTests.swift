@@ -70,9 +70,11 @@ struct BattleGameTests {
 
     private func readyGame() -> BattleGame {
         var game = BattleGame(rules: rules, playerIds: ["ana", "bia"])
-        #expect(game.place(anaFrogs, for: "ana"))
+        let placed1 = game.place(anaFrogs, for: "ana")
+        #expect(placed1)
         #expect(game.phase == .placing)
-        #expect(game.place(biaFrogs, for: "bia"))
+        let placed2 = game.place(biaFrogs, for: "bia")
+        #expect(placed2)
         return game
     }
 
@@ -84,10 +86,14 @@ struct BattleGameTests {
 
     @Test func cannotHideTwiceOrBreakTheRules() {
         var game = BattleGame(rules: rules, playerIds: ["ana", "bia"])
-        #expect(!game.place([GridPoint(0, 0), GridPoint(0, 1), GridPoint(4, 4)], for: "ana"))
-        #expect(!game.place(anaFrogs, for: "intruso"))
-        #expect(game.place(anaFrogs, for: "ana"))
-        #expect(!game.place(biaFrogs, for: "ana"))
+        let placed3 = game.place([GridPoint(0, 0), GridPoint(0, 1), GridPoint(4, 4)], for: "ana")
+        #expect(!placed3)
+        let placed4 = game.place(anaFrogs, for: "intruso")
+        #expect(!placed4)
+        let placed5 = game.place(anaFrogs, for: "ana")
+        #expect(placed5)
+        let placed6 = game.place(biaFrogs, for: "ana")
+        #expect(!placed6)
     }
 
     @Test func missPassesTheTurnAndHitPlaysAgain() throws {
