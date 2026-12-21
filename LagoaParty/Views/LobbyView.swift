@@ -7,6 +7,7 @@ struct LobbyView: View {
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @State private var practiceEngine: GameEngine?
+    @State private var practiceBattle: BattleEngine?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
@@ -34,15 +35,26 @@ struct LobbyView: View {
             let mine = message.senderName == multipeer.localName
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
         }
-        .fullScreenCover(item: arenaEngine) { engine in
-            if engine === practiceEngine {
+        .fullScreenCover(item: arena) { arena in
+            switch arena {
+            case .pond(let engine) where engine === practiceEngine:
                 GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
                     practiceEngine = nil
                 }
-            } else {
+            case .pond(let engine):
                 GameArenaView(
                     engine: engine,
                     localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .battle(let engine) where engine === practiceBattle:
+                BattleArenaView(engine: engine, onRestart: { engine.rematch(difficulty: matchDifficulty) }) {
+                    practiceBattle = nil
+                }
+            case .battle(let engine):
+                BattleArenaView(
+                    engine: engine,
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
@@ -50,15 +62,36 @@ struct LobbyView: View {
         }
     }
 
+    /// O que a tela cheia mostra: a lagoa ou a Batalha dos Sapos.
+    private enum Arena: Identifiable {
+        case pond(GameEngine)
+        case battle(BattleEngine)
+
+        var id: UUID {
+            switch self {
+            case .pond(let engine): return engine.id
+            case .battle(let engine): return engine.id
+            }
+        }
+    }
+
     /// A arena mostra o treino ou a partida em rede (uma de cada vez).
-    private var arenaEngine: Binding<GameEngine?> {
+    private var arena: Binding<Arena?> {
         Binding(
-            get: { practiceEngine ?? match.engine },
+            get: {
+                if let practiceEngine { return .pond(practiceEngine) }
+                if let practiceBattle { return .battle(practiceBattle) }
+                if let engine = match.engine { return .pond(engine) }
+                if let battle = match.battle { return .battle(battle) }
+                return nil
+            },
             set: { newValue in
                 guard newValue == nil else { return }
                 if practiceEngine != nil {
                     practiceEngine = nil
-                } else if match.engine != nil {
+                } else if practiceBattle != nil {
+                    practiceBattle = nil
+                } else if match.engine != nil || match.battle != nil {
                     match.closeArena()
                 }
             }
@@ -76,6 +109,16 @@ struct LobbyView: View {
             colorHex: frogColor.hex
         )
         practiceEngine = GameEngine(players: [player])
+    }
+
+    /// Batalha dos Sapos contra o computador, no tamanho de lagoa escolhido nos ajustes.
+    private func startBattlePractice() {
+        let player = PlayerState(
+            id: Self.practicePlayerId,
+            name: MultipeerManager.sanitizedName(playerName),
+            colorHex: frogColor.hex
+        )
+        practiceBattle = BattleEngine(players: [player], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
     }
 
     // MARK: Identidade
@@ -197,12 +240,22 @@ struct LobbyView: View {
                 .foregroundStyle(Palette.inkSoft)
             Spacer(minLength: 0)
             FeedbackToggles()
-            Button {
-                startPractice()
-            } label: {
-                Label("Treinar sozinho", systemImage: "play.fill")
+            HStack(spacing: 10) {
+                Button {
+                    startPractice()
+                } label: {
+                    Label("Treinar sozinho", systemImage: "play.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
+                Button {
+                    startBattlePractice()
+                } label: {
+                    Label("Batalha", systemImage: "square.grid.3x3.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 60, fontSize: compact ? 18 : 22))
+                .accessibilityLabel("Batalha dos Sapos contra o computador")
+                .frame(maxWidth: compact ? 170 : 200)
             }
-            .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
         }
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -330,6 +383,7 @@ struct LobbyView: View {
                         Label("Iniciar partida", systemImage: "play.fill")
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
+                    .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))

@@ -79,9 +79,11 @@ enum PadType: String, Codable {
 // MARK: - Ajustes da partida
 
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
+/// Batalha: Batalha dos Sapos, 2 jogadores procurando os sapinhos escondidos.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
+    case battle
 
     var id: String { rawValue }
 
@@ -89,6 +91,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .versus: return "Disputa"
         case .team: return "Equipe"
+        case .battle: return "Batalha"
         }
     }
 }
@@ -253,6 +256,10 @@ enum NetworkPacket: Codable, Equatable {
     case startGame
     /// Cliente → host, logo ao entrar: quem é este jogador.
     case hello(playerId: String, colorHex: String)
+    /// Host → um cliente: a Batalha dos Sapos do jeito que esse aparelho pode ver.
+    case battleState(BattleSnapshot)
+    /// Cliente → host: esconder os sapinhos ou pular numa folha.
+    case battleMove(playerId: String, move: BattleMove)
 }
 
 extension NetworkPacket {
@@ -272,14 +279,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello: return true
-            case .stateUpdate, .startGame: return false
+            case .chat, .playerJump, .hello, .battleMove: return true
+            case .stateUpdate, .startGame, .battleState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame: return true
-        case .playerJump, .hello: return false
+        case .chat, .stateUpdate, .startGame, .battleState: return true
+        case .playerJump, .hello, .battleMove: return false
         }
     }
 

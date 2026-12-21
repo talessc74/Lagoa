@@ -19,6 +19,8 @@ final class MatchController {
 
     /// Partida em rede aberta neste aparelho (a arena mostra este motor).
     private(set) var engine: GameEngine?
+    /// Batalha dos Sapos em rede aberta neste aparelho (no lugar da lagoa).
+    private(set) var battle: BattleEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -39,6 +41,7 @@ final class MatchController {
     /// Última foto aceita, para reabrir a arena na hora (com a rodada já no fim,
     /// o host para de transmitir).
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
+    @ObservationIgnored private var lastBattleSnapshot: BattleSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -51,7 +54,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -62,6 +65,12 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .battle {
+            startBattle()
+            return
+        }
+        battle?.stop()
+        battle = nil
         let engine = self.engine ?? makeHostEngine()
         engine.setPlayers(multipeer.roster)
         engine.setConfig(GameConfig(settings: settings))
@@ -74,21 +83,60 @@ final class MatchController {
 
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
+        battle?.stop()
         if isHost {
             engine = nil
+            battle = nil
             broadcastLobby()
         } else {
             dismissedMatchId = remoteMatchId
             engine = nil
+            battle = nil
+        }
+    }
+
+    // MARK: - Batalha dos Sapos (host)
+
+    private func startBattle() {
+        guard BattleEngine.canStart(playerCount: multipeer.roster.count) else { return }
+        engine = nil
+        matchId += 1
+        if let battle {
+            battle.rematch(players: multipeer.roster, difficulty: settings.difficulty)
+        } else {
+            let battle = BattleEngine(
+                players: multipeer.roster,
+                localPlayerId: localPlayerId,
+                difficulty: settings.difficulty,
+                mode: .host
+            )
+            battle.onChange = { [weak self] in self?.broadcastBattle() }
+            self.battle = battle
+        }
+        multipeer.send(.startGame)
+        broadcastBattle()
+    }
+
+    /// Cada aparelho recebe só o que pode ver (nunca os sapinhos do outro).
+    private func broadcastBattle() {
+        guard isHost, let battle else { return }
+        sequence += 1
+        for player in multipeer.roster where player.id != localPlayerId {
+            guard let view = battle.snapshot(for: player.id, matchId: matchId, sequence: sequence) else { continue }
+            multipeer.send(.battleState(view), toPlayer: player.id)
         }
     }
 
     // MARK: - Cliente
 
     func rejoin() {
-        guard canRejoin, let snapshot = lastSnapshot else { return }
+        guard canRejoin else { return }
         dismissedMatchId = nil
-        show(snapshot)
+        if let battleSnapshot = lastBattleSnapshot, battleSnapshot.matchId == remoteMatchId {
+            showBattle(battleSnapshot)
+        } else if let snapshot = lastSnapshot {
+            show(snapshot)
+        }
     }
 
     // MARK: - Pacotes
@@ -105,9 +153,39 @@ final class MatchController {
         case .stateUpdate(let snapshot):
             guard !isHost else { return }
             apply(snapshot)
+        case .battleMove(let playerId, let move):
+            guard isHost, let battle, multipeer.playerId(for: peer) == playerId else { return }
+            battle.remote(move, from: playerId)
+        case .battleState(let snapshot):
+            guard !isHost else { return }
+            applyBattle(snapshot)
         case .chat, .hello:
             break
         }
+    }
+
+    private func applyBattle(_ snapshot: BattleSnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastBattleSnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showBattle(snapshot)
+    }
+
+    private func showBattle(_ snapshot: BattleSnapshot) {
+        if let battle {
+            battle.apply(snapshot)
+            return
+        }
+        let mirror = BattleEngine(mirroring: snapshot, localPlayerId: localPlayerId)
+        mirror.onMove = { [weak self] move in
+            guard let self else { return }
+            self.multipeer.send(.battleMove(playerId: self.localPlayerId, move: move))
+        }
+        battle = mirror
     }
 
     private func apply(_ snapshot: MatchSnapshot) {
@@ -119,8 +197,12 @@ final class MatchController {
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
             engine = nil
+            battle = nil
+            lastBattleSnapshot = nil
             return
         }
+        battle = nil
+        lastBattleSnapshot = nil
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         show(snapshot)
@@ -184,6 +266,10 @@ final class MatchController {
     /// Host: alguém entrou, saiu ou se apresentou.
     private func rosterChanged() {
         guard isHost else { return }
+        if let battle {
+            battle.rosterChanged(multipeer.roster)
+            return
+        }
         guard let engine, engine.phase != .lobby else {
             broadcastLobby()
             return
@@ -197,7 +283,10 @@ final class MatchController {
     }
 
     private func reset() {
+        battle?.stop()
         engine = nil
+        battle = nil
+        lastBattleSnapshot = nil
         remoteMatchId = nil
         matchId = 0
         sequence = 0

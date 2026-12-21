@@ -154,6 +154,12 @@ final class MultipeerManager: NSObject {
         send(packet, to: connectedPeers, reliable: reliable)
     }
 
+    /// Host: envia um pacote só para o aparelho deste jogador.
+    func send(_ packet: NetworkPacket, toPlayer playerId: String) {
+        guard role == .host, let peer = peerPlayers.first(where: { $0.value.id == playerId })?.key else { return }
+        send(packet, to: [peer])
+    }
+
     /// Cliente: atualiza a lista de jogadores a partir da foto do host.
     func updateRoster(from snapshot: MatchSnapshot) {
         guard role == .client else { return }
@@ -267,7 +273,10 @@ final class MultipeerManager: NSObject {
         case .stateUpdate(let snapshot):
             updateRoster(from: snapshot)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame:
+        case .battleState(let snapshot):
+            updateRoster(from: MatchSnapshot.lobby(matchId: snapshot.matchId, sequence: snapshot.sequence, players: snapshot.players))
+            onGamePacket?(packet, peer)
+        case .playerJump, .startGame, .battleMove:
             onGamePacket?(packet, peer)
         }
     }
