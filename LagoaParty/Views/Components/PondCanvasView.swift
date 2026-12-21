@@ -42,9 +42,11 @@ struct PondCanvasView: View {
     var body: some View {
         GeometryReader { geo in
             TimelineView(.animation(paused: engine.phase != .playing)) { timeline in
+                // O Canvas desenha fora do MainActor: copia o estado do motor antes.
+                let snapshot = PondSnapshot(engine: engine, localPlayerId: localPlayerId)
                 Canvas { context, size in
                     PondRenderer(
-                        engine: engine,
+                        engine: snapshot,
                         localPlayerId: localPlayerId,
                         layout: PondLayout(size: size),
                         time: timeline.date.timeIntervalSinceReferenceDate
@@ -76,8 +78,42 @@ struct PondCanvasView: View {
 
 // MARK: - Desenho
 
+/// Cópia do estado do motor para um quadro, segura para usar no Canvas.
+private struct PondSnapshot: Sendable {
+    let clock: TimeInterval
+    let phase: GamePhase
+    let pads: [LilyPad]
+    let players: [PlayerState]
+    let padBirth: [Int: TimeInterval]
+    let sinkDeadlines: [Int: TimeInterval]
+    let effects: [PondEffect]
+    let jumpProgress: [String: Double]
+    let localReach: CGFloat
+    let effectLifetime: TimeInterval
+
+    @MainActor
+    init(engine: GameEngine, localPlayerId: String) {
+        clock = engine.clock
+        phase = engine.phase
+        pads = engine.pads
+        players = engine.players
+        padBirth = engine.padBirth
+        sinkDeadlines = engine.sinkDeadlines
+        effects = engine.effects
+        var progress: [String: Double] = [:]
+        for player in engine.players {
+            progress[player.id] = engine.jumpProgress(for: player.id)
+        }
+        jumpProgress = progress
+        localReach = engine.reach(for: localPlayerId)
+        effectLifetime = engine.effectLifetime
+    }
+
+    func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
+}
+
 private struct PondRenderer {
-    let engine: GameEngine
+    let engine: PondSnapshot
     let localPlayerId: String
     let layout: PondLayout
     /// Relógio de parede, só para animações decorativas (algas, vaga-lume).
@@ -139,7 +175,7 @@ private struct PondRenderer {
               let player = engine.player(localPlayerId),
               !player.isJumping, !player.isInWater else { return }
         let center = layout.point(player.position)
-        let radius = layout.length(engine.reach(for: localPlayerId))
+        let radius = layout.length(engine.localReach)
         let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         context.fill(circle, with: .color(.white.opacity(0.05)))
         context.stroke(circle, with: .color(.white.opacity(0.55)), style: StrokeStyle(lineWidth: 2.5, dash: [10, 10]))
@@ -271,7 +307,7 @@ private struct PondRenderer {
             return
         }
 
-        let progress = engine.jumpProgress(for: player.id) ?? 0
+        let progress = engine.jumpProgress[player.id] ?? 0
         let lift = CGFloat(sin(progress * .pi))
         let height = lift * layout.length(0.09)
         var shake: CGFloat = 0
@@ -353,7 +389,7 @@ private struct PondRenderer {
     }
 
     private func drawRings(at center: CGPoint, age: TimeInterval, count: Int, maxRadius: CGFloat, in context: inout GraphicsContext) {
-        let lifetime = engine.config.effectLifetime
+        let lifetime = engine.effectLifetime
         for ring in 0..<count {
             let t = age / lifetime - Double(ring) * 0.15
             guard t > 0, t < 1 else { continue }
@@ -363,7 +399,7 @@ private struct PondRenderer {
     }
 
     private func drawLabel(_ text: String, big: Bool, at anchor: CGPoint, age: TimeInterval, in context: inout GraphicsContext) {
-        let t = min(1, age / engine.config.effectLifetime)
+        let t = min(1, age / engine.effectLifetime)
         let point = CGPoint(x: anchor.x, y: anchor.y - layout.length(0.12) - layout.length(0.06) * CGFloat(t))
         let fontSize = max(13, layout.length(big ? 0.042 : 0.034))
         let resolved = context.resolve(
