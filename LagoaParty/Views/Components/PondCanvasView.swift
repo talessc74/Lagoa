@@ -216,7 +216,7 @@ private struct PondRenderer {
         // Nervuras.
         var veins = Path()
         for angle in stride(from: 40.0, through: 320.0, by: 56.0) {
-            let radians = angle * .pi / 180
+            let radians = CGFloat(angle) * .pi / 180
             veins.move(to: .zero)
             veins.addLine(to: CGPoint(x: cos(radians) * radius * 0.85, y: sin(radians) * radius * 0.85))
         }
