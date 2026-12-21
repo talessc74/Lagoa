@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Tela 1 (versão da Etapa 1): identidade, criar/entrar em sala e chat de teste.
+/// Tela 1: identidade, criar/entrar em sala, quem está na sala e chat.
 struct LobbyView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(MatchController.self) private var match
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @State private var practiceEngine: GameEngine?
@@ -24,11 +25,35 @@ struct LobbyView: View {
                 identityForm
             }
         }
-        .fullScreenCover(item: $practiceEngine) { engine in
-            GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                practiceEngine = nil
+        .fullScreenCover(item: arenaEngine) { engine in
+            if engine === practiceEngine {
+                GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceEngine = nil
+                }
+            } else {
+                GameArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
+    }
+
+    /// A arena mostra o treino ou a partida em rede (uma de cada vez).
+    private var arenaEngine: Binding<GameEngine?> {
+        Binding(
+            get: { practiceEngine ?? match.engine },
+            set: { newValue in
+                guard newValue == nil else { return }
+                if practiceEngine != nil {
+                    practiceEngine = nil
+                } else if match.engine != nil {
+                    match.closeArena()
+                }
+            }
+        )
     }
 
     // MARK: Treino local (Etapa 2)
@@ -168,17 +193,40 @@ struct LobbyView: View {
             Text(roomTitle)
                 .font(.title2.weight(.bold))
 
-            // Por enquanto o cliente só enxerga o host; a lista completa chega
-            // pelo stateUpdate na Etapa 3.
-            if multipeer.role == .host {
-                Text("\(multipeer.playerNames.count) de \(MultipeerManager.maxPlayers) jogadores")
-                    .foregroundStyle(.secondary)
-            }
+            Text("\(multipeer.roster.count) de \(MultipeerManager.maxPlayers) jogadores")
+                .foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(multipeer.playerNames, id: \.self) { name in
-                    Label(name == multipeer.localName ? "\(name) (você)" : name, systemImage: "person.fill")
+                ForEach(multipeer.roster) { player in
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(Color(hex: player.colorHex))
+                            .frame(width: 18, height: 18)
+                        Text(player.id == multipeer.localPlayerId ? "\(player.name) (você)" : player.name)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
+            }
+
+            if multipeer.role == .host {
+                Button {
+                    match.startMatch()
+                } label: {
+                    Label("Iniciar partida", systemImage: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            } else if match.canRejoin {
+                Button {
+                    match.rejoin()
+                } label: {
+                    Label("Voltar para a partida", systemImage: "arrow.uturn.backward")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            } else {
+                Text("Esperando o host começar a partida…")
+                    .foregroundStyle(.secondary)
             }
 
             Button("Sair da sala", role: .destructive) { multipeer.leave() }
@@ -196,6 +244,8 @@ struct LobbyView: View {
 }
 
 #Preview(traits: .landscapeLeft) {
+    let multipeer = MultipeerManager()
     LobbyView()
-        .environment(MultipeerManager())
+        .environment(multipeer)
+        .environment(MatchController(multipeer: multipeer))
 }

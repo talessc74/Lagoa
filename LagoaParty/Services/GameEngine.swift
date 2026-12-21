@@ -85,11 +85,13 @@ enum TapOutcome: Equatable {
     case water
     case busy
     case notPlaying
+    /// Cliente: o pedido de pulo foi para o host, que decide.
+    case requested
 }
 
 /// Efeitos visuais de curta duração que a lagoa desenha.
-struct PondEffect: Identifiable, Equatable {
-    enum Kind: Equatable {
+struct PondEffect: Identifiable, Equatable, Codable {
+    enum Kind: Equatable, Codable {
         case ripple
         case splash
         case score(String, big: Bool)
@@ -102,7 +104,7 @@ struct PondEffect: Identifiable, Equatable {
     let start: TimeInterval
 }
 
-struct PlayerStats: Equatable {
+struct PlayerStats: Equatable, Codable {
     var jumps = 0
     var bestCombo = 0
     var centerLandings = 0
@@ -110,7 +112,7 @@ struct PlayerStats: Equatable {
 }
 
 /// Pulo em andamento.
-struct Jump: Equatable {
+struct Jump: Equatable, Codable {
     let fromPadId: Int
     let toPadId: Int
     let origin: CGPoint
@@ -120,14 +122,29 @@ struct Jump: Equatable {
 
 // MARK: - Motor
 
-/// Motor da partida em modo local: relógio, pulos, folhas, pontos e combos.
+/// Motor da partida: relógio, pulos, folhas, pontos e combos.
 /// O tempo é um relógio próprio do jogo (`clock`), que só anda com `tick`
 /// e para quando a partida está pausada.
+///
+/// Dois modos:
+/// - **autoridade** (treino e host): simula tudo e decide pontos e tempo;
+/// - **espelho** (cliente): não simula nada. Aplica as fotos do host com
+///   `apply(_:)`, só anda o relógio entre uma foto e outra para o arco do pulo
+///   ficar suave, e manda os pedidos de pulo por `onJumpRequest`.
 @MainActor
 @Observable
 final class GameEngine: Identifiable {
     let id = UUID()
-    let config: GameConfig
+    private(set) var config: GameConfig
+    let isMirror: Bool
+
+    /// Espelho: pedido de pulo para o host (folha, toque relativo ao centro dela).
+    @ObservationIgnored var onJumpRequest: ((Int, CGPoint) -> Void)?
+    /// Chamado ao fim de cada `tick`, com o horário do quadro (o host transmite aqui).
+    @ObservationIgnored var onTick: ((TimeInterval) -> Void)?
+    /// Sobe a cada acontecimento visível (pulo, pouso, efeito, pausa, fim).
+    /// O host usa para transmitir na hora em vez de esperar o próximo envio.
+    @ObservationIgnored private(set) var revision = 0
 
     private(set) var phase: GamePhase = .lobby
     private(set) var isPaused = false
@@ -153,10 +170,24 @@ final class GameEngine: Identifiable {
     @ObservationIgnored private var nextEffectId = 0
     @ObservationIgnored private var nextSpawnAt: TimeInterval = 0
     @ObservationIgnored private var currentStartedAt: TimeInterval?
+    /// Espelho: efeitos criados aqui (toque na água, tremida) têm id negativo
+    /// para não colidir com os do host.
+    @ObservationIgnored private var nextLocalEffectId = -1
+    /// Espelho: quando o último pedido de pulo saiu, para não repetir enquanto
+    /// a resposta do host não chega.
+    @ObservationIgnored private var pendingJump: (playerId: String, sentAt: TimeInterval)?
 
-    init(players: [PlayerState], config: GameConfig = GameConfig(), seed: UInt64 = .random(in: 0...UInt64.max)) {
+    static let jumpRequestTimeout: TimeInterval = 0.5
+
+    init(
+        players: [PlayerState],
+        config: GameConfig = GameConfig(),
+        seed: UInt64 = .random(in: 0...UInt64.max),
+        isMirror: Bool = false
+    ) {
         self.players = players
         self.config = config
+        self.isMirror = isMirror
         self.rng = SeededGenerator(seed: seed)
     }
 
@@ -194,10 +225,13 @@ final class GameEngine: Identifiable {
 
     /// Começa (ou recomeça) a partida com uma lagoa nova.
     func start() {
+        guard !isMirror else { return }
         resetMatch()
+        // As primeiras folhas são comuns: uma para cada sapo começar.
+        let plainPads = max(3, players.count)
         var placed = 0
         while placed < config.initialPadCount {
-            if spawnPad(allowSpecial: placed >= 3) == nil { break }
+            if spawnPad(allowSpecial: placed >= plainPads) == nil { break }
             placed += 1
         }
         let startPads = pads.filter { $0.type == .normal }.map(\.id)
@@ -207,6 +241,7 @@ final class GameEngine: Identifiable {
 
     /// Começa com uma lagoa montada à mão (usado nos testes).
     func start(pads layout: [LilyPad], startPadIds: [Int]) {
+        guard !isMirror else { return }
         resetMatch()
         for pad in layout { insert(pad) }
         nextPadId = (layout.map(\.id).max() ?? -1) + 1
@@ -215,13 +250,34 @@ final class GameEngine: Identifiable {
     }
 
     func togglePause() {
-        guard phase == .playing else { return }
+        guard !isMirror, phase == .playing else { return }
         isPaused.toggle()
+        revision += 1
+    }
+
+    /// Troca quem joga a próxima rodada (sala mudou). Só fora de uma partida em andamento.
+    func setPlayers(_ newPlayers: [PlayerState]) {
+        guard !isMirror, phase != .playing else { return }
+        players = newPlayers
+    }
+
+    /// Alguém saiu da sala no meio da partida: o sapo some e libera a folha.
+    func removePlayer(_ playerId: String) {
+        guard !isMirror else { return }
+        players.removeAll { $0.id == playerId }
+        jumps[playerId] = nil
+        splashUntil[playerId] = nil
+        lastLanding[playerId] = nil
+        cameFrom[playerId] = nil
+        revision += 1
     }
 
     /// Chamado a cada quadro com o horário atual; avança o relógio do jogo.
     func tick(now: TimeInterval) {
-        defer { lastNow = now }
+        defer {
+            lastNow = now
+            onTick?(now)
+        }
         guard let last = lastNow else { return }
         // Um quadro muito longo (app em segundo plano) não pode pular a partida inteira.
         advance(by: min(max(0, now - last), 0.1))
@@ -230,6 +286,10 @@ final class GameEngine: Identifiable {
     /// Avança o relógio do jogo em passos curtos, para que pousos e
     /// afundamentos aconteçam na ordem certa.
     func advance(by delta: TimeInterval) {
+        if isMirror {
+            advanceMirror(by: delta)
+            return
+        }
         var remaining = delta
         while remaining > 0, phase == .playing, !isPaused {
             let slice = min(remaining, 1.0 / 60.0)
@@ -270,6 +330,16 @@ final class GameEngine: Identifiable {
         }
 
         let aim = tapPoint ?? target.position
+        if isMirror {
+            // Quem decide é o host; aqui só não repete o pedido enquanto ele não responde.
+            if let pending = pendingJump, pending.playerId == playerId,
+               clock - pending.sentAt >= 0, clock - pending.sentAt < Self.jumpRequestTimeout {
+                return .busy
+            }
+            pendingJump = (playerId, clock)
+            onJumpRequest?(padId, CGPoint(x: aim.x - target.position.x, y: aim.y - target.position.y))
+            return .requested
+        }
         let aimedAtCenter = PondGeometry.distance(aim, target.position) <= target.radius * Scoring.centerFraction
         jumps[playerId] = Jump(
             fromPadId: player.currentPadId,
@@ -282,7 +352,85 @@ final class GameEngine: Identifiable {
         players[index].currentPadId = padId
         players[index].isJumping = true
         stats[playerId, default: PlayerStats()].jumps += 1
+        revision += 1
         return .jumped
+    }
+
+    /// Host: pedido de pulo vindo de um cliente. `aimOffset` é o toque em relação
+    /// ao centro da folha; fica limitado ao tamanho da folha.
+    @discardableResult
+    func remoteJump(playerId: String, to padId: Int, aimOffset: CGPoint) -> TapOutcome {
+        guard !isMirror, let target = self.pad(padId) else { return .busy }
+        let limit = target.radius * 1.15
+        let dx = aimOffset.x.isFinite ? aimOffset.x : 0
+        let dy = aimOffset.y.isFinite ? aimOffset.y : 0
+        var aim = CGPoint(x: target.position.x + dx, y: target.position.y + dy)
+        let distance = PondGeometry.distance(aim, target.position)
+        if distance > limit {
+            let scale = limit / distance
+            aim = CGPoint(x: target.position.x + dx * scale, y: target.position.y + dy * scale)
+        }
+        return jump(playerId: playerId, to: padId, tapPoint: aim)
+    }
+
+    // MARK: - Rede
+
+    /// Host: foto do estado para transmitir.
+    func snapshot(matchId: Int, sequence: Int) -> MatchSnapshot {
+        MatchSnapshot(
+            matchId: matchId,
+            sequence: sequence,
+            phase: phase,
+            isPaused: isPaused,
+            clock: clock,
+            duration: config.duration,
+            players: players,
+            pads: pads,
+            jumps: jumps,
+            padBirth: padBirth,
+            sinkDeadlines: sinkDeadlines,
+            effects: effects,
+            stats: stats
+        )
+    }
+
+    /// Espelho: passa a mostrar exatamente o estado do host.
+    func apply(_ snapshot: MatchSnapshot) {
+        guard isMirror else { return }
+        if snapshot.clock < clock - 1 {
+            // Rodada nova: o relógio voltou para o começo.
+            pendingJump = nil
+            effects.removeAll()
+        }
+        if snapshot.duration.isFinite, snapshot.duration > 0 { config.duration = snapshot.duration }
+        phase = snapshot.phase
+        isPaused = snapshot.isPaused
+        clock = snapshot.clock
+        players = snapshot.players
+        pads = snapshot.pads
+        jumps = snapshot.jumps
+        padBirth = snapshot.padBirth
+        sinkDeadlines = snapshot.sinkDeadlines
+        stats = snapshot.stats
+        effects = snapshot.effects + effects.filter { $0.id < 0 }
+        // O host aceitou (o pulo apareceu) ou demorou demais: libera novo pedido.
+        if let pending = pendingJump,
+           jumps[pending.playerId] != nil || clock - pending.sentAt >= Self.jumpRequestTimeout || clock < pending.sentAt {
+            pendingJump = nil
+        }
+    }
+
+    /// Espelho: entre duas fotos, só o relógio anda e os sapos no ar seguem o arco.
+    private func advanceMirror(by delta: TimeInterval) {
+        guard phase == .playing, !isPaused else { return }
+        clock = min(clock + delta, config.duration)
+        for (playerId, jump) in jumps {
+            guard let index = players.firstIndex(where: { $0.id == playerId }) else { continue }
+            let progress = min(1, max(0, (clock - jump.start) / config.jumpDuration))
+            let destination = self.pad(jump.toPadId)?.position ?? players[index].position
+            players[index].position = interpolate(jump.origin, destination, CGFloat(progress))
+        }
+        effects.removeAll { clock - $0.start > config.effectLifetime || $0.start > clock + 1 }
     }
 
     // MARK: - Passo da simulação
@@ -305,6 +453,7 @@ final class GameEngine: Identifiable {
         jumps.removeAll()
         for index in players.indices { players[index].isJumping = false }
         phase = .finished
+        revision += 1
     }
 
     /// Na fase 2 em diante a correnteza balança as folhas de lado, e os sapos vão junto.
@@ -441,6 +590,7 @@ final class GameEngine: Identifiable {
         for index in players.indices where players[index].combo > 0 && !players[index].isJumping {
             if let last = lastLanding[players[index].id], clock - last > config.comboWindow {
                 players[index].combo = 0
+                revision += 1
             }
         }
     }
@@ -558,6 +708,7 @@ final class GameEngine: Identifiable {
         nextSpawnAt = config.spawnInterval
         currentStartedAt = nil
         lastNow = nil
+        revision += 1
         stats = Dictionary(uniqueKeysWithValues: players.map { ($0.id, PlayerStats()) })
         for index in players.indices {
             players[index].score = 0
@@ -598,8 +749,14 @@ final class GameEngine: Identifiable {
     }
 
     private func addEffect(_ kind: PondEffect.Kind, at position: CGPoint) {
+        if isMirror {
+            effects.append(PondEffect(id: nextLocalEffectId, kind: kind, position: position, start: clock))
+            nextLocalEffectId -= 1
+            return
+        }
         effects.append(PondEffect(id: nextEffectId, kind: kind, position: position, start: clock))
         nextEffectId += 1
+        revision += 1
     }
 
     private func interpolate(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint {

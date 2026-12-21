@@ -21,8 +21,9 @@ struct TopHUDView: View {
     private var leftPlayers: [PlayerState] { Array(engine.players.prefix((engine.players.count + 1) / 2)) }
     private var rightPlayers: [PlayerState] { Array(engine.players.dropFirst((engine.players.count + 1) / 2)) }
 
+    /// No cliente só o host pausa; o botão serve para sair (segurando).
     private var pauseButton: some View {
-        Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+        Image(systemName: engine.isMirror ? "rectangle.portrait.and.arrow.right" : (engine.isPaused ? "play.fill" : "pause.fill"))
             .font(.system(size: 20, weight: .bold))
             .foregroundStyle(Palette.ink)
             .frame(width: 48, height: 48)
@@ -32,7 +33,7 @@ struct TopHUDView: View {
             .onTapGesture { engine.togglePause() }
             .onLongPressGesture(minimumDuration: 1) { onExit() }
             .accessibilityElement()
-            .accessibilityLabel(engine.isPaused ? "Continuar" : "Pausar")
+            .accessibilityLabel(engine.isMirror ? "Sair" : (engine.isPaused ? "Continuar" : "Pausar"))
             .accessibilityHint("Segure 1 segundo para sair da partida")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { engine.togglePause() }
