@@ -14,8 +14,15 @@ struct ChatSidebarView: View {
         VStack(spacing: 10) {
             header
             feed
-            quickChat
-            inputBar
+            if multipeer.isChatAllowed {
+                quickChat
+                inputBar
+            } else {
+                Text("A conversa está desligada neste aparelho.")
+                    .font(AppFont.body(14, weight: 700))
+                    .foregroundStyle(Palette.inkSoft)
+                    .multilineTextAlignment(.center)
+            }
         }
         .padding(.vertical, 12)
         .padding(.trailing, 12)

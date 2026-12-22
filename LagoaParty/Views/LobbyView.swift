@@ -36,6 +36,8 @@ struct LobbyView: View {
                 } else {
                     roomView
                 }
+            } else if multipeer.isOnline {
+                onlineGathering
             } else if multipeer.role == .client {
                 roomBrowser
             } else {
@@ -50,6 +52,16 @@ struct LobbyView: View {
         }
         // Criou, entrou ou saiu de uma sala: a escolha que estava aberta não vale mais.
         .onChange(of: multipeer.role) { isChoosingGame = false }
+        // Aceitou o convite de um amigo: fecha o jogo aberto e entra na sala dele.
+        .task(id: multipeer.hasInvite) {
+            guard multipeer.hasInvite else { return }
+            if arena.wrappedValue != nil {
+                arena.wrappedValue = nil
+                // A tela do Game Center só abre depois que a do jogo terminou de fechar.
+                try? await Task.sleep(for: .seconds(0.8))
+            }
+            multipeer.startOnline(colorHex: frogColor.hex)
+        }
         .fullScreenCover(item: arena) { arena in
             switch arena {
             case .pond(let engine) where engine === practiceEngine:
@@ -313,7 +325,8 @@ struct LobbyView: View {
                     multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
                 }
             },
-            onJoinRoom: { multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex) }
+            onJoinRoom: { multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex) },
+            onPlayOnline: multipeer.canPlayOnline ? { multipeer.startOnline(colorHex: frogColor.hex) } : nil
         )
     }
 
@@ -396,6 +409,33 @@ struct LobbyView: View {
         .toyCard()
     }
 
+    // MARK: Jogar online
+
+    /// Enquanto os amigos entram, ou quando não deu certo.
+    private var onlineGathering: some View {
+        VStack(spacing: 16) {
+            Text("Jogar online")
+                .font(AppFont.display(28, relativeTo: .title))
+                .accessibilityAddTraits(.isHeader)
+            if case .failed(let reason) = multipeer.status {
+                Text(reason)
+                    .font(AppFont.body(16, weight: 700))
+                    .foregroundStyle(Palette.actionDark)
+                    .multilineTextAlignment(.center)
+            } else {
+                ProgressView {
+                    Text("Juntando os amigos na lagoa…").font(AppFont.body(16, weight: 700))
+                }
+                .tint(Palette.ink)
+            }
+            Button("Voltar") { multipeer.leave() }
+                .buttonStyle(ToyButtonStyle(kind: .secondary))
+        }
+        .foregroundStyle(Palette.ink)
+        .frame(width: 380)
+        .toyCard()
+    }
+
     private var isConnecting: Bool {
         if case .connecting = multipeer.status { return true }
         return false
@@ -430,8 +470,11 @@ struct LobbyView: View {
                 ForEach(multipeer.roster) { player in
                     playerSlot(player, compact: compact)
                 }
-                ForEach(multipeer.roster.count..<MultipeerManager.maxPlayers, id: \.self) { _ in
-                    emptySlot(compact: compact)
+                // Online ninguém entra depois que a sala abriu.
+                if !multipeer.isOnline {
+                    ForEach(multipeer.roster.count..<MultipeerManager.maxPlayers, id: \.self) { _ in
+                        emptySlot(compact: compact)
+                    }
                 }
             }
 
@@ -468,7 +511,7 @@ struct LobbyView: View {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
                             .frame(maxWidth: 180)
-                    } else {
+                    } else if !multipeer.isOnline {
                         Text("Dá para começar sozinho para testar, ou esperar os irmãos.")
                             .font(AppFont.body(14, weight: 600))
                             .foregroundStyle(Palette.inkSoft)

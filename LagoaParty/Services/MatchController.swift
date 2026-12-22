@@ -1,5 +1,4 @@
 import Foundation
-import MultipeerConnectivity
 import Observation
 
 /// Liga o GameEngine à rede (Etapa 3).
@@ -430,7 +429,7 @@ final class MatchController {
 
     // MARK: - Pacotes
 
-    private func handle(_ packet: NetworkPacket, from peer: MCPeerID) {
+    private func handle(_ packet: NetworkPacket, from peer: Peer) {
         switch packet {
         case .playerJump(let playerId, let padId, let aimOffset):
             // O host só aceita pulo do sapo que pertence ao aparelho que pediu.

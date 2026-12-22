@@ -121,6 +121,11 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
 
+### Jogar online
+
+Pronto no código e desligado, até existir a conta paga da Apple. O que falta fazer, os
+limites e como funciona estão em `Design/JogoOnline.md`.
+
 ### Versão na tela inicial
 
 O topo da tela inicial, embaixo do título, mostra `versão` e os 4 primeiros caracteres do commit do build

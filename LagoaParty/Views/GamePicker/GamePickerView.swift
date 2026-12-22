@@ -29,6 +29,7 @@ struct GamePickerView: View {
     let notice: String?
     let onAction: (Action, GameMode) -> Void
     let onJoinRoom: () -> Void
+    let onPlayOnline: (() -> Void)?
     let onBack: () -> Void
 
     @State private var selected: GameMode
@@ -38,13 +39,15 @@ struct GamePickerView: View {
     init(
         initial: GameMode, place: Place, isActive: Bool = true, notice: String? = nil,
         onAction: @escaping (Action, GameMode) -> Void,
-        onJoinRoom: @escaping () -> Void = {}, onBack: @escaping () -> Void = {}
+        onJoinRoom: @escaping () -> Void = {}, onPlayOnline: (() -> Void)? = nil,
+        onBack: @escaping () -> Void = {}
     ) {
         self.place = place
         self.isActive = isActive
         self.notice = notice
         self.onAction = onAction
         self.onJoinRoom = onJoinRoom
+        self.onPlayOnline = onPlayOnline
         self.onBack = onBack
         _selected = State(initialValue: initial)
     }
@@ -88,7 +91,8 @@ struct GamePickerView: View {
             compact: compact,
             onEditFrog: { sheet = .frog },
             onCreateRoom: { onAction(.createRoom, selected) },
-            onJoinRoom: onJoinRoom
+            onJoinRoom: onJoinRoom,
+            onPlayOnline: onPlayOnline
         )
         if let notice {
             Label(notice, systemImage: "wifi.exclamationmark")

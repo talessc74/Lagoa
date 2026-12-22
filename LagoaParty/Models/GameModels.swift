@@ -265,7 +265,7 @@ struct MatchSnapshot: Codable, Equatable {
     }
 }
 
-/// Tudo o que trafega na rede via Multipeer Connectivity.
+/// Tudo o que trafega na rede, seja qual for o transporte (ver RoomTransport).
 enum NetworkPacket: Codable, Equatable {
     /// Host → clientes: estado da partida (~16 vezes por segundo).
     case stateUpdate(MatchSnapshot)
