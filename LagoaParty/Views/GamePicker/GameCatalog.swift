@@ -54,6 +54,7 @@ enum GameEmblem: Equatable {
     case pad(PadType)
     case surprisedFrog
     case figure(MemoryFigure)
+    case crocodile
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -175,6 +176,23 @@ extension GameMode {
                     GameRule(icon: .symbol("checkmark"), title: "Iguais", detail: "O par é seu, e você joga de novo."),
                     GameRule(icon: .symbol("arrow.uturn.backward"), title: "Diferentes", detail: "As folhas viram de volta. Com mais gente, passa a vez."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem achar mais pares."),
+                ]
+            )
+        case .tag:
+            return GameInfo(
+                title: "Pega-pega do Jacaré",
+                tagline: "Fuja do jacaré e junte moedas!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .crocodile,
+                scene: TagPreview.self,
+                rules: [
+                    GameRule(icon: .pad(.normal), title: "Você é sapo", detail: "Toque numa folha perto para pular. No ar, o jacaré não pega!"),
+                    GameRule(icon: .symbol("circle.circle.fill"), title: "Moedas", detail: "Pouse na folha com moeda: +\(TagRules.coinPoints)."),
+                    GameRule(icon: .symbol("hand.draw.fill"), title: "Você é jacaré", detail: "Arraste o dedo na água para nadar. Cada sapo que pegar: +\(TagRules.catchPoints)."),
+                    GameRule(icon: .symbol("bubble.fill"), title: "Foi pego?", detail: "Você volta logo, com uma bolha que protege um pouquinho."),
+                    GameRule(icon: .symbol("figure.run"), title: "Escapou!", detail: "Sapo que ninguém pegou na rodada ganha +\(TagRules.escapePoints)."),
+                    GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Todos são jacaré", detail: "A cada rodada, outro jogador vira o jacaré. Ganha quem fizer mais pontos."),
                 ]
             )
         }

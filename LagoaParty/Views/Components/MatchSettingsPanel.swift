@@ -103,6 +103,10 @@ struct MatchSettingsPanel: View {
                 : "Batalha: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
         case .memory:
             return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
+        case .tag:
+            return playerCount >= 2
+                ? "Pega-pega: um é o jacaré e os outros são sapos. A cada rodada, troca quem é o jacaré."
+                : "Pega-pega: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
         }
     }
 

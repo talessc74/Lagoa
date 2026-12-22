@@ -23,6 +23,8 @@ final class MatchController {
     private(set) var battle: BattleEngine?
     /// Jogo da memória em rede aberto neste aparelho (no lugar da lagoa).
     private(set) var memory: MemoryEngine?
+    /// Pega-pega do Jacaré em rede aberto neste aparelho (no lugar da lagoa).
+    private(set) var tag: TagEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -35,6 +37,7 @@ final class MatchController {
     @ObservationIgnored private var lastSentRevision = -1
     @ObservationIgnored private var lastSentPhase: GamePhase?
     @ObservationIgnored private var lastSentPaused = false
+    @ObservationIgnored private var lastSentTagStage: TagStage?
 
     // Cliente
     @ObservationIgnored private var lastAppliedSequence = -1
@@ -45,6 +48,7 @@ final class MatchController {
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
     @ObservationIgnored private var lastBattleSnapshot: BattleSnapshot?
     @ObservationIgnored private var lastMemorySnapshot: MemorySnapshot?
+    @ObservationIgnored private var lastTagSnapshot: TagSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -57,7 +61,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && tag == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -68,6 +72,11 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .tag {
+            startTag()
+            return
+        }
+        tag = nil
         if settings.mode == .battle {
             startBattle()
             return
@@ -92,6 +101,7 @@ final class MatchController {
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
         battle?.stop()
+        tag = nil
         if isHost {
             engine = nil
             battle = nil
@@ -161,6 +171,51 @@ final class MatchController {
         multipeer.send(.memoryState(memory.snapshot(matchId: matchId, sequence: sequence)), reliable: true)
     }
 
+    // MARK: - Pega-pega do Jacaré (host)
+
+    private func startTag() {
+        guard TagEngine.canStart(playerCount: multipeer.roster.count) else { return }
+        engine = nil
+        battle?.stop()
+        battle = nil
+        memory = nil
+        matchId += 1
+        if let tag {
+            tag.restart(players: multipeer.roster, difficulty: settings.difficulty, duration: settings.duration)
+        } else {
+            let tag = TagEngine(
+                players: multipeer.roster,
+                localPlayerId: localPlayerId,
+                difficulty: settings.difficulty,
+                duration: settings.duration,
+                mode: .host
+            )
+            tag.onTick = { [weak self] now in self?.tagFrame(now: now) }
+            self.tag = tag
+        }
+        multipeer.send(.startGame)
+        broadcastTag(reliable: true)
+    }
+
+    /// Chamado a cada quadro da arena do host. Troca de etapa vai com entrega garantida.
+    private func tagFrame(now: TimeInterval) {
+        guard isHost, let tag else { return }
+        if tag.state.phase != lastSentPhase || tag.state.stage != lastSentTagStage {
+            broadcastTag(reliable: true, now: now)
+        } else if tag.state.phase == .playing, now - (lastSentAt ?? 0) >= Self.broadcastInterval {
+            broadcastTag(reliable: false, now: now)
+        }
+    }
+
+    private func broadcastTag(reliable: Bool, now: TimeInterval? = nil) {
+        guard isHost, let tag else { return }
+        sequence += 1
+        multipeer.send(.tagState(TagSnapshot(matchId: matchId, sequence: sequence, state: tag.state)), reliable: reliable)
+        lastSentAt = now ?? lastSentAt
+        lastSentPhase = tag.state.phase
+        lastSentTagStage = tag.state.stage
+    }
+
     // MARK: - Cliente
 
     func rejoin() {
@@ -170,6 +225,8 @@ final class MatchController {
             showBattle(battleSnapshot)
         } else if let memorySnapshot = lastMemorySnapshot, memorySnapshot.matchId == remoteMatchId {
             showMemory(memorySnapshot)
+        } else if let tagSnapshot = lastTagSnapshot, tagSnapshot.matchId == remoteMatchId {
+            showTag(tagSnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -201,6 +258,12 @@ final class MatchController {
         case .memoryState(let snapshot):
             guard !isHost else { return }
             applyMemory(snapshot)
+        case .tagMove(let playerId, let move):
+            guard isHost, let tag, multipeer.playerId(for: peer) == playerId else { return }
+            tag.remote(move, from: playerId)
+        case .tagState(let snapshot):
+            guard !isHost else { return }
+            applyTag(snapshot)
         case .chat, .hello:
             break
         }
@@ -210,6 +273,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastBattleSnapshot = snapshot
+        clearTag()
         lastSnapshot = nil
         engine = nil
         memory = nil
@@ -237,6 +301,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastMemorySnapshot = snapshot
+        clearTag()
         lastSnapshot = nil
         engine = nil
         battle = nil
@@ -258,11 +323,46 @@ final class MatchController {
         memory?.apply(snapshot)
     }
 
+    private func applyTag(_ snapshot: TagSnapshot) {
+        // A foto contínua vai sem garantia de ordem: as atrasadas são descartadas.
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastTagSnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        battle = nil
+        lastBattleSnapshot = nil
+        memory = nil
+        lastMemorySnapshot = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showTag(snapshot)
+    }
+
+    private func showTag(_ snapshot: TagSnapshot) {
+        if let tag {
+            tag.apply(snapshot)
+            return
+        }
+        let mirror = TagEngine(mirroring: snapshot, localPlayerId: localPlayerId)
+        mirror.onMove = { [weak self] move in
+            guard let self else { return }
+            self.multipeer.send(.tagMove(playerId: self.localPlayerId, move: move))
+        }
+        tag = mirror
+    }
+
+    private func clearTag() {
+        tag = nil
+        lastTagSnapshot = nil
+    }
+
     private func apply(_ snapshot: MatchSnapshot) {
         // Fotos fora de ordem (envio sem garantia) são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastSnapshot = snapshot
+        clearTag()
 
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
@@ -344,6 +444,11 @@ final class MatchController {
             battle.rosterChanged(multipeer.roster)
             return
         }
+        if let tag {
+            tag.rosterChanged(multipeer.roster)
+            broadcastTag(reliable: true)
+            return
+        }
         if let memory, memory.phase != .lobby {
             let present = Set(multipeer.roster.map(\.id))
             for player in memory.players where !present.contains(player.id) {
@@ -365,6 +470,8 @@ final class MatchController {
     }
 
     private func reset() {
+        clearTag()
+        lastSentTagStage = nil
         battle?.stop()
         engine = nil
         battle = nil

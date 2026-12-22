@@ -16,6 +16,8 @@ struct RoundSummary: Equatable {
             case precision
             case teamwork
             case memoryStreak
+            case tagCatches
+            case tagCoins
         }
 
         let kind: Kind
@@ -31,6 +33,8 @@ struct RoundSummary: Equatable {
             case .precision: return "Rei da precisão"
             case .teamwork: return "Dupla dinâmica"
             case .memoryStreak: return "Pares seguidos"
+            case .tagCatches: return "Jacaré mais rápido"
+            case .tagCoins: return "Caça-moedas"
             }
         }
 
@@ -47,6 +51,8 @@ struct RoundSummary: Equatable {
             case .precision: return "\(names) · pulos no centro"
             case .teamwork: return "\(names) · pousos juntos"
             case .memoryStreak: return "\(names) · numa vez só"
+            case .tagCatches: return "\(names) · sapos pegos"
+            case .tagCoins: return "\(names) · moedas"
             case .bestCombo, .fireflyHunter: return names
             }
         }
@@ -89,6 +95,20 @@ struct RoundSummary: Equatable {
         } else {
             highlights = []
         }
+    }
+
+    /// Pega-pega do Jacaré: quem mais pegou sapos e quem mais juntou moedas.
+    init(tagPlayers players: [PlayerState], stats: [String: TagStats]) {
+        mode = .tag
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        func highlight(_ kind: Highlight.Kind, value: (TagStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? TagStats())) }
+            guard let best = values.map(\.1).max(), best >= 1 else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [highlight(.tagCatches) { $0.catches }, highlight(.tagCoins) { $0.coins }].compactMap { $0 }
     }
 
     private static func ordered(_ players: [PlayerState]) -> [PlayerState] {

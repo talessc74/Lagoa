@@ -9,6 +9,7 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    @State private var practiceTag: TagEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -78,6 +79,18 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .tag(let engine) where engine === practiceTag:
+                TagArenaView(engine: engine, onRestart: {
+                    engine.restart(players: [practicePlayer], difficulty: matchDifficulty, duration: matchDuration)
+                }) {
+                    practiceTag = nil
+                }
+            case .tag(let engine):
+                TagArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
@@ -87,12 +100,14 @@ struct LobbyView: View {
         case pond(GameEngine)
         case battle(BattleEngine)
         case memory(MemoryEngine)
+        case tag(TagEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
             case .memory(let engine): return engine.id
+            case .tag(let engine): return engine.id
             }
         }
     }
@@ -104,9 +119,11 @@ struct LobbyView: View {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
                 if let practiceMemory { return .memory(practiceMemory) }
+                if let practiceTag { return .tag(practiceTag) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
+                if let tag = match.tag { return .tag(tag) }
                 return nil
             },
             set: { newValue in
@@ -117,7 +134,9 @@ struct LobbyView: View {
                     practiceBattle = nil
                 } else if practiceMemory != nil {
                     practiceMemory = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil {
+                } else if practiceTag != nil {
+                    practiceTag = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.tag != nil {
                     match.closeArena()
                 }
             }
@@ -148,6 +167,14 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Pega-pega do Jacaré com sapos do computador, no tempo e no ritmo dos ajustes.
+    private func startTagPractice() {
+        practiceTag = TagEngine(
+            players: [practicePlayer], localPlayerId: Self.practicePlayerId,
+            difficulty: matchDifficulty, duration: matchDuration, mode: .practice
+        )
     }
 
     // MARK: Escolha do jogo
@@ -195,6 +222,7 @@ struct LobbyView: View {
         case .versus, .team: startPractice()
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
+        case .tag: startTagPractice()
         }
     }
 
@@ -310,6 +338,7 @@ struct LobbyView: View {
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
                     .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
