@@ -20,6 +20,7 @@ struct RoundSummary: Equatable {
             case quizFirst
             case tagCatches
             case tagCoins
+            case goldenDragonfly
         }
 
         let kind: Kind
@@ -39,6 +40,7 @@ struct RoundSummary: Equatable {
             case .quizFirst: return "Sapinho mais rápido"
             case .tagCatches: return "Jacaré mais rápido"
             case .tagCoins: return "Caça-moedas"
+            case .goldenDragonfly: return "Libélulas douradas"
             }
         }
 
@@ -59,7 +61,7 @@ struct RoundSummary: Equatable {
             case .quizFirst: return "\(names) · acertou primeiro"
             case .tagCatches: return "\(names) · sapos pegos"
             case .tagCoins: return "\(names) · moedas"
-            case .bestCombo, .fireflyHunter: return names
+            case .bestCombo, .fireflyHunter, .goldenDragonfly: return names
             }
         }
     }
@@ -129,6 +131,7 @@ struct RoundSummary: Equatable {
         case .quiz: return "Nenhum destaque desta vez. Na próxima, tente acertar duas perguntas seguidas!"
         case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
         case .hideSeek: return "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
+        case .dragonfly: return "Nenhum destaque desta vez. Na próxima, tente pegar duas libélulas seguidas!"
         default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }

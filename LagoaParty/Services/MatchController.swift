@@ -16,6 +16,8 @@ final class MatchController {
     static let broadcastInterval: TimeInterval = 0.06
     /// Depois de um acontecimento, o host manda na hora, mas não mais que ~30 vezes por segundo.
     static let eventBroadcastInterval: TimeInterval = 1.0 / 30.0
+    /// Pesca de Libélulas: de quanto em quanto tempo o relógio dos clientes é acertado.
+    static let dragonflyClockInterval: TimeInterval = 0.25
 
     /// Partida em rede aberta neste aparelho (a arena mostra este motor).
     private(set) var engine: GameEngine?
@@ -33,6 +35,8 @@ final class MatchController {
     private(set) var tag: TagEngine?
     /// Esconde-esconde de Vaga-lume em rede aberto neste aparelho (no lugar da lagoa).
     private(set) var hideSeek: HideSeekEngine?
+    /// Pesca de Libélulas em rede aberta neste aparelho (no lugar da lagoa).
+    private(set) var dragonfly: DragonflyEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -61,6 +65,7 @@ final class MatchController {
     @ObservationIgnored private var lastRaceSnapshot: RaceSnapshot?
     @ObservationIgnored private var lastTagSnapshot: TagSnapshot?
     @ObservationIgnored private var lastHideSeekSnapshot: HideSeekSnapshot?
+    @ObservationIgnored private var lastDragonflySnapshot: DragonflySnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -73,7 +78,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && quiz == nil && dance == nil && race == nil && tag == nil && hideSeek == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && quiz == nil && dance == nil && race == nil && tag == nil && hideSeek == nil && dragonfly == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -108,6 +113,11 @@ final class MatchController {
             return
         }
         hideSeek = nil
+        if settings.mode == .dragonfly {
+            startDragonfly()
+            return
+        }
+        dragonfly = nil
         if settings.mode == .battle {
             startBattle()
             return
@@ -136,6 +146,7 @@ final class MatchController {
         quiz = nil
         tag = nil
         hideSeek = nil
+        dragonfly = nil
         if isHost {
             engine = nil
             battle = nil
@@ -341,6 +352,49 @@ final class MatchController {
         }
     }
 
+    // MARK: - Pesca de Libélulas (host)
+
+    private func startDragonfly() {
+        battle?.stop()
+        engine = nil
+        battle = nil
+        memory = nil
+        let dragonfly = self.dragonfly ?? makeHostDragonfly()
+        dragonfly.setUp(players: multipeer.roster, settings: settings)
+        dragonfly.start()
+        matchId += 1
+        self.dragonfly = dragonfly
+        multipeer.send(.startGame)
+        broadcastDragonfly(reliable: true)
+    }
+
+    private func makeHostDragonfly() -> DragonflyEngine {
+        let dragonfly = DragonflyEngine(players: multipeer.roster, settings: settings)
+        dragonfly.onTick = { [weak self] now in self?.dragonflyFrame(now: now) }
+        return dragonfly
+    }
+
+    /// Acontecimento (pega, erro, libélula nova, pausa, fim) vai na hora e com garantia.
+    /// Sem novidade, uma foto de vez em quando acerta o relógio dos clientes.
+    private func dragonflyFrame(now: TimeInterval) {
+        guard isHost, let dragonfly else { return }
+        if dragonfly.revision != lastSentRevision {
+            broadcastDragonfly(reliable: true, now: now)
+        } else if dragonfly.phase == .playing, now - (lastSentAt ?? 0) >= Self.dragonflyClockInterval {
+            broadcastDragonfly(reliable: false, now: now)
+        }
+    }
+
+    private func broadcastDragonfly(reliable: Bool, now: TimeInterval? = nil) {
+        guard isHost, let dragonfly else { return }
+        sequence += 1
+        multipeer.send(.dragonflyState(dragonfly.snapshot(matchId: matchId, sequence: sequence)), reliable: reliable)
+        lastSentAt = now ?? lastSentAt
+        lastSentRevision = dragonfly.revision
+        // A lagoa recomeça a contagem dela na próxima partida.
+        lastSentPhase = nil
+    }
+
     // MARK: - Cliente
 
     func rejoin() {
@@ -360,6 +414,8 @@ final class MatchController {
             showTag(tagSnapshot)
         } else if let hideSeekSnapshot = lastHideSeekSnapshot, hideSeekSnapshot.matchId == remoteMatchId {
             showHideSeek(hideSeekSnapshot)
+        } else if let dragonflySnapshot = lastDragonflySnapshot, dragonflySnapshot.matchId == remoteMatchId {
+            showDragonfly(dragonflySnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -421,6 +477,12 @@ final class MatchController {
         case .hideSeekState(let snapshot):
             guard !isHost else { return }
             applyHideSeek(snapshot)
+        case .dragonflyTongue(let playerId, let target):
+            guard isHost, let dragonfly, multipeer.playerId(for: peer) == playerId else { return }
+            dragonfly.remoteLaunch(playerId, at: target)
+        case .dragonflyState(let snapshot):
+            guard !isHost else { return }
+            applyDragonfly(snapshot)
         case .chat, .hello:
             break
         }
@@ -434,6 +496,7 @@ final class MatchController {
         clearTag()
         hideSeek = nil
         lastHideSeekSnapshot = nil
+        clearDragonfly()
         lastSnapshot = nil
         engine = nil
         memory = nil
@@ -468,6 +531,7 @@ final class MatchController {
         clearTag()
         hideSeek = nil
         lastHideSeekSnapshot = nil
+        clearDragonfly()
         lastSnapshot = nil
         engine = nil
         battle = nil
@@ -614,6 +678,39 @@ final class MatchController {
         hideSeek?.apply(snapshot, for: localPlayerId)
     }
 
+    private func applyDragonfly(_ snapshot: DragonflySnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastDragonflySnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        battle = nil
+        lastBattleSnapshot = nil
+        memory = nil
+        lastMemorySnapshot = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showDragonfly(snapshot)
+    }
+
+    private func showDragonfly(_ snapshot: DragonflySnapshot) {
+        if dragonfly == nil {
+            let mirror = DragonflyEngine(players: [], isMirror: true)
+            mirror.onTongueRequest = { [weak self] target in
+                guard let self else { return }
+                self.multipeer.send(.dragonflyTongue(playerId: self.localPlayerId, target: target))
+            }
+            dragonfly = mirror
+        }
+        dragonfly?.apply(snapshot, localPlayerId: localPlayerId)
+    }
+
+    /// Cliente: o host passou para outro jogo.
+    private func clearDragonfly() {
+        dragonfly = nil
+        lastDragonflySnapshot = nil
+    }
+
     private func apply(_ snapshot: MatchSnapshot) {
         // Fotos fora de ordem (envio sem garantia) são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
@@ -624,6 +721,7 @@ final class MatchController {
         clearTag()
         hideSeek = nil
         lastHideSeekSnapshot = nil
+        clearDragonfly()
 
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
@@ -747,6 +845,14 @@ final class MatchController {
             broadcastHideSeek()
             return
         }
+        if let dragonfly {
+            let present = Set(multipeer.roster.map(\.id))
+            for player in dragonfly.players where !present.contains(player.id) {
+                dragonfly.removePlayer(player.id)
+            }
+            broadcastDragonfly(reliable: true)
+            return
+        }
         guard let engine, engine.phase != .lobby else {
             broadcastLobby()
             return
@@ -762,6 +868,7 @@ final class MatchController {
     private func reset() {
         clearTag()
         lastSentTagStage = nil
+        clearDragonfly()
         battle?.stop()
         hideSeek = nil
         lastHideSeekSnapshot = nil

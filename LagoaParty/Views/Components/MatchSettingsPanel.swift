@@ -137,6 +137,8 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Vaga-lume: um se esconde e os outros procuram pelo brilho. Todo mundo tem sua vez de se esconder."
                 : "Vaga-lume: com 2 ou mais jogadores, um se esconde. Sozinho, quem esconde é o computador."
+        case .dragonfly:
+            return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
         }
     }
 

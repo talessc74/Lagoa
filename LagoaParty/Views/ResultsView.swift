@@ -194,6 +194,8 @@ private struct HighlightRow: View {
                 CoinDrawing.draw(at: CGPoint(x: size.width / 2, y: size.height / 2), radius: size.height * 0.42, in: &context)
             }
             .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
+        case .goldenDragonfly:
+            DragonflyEmblem(kind: .golden).frame(width: compact ? 30 : 38, height: compact ? 30 : 38)
         }
     }
 
@@ -208,6 +210,7 @@ private struct HighlightRow: View {
         case .quizFirst: return Color(hex: "#FDE2D3")
         case .tagCatches: return Color(hex: "#E6F4D7")
         case .tagCoins: return Color(hex: "#FFF0C7")
+        case .goldenDragonfly: return Color(hex: "#FFF0C7")
         }
     }
 
@@ -222,6 +225,7 @@ private struct HighlightRow: View {
         case .quizFirst: return Palette.actionDark
         case .tagCatches: return Palette.goText
         case .tagCoins: return Color(hex: "#8A5A00")
+        case .goldenDragonfly: return Color(hex: "#8A5A00")
         }
     }
 }

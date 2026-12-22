@@ -14,6 +14,7 @@ struct LobbyView: View {
     @State private var practiceRace: RaceEngine?
     @State private var practiceTag: TagEngine?
     @State private var practiceHideSeek: HideSeekEngine?
+    @State private var practiceDragonfly: DragonflyEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -139,6 +140,17 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .dragonfly(let engine) where engine === practiceDragonfly:
+                DragonflyArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceDragonfly = nil
+                }
+            case .dragonfly(let engine):
+                DragonflyArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
@@ -153,6 +165,7 @@ struct LobbyView: View {
         case race(RaceEngine)
         case tag(TagEngine)
         case hideSeek(HideSeekEngine)
+        case dragonfly(DragonflyEngine)
 
         var id: UUID {
             switch self {
@@ -164,6 +177,7 @@ struct LobbyView: View {
             case .race(let engine): return engine.id
             case .tag(let engine): return engine.id
             case .hideSeek(let engine): return engine.id
+            case .dragonfly(let engine): return engine.id
             }
         }
     }
@@ -180,6 +194,7 @@ struct LobbyView: View {
                 if let practiceRace { return .race(practiceRace) }
                 if let practiceTag { return .tag(practiceTag) }
                 if let practiceHideSeek { return .hideSeek(practiceHideSeek) }
+                if let practiceDragonfly { return .dragonfly(practiceDragonfly) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
@@ -188,6 +203,7 @@ struct LobbyView: View {
                 if let race = match.race { return .race(race) }
                 if let tag = match.tag { return .tag(tag) }
                 if let hideSeek = match.hideSeek { return .hideSeek(hideSeek) }
+                if let dragonfly = match.dragonfly { return .dragonfly(dragonfly) }
                 return nil
             },
             set: { newValue in
@@ -208,7 +224,9 @@ struct LobbyView: View {
                     practiceTag = nil
                 } else if practiceHideSeek != nil {
                     practiceHideSeek = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil || match.hideSeek != nil {
+                } else if practiceDragonfly != nil {
+                    practiceDragonfly = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil || match.hideSeek != nil || match.dragonfly != nil {
                     match.closeArena()
                 }
             }
@@ -269,6 +287,14 @@ struct LobbyView: View {
         practiceHideSeek = HideSeekEngine(players: [practicePlayer], difficulty: matchDifficulty)
     }
 
+    /// Pesca de Libélulas sozinho, com o tempo e o ritmo escolhidos nos ajustes.
+    private func startDragonflyPractice() {
+        practiceDragonfly = DragonflyEngine(
+            players: [practicePlayer],
+            settings: MatchSettings(mode: .dragonfly, duration: matchDuration, difficulty: matchDifficulty)
+        )
+    }
+
     // MARK: Escolha do jogo
 
     /// Tela inicial: os jogos com a simulação, e o sapo e as salas na barra de cima.
@@ -319,6 +345,7 @@ struct LobbyView: View {
         case .race: startRacePractice()
         case .tag: startTagPractice()
         case .hideSeek: startHideSeekPractice()
+        case .dragonfly: startDragonflyPractice()
         }
     }
 
