@@ -283,7 +283,10 @@ final class MultipeerManager: NSObject {
         case .memoryState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove, .memoryFlip:
+        case .raceState(let snapshot):
+            updateRoster(from: snapshot.players)
+            onGamePacket?(packet, peer)
+        case .playerJump, .startGame, .battleMove, .memoryFlip, .raceJump:
             onGamePacket?(packet, peer)
         }
     }

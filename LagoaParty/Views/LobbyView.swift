@@ -9,6 +9,7 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    @State private var practiceRace: RaceEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -78,21 +79,33 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .race(let engine) where engine === practiceRace:
+                RaceArenaView(engine: engine, onRestart: { engine.restartPractice(difficulty: matchDifficulty) }) {
+                    practiceRace = nil
+                }
+            case .race(let engine):
+                RaceArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
 
-    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos ou o jogo da memória.
+    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos, o jogo da memória ou a corrida.
     private enum Arena: Identifiable {
         case pond(GameEngine)
         case battle(BattleEngine)
         case memory(MemoryEngine)
+        case race(RaceEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
             case .memory(let engine): return engine.id
+            case .race(let engine): return engine.id
             }
         }
     }
@@ -104,9 +117,11 @@ struct LobbyView: View {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
                 if let practiceMemory { return .memory(practiceMemory) }
+                if let practiceRace { return .race(practiceRace) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
+                if let race = match.race { return .race(race) }
                 return nil
             },
             set: { newValue in
@@ -117,7 +132,9 @@ struct LobbyView: View {
                     practiceBattle = nil
                 } else if practiceMemory != nil {
                     practiceMemory = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil {
+                } else if practiceRace != nil {
+                    practiceRace = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.race != nil {
                     match.closeArena()
                 }
             }
@@ -148,6 +165,11 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Corrida contra os sapos do computador, na pista escolhida nos ajustes.
+    private func startRacePractice() {
+        practiceRace = RaceEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
     }
 
     // MARK: Escolha do jogo
@@ -195,6 +217,7 @@ struct LobbyView: View {
         case .versus, .team: startPractice()
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
+        case .race: startRacePractice()
         }
     }
 
@@ -310,6 +333,7 @@ struct LobbyView: View {
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
                     .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))

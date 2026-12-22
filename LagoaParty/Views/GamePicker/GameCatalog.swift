@@ -177,6 +177,22 @@ extension GameMode {
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem achar mais pares."),
                 ]
             )
+        case .race:
+            return GameInfo(
+                title: "Corrida da Lagoa",
+                tagline: "Pule até a flor gigante primeiro!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .pad(.elastic),
+                scene: RacePreview.self,
+                rules: [
+                    GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. Toque na próxima folha para pular."),
+                    GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda se você demorar! Quem cai volta para trás."),
+                    GameRule(icon: .symbol("water.waves"), title: "Correnteza", detail: "As folhas vão e vêm. Pule quando uma chegar perto."),
+                    GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola: o próximo pulo passa por cima de uma folha."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem chegar primeiro à flor gigante."),
+                ]
+            )
         }
     }
 }
