@@ -1,5 +1,5 @@
 import Foundation
-import GameKit
+@preconcurrency import GameKit
 import UIKit
 
 /// Sala pela internet com o Game Center (GKMatch em tempo real). Só entra quem foi
@@ -8,8 +8,9 @@ import UIKit
 /// Desligado por `FeatureFlags.onlinePlay`. Passos para ligar em `Design/JogoOnline.md`.
 @MainActor
 final class GameCenterTransport: NSObject, OnlineTransport {
-    /// Pacote maior que isto não vai no modo rápido, feito para mensagens pequenas.
-    private static let maxUnreliableBytes = 1000
+    /// O modo rápido é para mensagens pequenas, e a Apple não publica o limite. Este valor
+    /// costuma caber num pacote só da internet; acima dele vai com entrega garantida.
+    private static let maxUnreliableBytes = 1200
 
     var onEvent: ((TransportEvent) -> Void)?
 

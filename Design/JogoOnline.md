@@ -36,6 +36,7 @@ depende da conta paga de desenvolvedor da Apple.
 - Aceitar um convite no meio de um treino: o treino fecha e a sala abre.
 - Quem convidou aparece como **Anfitrião** nos dois aparelhos.
 - Uma partida de Disputa inteira. É o jogo que mais usa a internet.
+  Se engasgar, o primeiro ajuste é `maxUnreliableBytes` em `GameCenterTransport.swift`.
 - Desligar a internet do anfitrião: o outro aparelho volta e mostra o motivo.
 - Conta de criança: em *Ajustes > Tempo de Uso*, o jogo com outras pessoas e as mensagens podem
   estar bloqueados. O app respeita: não abre a sala, ou esconde a conversa.
