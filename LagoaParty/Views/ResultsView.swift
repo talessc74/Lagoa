@@ -90,9 +90,7 @@ struct ResultsView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if summary.highlights.isEmpty {
-                Text(summary.mode == .memory
-                     ? "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
-                     : "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
+                Text(summary.noHighlightText)
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
             }
@@ -185,6 +183,19 @@ private struct HighlightRow: View {
             Image(systemName: "person.2.fill").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         case .memoryStreak:
             MemoryFigureView(figure: .flor).frame(width: compact ? 26 : 32, height: compact ? 26 : 32)
+        case .quizStreak:
+            Image(systemName: "checkmark").font(.system(size: compact ? 20 : 26, weight: .heavy)).foregroundStyle(Palette.goText)
+        case .quizFirst:
+            Image(systemName: "hare.fill").font(.system(size: compact ? 18 : 23)).foregroundStyle(Palette.actionDark)
+        case .tagCatches:
+            CrocFaceView().frame(width: compact ? 28 : 36)
+        case .tagCoins:
+            Canvas { context, size in
+                CoinDrawing.draw(at: CGPoint(x: size.width / 2, y: size.height / 2), radius: size.height * 0.42, in: &context)
+            }
+            .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
+        case .goldenDragonfly:
+            DragonflyEmblem(kind: .golden).frame(width: compact ? 30 : 38, height: compact ? 30 : 38)
         }
     }
 
@@ -195,6 +206,11 @@ private struct HighlightRow: View {
         case .precision: return Color(hex: "#DDF1F6")
         case .teamwork: return Color(hex: "#DFF2DA")
         case .memoryStreak: return Color(hex: "#FCE3EC")
+        case .quizStreak: return Color(hex: "#DFF2DA")
+        case .quizFirst: return Color(hex: "#FDE2D3")
+        case .tagCatches: return Color(hex: "#E6F4D7")
+        case .tagCoins: return Color(hex: "#FFF0C7")
+        case .goldenDragonfly: return Color(hex: "#FFF0C7")
         }
     }
 
@@ -205,6 +221,11 @@ private struct HighlightRow: View {
         case .precision: return Palette.precision
         case .teamwork: return Palette.goText
         case .memoryStreak: return Color(hex: "#A8395F")
+        case .quizStreak: return Palette.goText
+        case .quizFirst: return Palette.actionDark
+        case .tagCatches: return Palette.goText
+        case .tagCoins: return Color(hex: "#8A5A00")
+        case .goldenDragonfly: return Color(hex: "#8A5A00")
         }
     }
 }

@@ -25,6 +25,14 @@ struct MatchSettingsPanel: View {
                     menu("Lagoa", value: Self.battleTitle(difficulty), options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
                 } else if mode == .memory {
                     menu("Peças", value: MemoryBoard.title(for: difficulty), options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .quiz {
+                    menu("Nível", value: QuizRules.title(for: difficulty), options: Difficulty.allCases, title: { QuizRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .leafDance {
+                    menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                } else if mode == .race {
+                    menu("Pista", value: RaceRules.title(for: difficulty), options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hideSeek {
+                    menu("Lagoa", value: HideSeekBoard.title(for: difficulty), options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -40,6 +48,14 @@ struct MatchSettingsPanel: View {
                     row("Lagoa", options: Difficulty.allCases, title: { Self.battleTitle($0) }, selection: $difficulty)
                 } else if mode == .memory {
                     row("Peças", options: Difficulty.allCases, title: { MemoryBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .quiz {
+                    row("Nível", options: Difficulty.allCases, title: { QuizRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .leafDance {
+                    row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                } else if mode == .race {
+                    row("Pista", options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hideSeek {
+                    row("Lagoa", options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -103,6 +119,26 @@ struct MatchSettingsPanel: View {
                 : "Batalha: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
         case .memory:
             return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
+        case .quiz:
+            return "Quiz: a pergunta aparece e cada um pula na folha da resposta. Quem acerta primeiro ganha mais pontos."
+        case .leafDance:
+            return playerCount >= 2
+                ? "Dança: quando a música parar, corra para uma folha. Quem ficar sem folha sai. O último sapo vence!"
+                : "Dança: precisa de 2 ou mais jogadores na sala. Sozinho, treine contra o computador na tela inicial."
+        case .race:
+            return playerCount >= 2
+                ? "Corrida: cada sapo na sua raia. Quem chegar primeiro à flor gigante ganha!"
+                : "Corrida: precisa de 2 sapos na sala. Sozinho, corra contra o computador na tela inicial."
+        case .tag:
+            return playerCount >= 2
+                ? "Pega-pega: um é o jacaré e os outros são sapos. A cada rodada, troca quem é o jacaré."
+                : "Pega-pega: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
+        case .hideSeek:
+            return playerCount >= 2
+                ? "Vaga-lume: um se esconde e os outros procuram pelo brilho. Todo mundo tem sua vez de se esconder."
+                : "Vaga-lume: com 2 ou mais jogadores, um se esconde. Sozinho, quem esconde é o computador."
+        case .dragonfly:
+            return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
         }
     }
 

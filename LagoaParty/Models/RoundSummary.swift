@@ -16,6 +16,11 @@ struct RoundSummary: Equatable {
             case precision
             case teamwork
             case memoryStreak
+            case quizStreak
+            case quizFirst
+            case tagCatches
+            case tagCoins
+            case goldenDragonfly
         }
 
         let kind: Kind
@@ -31,6 +36,11 @@ struct RoundSummary: Equatable {
             case .precision: return "Rei da precisão"
             case .teamwork: return "Dupla dinâmica"
             case .memoryStreak: return "Pares seguidos"
+            case .quizStreak: return "Acertos seguidos"
+            case .quizFirst: return "Sapinho mais rápido"
+            case .tagCatches: return "Jacaré mais rápido"
+            case .tagCoins: return "Caça-moedas"
+            case .goldenDragonfly: return "Libélulas douradas"
             }
         }
 
@@ -47,7 +57,11 @@ struct RoundSummary: Equatable {
             case .precision: return "\(names) · pulos no centro"
             case .teamwork: return "\(names) · pousos juntos"
             case .memoryStreak: return "\(names) · numa vez só"
-            case .bestCombo, .fireflyHunter: return names
+            case .quizStreak: return "\(names) · sem errar"
+            case .quizFirst: return "\(names) · acertou primeiro"
+            case .tagCatches: return "\(names) · sapos pegos"
+            case .tagCoins: return "\(names) · moedas"
+            case .bestCombo, .fireflyHunter, .goldenDragonfly: return names
             }
         }
     }
@@ -88,6 +102,68 @@ struct RoundSummary: Equatable {
             highlights = [Highlight(kind: .memoryStreak, players: streaks.filter { $0.1 == best }.map(\.0), value: best)]
         } else {
             highlights = []
+        }
+    }
+
+    /// Quiz do Brejo. Destaques: mais acertos seguidos (2 ou mais) e quem mais
+    /// acertou primeiro (só com mais de um sapinho).
+    init(quizPlayers players: [PlayerState], stats: [String: QuizStats]) {
+        mode = .quiz
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+
+        func highlight(_ kind: Highlight.Kind, minimum: Int, value: (QuizStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? QuizStats())) }
+            guard let best = values.map(\.1).max(), best >= minimum else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [
+            highlight(.quizStreak, minimum: 2) { $0.bestStreak },
+            players.count > 1 ? highlight(.quizFirst, minimum: 1) { $0.firsts } : nil,
+        ].compactMap { $0 }
+    }
+
+    /// Pega-pega do Jacaré: quem mais pegou sapos e quem mais juntou moedas.
+    init(tagPlayers players: [PlayerState], stats: [String: TagStats]) {
+        mode = .tag
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        func highlight(_ kind: Highlight.Kind, value: (TagStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? TagStats())) }
+            guard let best = values.map(\.1).max(), best >= 1 else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [highlight(.tagCatches) { $0.catches }, highlight(.tagCoins) { $0.coins }].compactMap { $0 }
+    }
+
+    /// Pesca de Libélulas. Destaques: mais pegas seguidas (2 ou mais) e mais douradas.
+    init(dragonflyPlayers players: [PlayerState], stats: [String: DragonflyStats]) {
+        mode = .dragonfly
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        func highlight(_ kind: Highlight.Kind, minimum: Int, value: (DragonflyStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? DragonflyStats())) }
+            guard let best = values.map(\.1).max(), best >= minimum else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [
+            highlight(.bestCombo, minimum: 2) { $0.bestCombo },
+            highlight(.goldenDragonfly, minimum: 1) { $0.golden },
+        ].compactMap { $0 }
+    }
+
+    /// Frase do painel quando ninguém levou destaque.
+    var noHighlightText: String {
+        switch mode {
+        case .memory: return "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
+        case .quiz: return "Nenhum destaque desta vez. Na próxima, tente acertar duas perguntas seguidas!"
+        case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
+        case .hideSeek: return "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
+        case .dragonfly: return "Nenhum destaque desta vez. Na próxima, tente pegar duas libélulas seguidas!"
+        default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }
 

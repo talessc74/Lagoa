@@ -54,6 +54,12 @@ enum GameEmblem: Equatable {
     case pad(PadType)
     case surprisedFrog
     case figure(MemoryFigure)
+    /// Folha com um ponto de interrogação.
+    case question
+    case leafDance
+    case crocodile
+    case hiddenFirefly
+    case dragonfly
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -175,6 +181,104 @@ extension GameMode {
                     GameRule(icon: .symbol("checkmark"), title: "Iguais", detail: "O par é seu, e você joga de novo."),
                     GameRule(icon: .symbol("arrow.uturn.backward"), title: "Diferentes", detail: "As folhas viram de volta. Com mais gente, passa a vez."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem achar mais pares."),
+                ]
+            )
+        case .quiz:
+            return GameInfo(
+                title: "Quiz do Brejo",
+                tagline: "Pule na folha da resposta certa!",
+                players: 1...4,
+                solo: .alone,
+                emblem: .question,
+                scene: QuizPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("questionmark"), title: "A pergunta", detail: "Leia primeiro. Logo depois, as folhas com as respostas sobem na lagoa."),
+                    GameRule(icon: .pad(.normal), title: "Um pulo só", detail: "Toque na folha da resposta. Pense bem: não dá para trocar!"),
+                    GameRule(icon: .symbol("hare.fill"), title: "Rápido vale mais", detail: "O primeiro que acerta ganha +\(QuizRules.points(order: 0)). Os outros ganham um pouco menos."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Folha errada", detail: "Ela afunda! O sapinho volta na próxima pergunta."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem fizer mais pontos até a última pergunta."),
+                ]
+            )
+        case .leafDance:
+            return GameInfo(
+                title: "Dança das Folhas",
+                tagline: "A música parou? Pegue uma folha!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .leafDance,
+                scene: LeafDancePreview.self,
+                rules: [
+                    GameRule(icon: .symbol("music.note"), title: "Música tocando", detail: "Toque em qualquer lugar da lagoa e pule à vontade."),
+                    GameRule(icon: .symbol("stop.fill"), title: "A música parou", detail: "Algumas folhas afundam. Toque depressa numa que sobrou!"),
+                    GameRule(icon: .pad(.normal), title: "Uma folha, um sapo", detail: "Quem chega primeiro fica com ela."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Sem folha", detail: "Quem fica sem folha sai da dança."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "O último sapo que sobrar."),
+                ]
+            )
+        case .race:
+            return GameInfo(
+                title: "Corrida da Lagoa",
+                tagline: "Pule até a flor gigante primeiro!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .pad(.elastic),
+                scene: RacePreview.self,
+                rules: [
+                    GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. Toque na próxima folha para pular."),
+                    GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda se você demorar! Quem cai volta para trás."),
+                    GameRule(icon: .symbol("water.waves"), title: "Correnteza", detail: "As folhas vão e vêm. Pule quando uma chegar perto."),
+                    GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola: o próximo pulo passa por cima de uma folha."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem chegar primeiro à flor gigante."),
+                ]
+            )
+        case .tag:
+            return GameInfo(
+                title: "Pega-pega do Jacaré",
+                tagline: "Fuja do jacaré e junte moedas!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .crocodile,
+                scene: TagPreview.self,
+                rules: [
+                    GameRule(icon: .pad(.normal), title: "Você é sapo", detail: "Toque numa folha perto para pular. No ar, o jacaré não pega!"),
+                    GameRule(icon: .symbol("circle.circle.fill"), title: "Moedas", detail: "Pouse na folha com moeda: +\(TagRules.coinPoints)."),
+                    GameRule(icon: .symbol("hand.draw.fill"), title: "Você é jacaré", detail: "Arraste o dedo na água para nadar. Cada sapo que pegar: +\(TagRules.catchPoints)."),
+                    GameRule(icon: .symbol("bubble.fill"), title: "Foi pego?", detail: "Você volta logo, com uma bolha que protege um pouquinho."),
+                    GameRule(icon: .symbol("figure.run"), title: "Escapou!", detail: "Sapo que ninguém pegou na rodada ganha +\(TagRules.escapePoints)."),
+                    GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Todos são jacaré", detail: "A cada rodada, outro jogador vira o jacaré. Ganha quem fizer mais pontos."),
+                ]
+            )
+        case .hideSeek:
+            return GameInfo(
+                title: "Esconde-esconde",
+                tagline: "Ache o vaga-lume pelo brilho!",
+                players: 1...4,
+                solo: .againstComputer,
+                emblem: .hiddenFirefly,
+                scene: HideSeekPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("eye.slash.fill"), title: "Esconda", detail: "O vaga-lume escolhe uma folha. Os outros não olham a tela dele!"),
+                    GameRule(icon: .pad(.normal), title: "Procure", detail: "Todos pulam ao mesmo tempo, sempre numa folha vizinha."),
+                    GameRule(icon: .symbol("flame.fill"), title: "Quente e frio", detail: "Quanto mais perto, mais forte e mais rápido o brilho pisca."),
+                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "Quem pousar primeiro na folha certa ganha 1 ponto."),
+                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O ponto é do vaga-lume."),
+                    GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro jogador se esconde. Sozinho, quem esconde é o computador."),
+                ]
+            )
+        case .dragonfly:
+            return GameInfo(
+                title: "Pesca de Libélulas",
+                tagline: "Pegue libélulas com a língua!",
+                players: 1...4,
+                solo: .alone,
+                emblem: .dragonfly,
+                scene: DragonflyPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("hand.draw.fill"), title: "Mire e solte", detail: "Ponha o dedo na lagoa, arraste para mirar e solte. A língua vai até lá!"),
+                    GameRule(icon: .symbol("plus"), title: "Libélula azul", detail: "Cada uma vale +\(DragonflyKind.common.points)."),
+                    GameRule(icon: .symbol("star.fill"), title: "Libélula dourada", detail: "É mais rápida e vale +\(DragonflyKind.golden.points)."),
+                    GameRule(icon: .symbol("bolt.fill"), title: "Pegas seguidas", detail: "Pegue sem errar: cada uma vale +\(DragonflyScoring.comboStep) a mais. Errou, começa de novo."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem tiver mais pontos quando o tempo acabar."),
                 ]
             )
         }

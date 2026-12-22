@@ -126,6 +126,7 @@ struct GamePickerRulesTests {
         #expect(GamePickerView.action(for: .versus, in: .solo) == .play)
         #expect(GamePickerView.action(for: .battle, in: .solo) == .play)
         #expect(GamePickerView.action(for: .memory, in: .solo) == .play)
+        #expect(GamePickerView.action(for: .leafDance, in: .solo) == .play)
         #expect(GamePickerView.action(for: .team, in: .solo) == .createRoom)
     }
 
@@ -139,5 +140,21 @@ struct GamePickerRulesTests {
         #expect(GamePickerView.note(for: .battle, in: .room(playerCount: 2)) == nil)
         #expect(GamePickerView.note(for: .battle, in: .room(playerCount: 3)) == "Só 2 jogam por vez")
         #expect(GamePickerView.note(for: .battle, in: .solo) == "Você contra o computador")
+    }
+}
+
+/// A simulação do Pega-pega usa os pontos do jogo de verdade.
+struct TagPreviewRulesTests {
+    @Test func pegaPegaSomaMoedasEDepoisPegaComoJacare() {
+        #expect(TagPreview.score(at: 0) == 0)
+        #expect(TagPreview.score(at: TagPreview.start(of: 2)) == TagRules.coinPoints * 2)
+        #expect(TagPreview.catchTime > TagPreview.start(of: 2) && TagPreview.catchTime < TagPreview.duration)
+        #expect(TagPreview.score(at: TagPreview.duration) == TagRules.coinPoints * 2 + TagRules.catchPoints)
+    }
+
+    @MainActor @Test func pegaPegaDaParaJogarSozinho() {
+        #expect(GamePickerView.action(for: .tag, in: .solo) == .play)
+        #expect(GamePickerView.note(for: .tag, in: .room(playerCount: 1)) == "Precisa de 2 sapinhos na sala")
+        #expect(GamePickerView.note(for: .tag, in: .room(playerCount: 4)) == nil)
     }
 }

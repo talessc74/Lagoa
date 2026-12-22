@@ -9,6 +9,12 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    @State private var practiceQuiz: QuizEngine?
+    @State private var practiceDance: LeafDanceEngine?
+    @State private var practiceRace: RaceEngine?
+    @State private var practiceTag: TagEngine?
+    @State private var practiceHideSeek: HideSeekEngine?
+    @State private var practiceDragonfly: DragonflyEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -78,21 +84,100 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .quiz(let engine) where engine === practiceQuiz:
+                QuizArenaView(engine: engine) { practiceQuiz = nil }
+            case .quiz(let engine):
+                QuizArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .dance(let engine) where engine === practiceDance:
+                LeafDanceArenaView(
+                    engine: engine,
+                    localPlayerId: Self.practicePlayerId,
+                    isPractice: true,
+                    onRestart: { engine.rematch() },
+                    onExit: { practiceDance = nil }
+                )
+            case .dance(let engine):
+                LeafDanceArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .race(let engine) where engine === practiceRace:
+                RaceArenaView(engine: engine, onRestart: { engine.restartPractice(difficulty: matchDifficulty) }) {
+                    practiceRace = nil
+                }
+            case .race(let engine):
+                RaceArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .tag(let engine) where engine === practiceTag:
+                TagArenaView(engine: engine, onRestart: {
+                    engine.restart(players: [practicePlayer], difficulty: matchDifficulty, duration: matchDuration)
+                }) {
+                    practiceTag = nil
+                }
+            case .tag(let engine):
+                TagArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .hideSeek(let engine) where engine === practiceHideSeek:
+                HideSeekArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceHideSeek = nil
+                }
+            case .hideSeek(let engine):
+                HideSeekArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
+            case .dragonfly(let engine) where engine === practiceDragonfly:
+                DragonflyArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceDragonfly = nil
+                }
+            case .dragonfly(let engine):
+                DragonflyArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
 
-    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos ou o jogo da memória.
+    /// O que a tela cheia mostra: a lagoa ou a arena de um dos outros jogos.
     private enum Arena: Identifiable {
         case pond(GameEngine)
         case battle(BattleEngine)
         case memory(MemoryEngine)
+        case quiz(QuizEngine)
+        case dance(LeafDanceEngine)
+        case race(RaceEngine)
+        case tag(TagEngine)
+        case hideSeek(HideSeekEngine)
+        case dragonfly(DragonflyEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
             case .memory(let engine): return engine.id
+            case .quiz(let engine): return engine.id
+            case .dance(let engine): return engine.id
+            case .race(let engine): return engine.id
+            case .tag(let engine): return engine.id
+            case .hideSeek(let engine): return engine.id
+            case .dragonfly(let engine): return engine.id
             }
         }
     }
@@ -104,9 +189,21 @@ struct LobbyView: View {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
                 if let practiceMemory { return .memory(practiceMemory) }
+                if let practiceQuiz { return .quiz(practiceQuiz) }
+                if let practiceDance { return .dance(practiceDance) }
+                if let practiceRace { return .race(practiceRace) }
+                if let practiceTag { return .tag(practiceTag) }
+                if let practiceHideSeek { return .hideSeek(practiceHideSeek) }
+                if let practiceDragonfly { return .dragonfly(practiceDragonfly) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
+                if let quiz = match.quiz { return .quiz(quiz) }
+                if let dance = match.dance { return .dance(dance) }
+                if let race = match.race { return .race(race) }
+                if let tag = match.tag { return .tag(tag) }
+                if let hideSeek = match.hideSeek { return .hideSeek(hideSeek) }
+                if let dragonfly = match.dragonfly { return .dragonfly(dragonfly) }
                 return nil
             },
             set: { newValue in
@@ -117,7 +214,19 @@ struct LobbyView: View {
                     practiceBattle = nil
                 } else if practiceMemory != nil {
                     practiceMemory = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil {
+                } else if practiceQuiz != nil {
+                    practiceQuiz = nil
+                } else if practiceDance != nil {
+                    practiceDance = nil
+                } else if practiceRace != nil {
+                    practiceRace = nil
+                } else if practiceTag != nil {
+                    practiceTag = nil
+                } else if practiceHideSeek != nil {
+                    practiceHideSeek = nil
+                } else if practiceDragonfly != nil {
+                    practiceDragonfly = nil
+                } else if match.isArenaOpen {
                     match.closeArena()
                 }
             }
@@ -148,6 +257,42 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Quiz do Brejo sozinho, no nível escolhido nos ajustes.
+    private func startQuizPractice() {
+        practiceQuiz = QuizEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty)
+    }
+
+    /// Dança das Folhas contra três sapos do computador, no ritmo escolhido nos ajustes.
+    private func startDancePractice() {
+        practiceDance = LeafDanceEngine.practice(player: practicePlayer, difficulty: matchDifficulty)
+    }
+
+    /// Corrida contra os sapos do computador, na pista escolhida nos ajustes.
+    private func startRacePractice() {
+        practiceRace = RaceEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
+    }
+
+    /// Pega-pega do Jacaré com sapos do computador, no tempo e no ritmo dos ajustes.
+    private func startTagPractice() {
+        practiceTag = TagEngine(
+            players: [practicePlayer], localPlayerId: Self.practicePlayerId,
+            difficulty: matchDifficulty, duration: matchDuration, mode: .practice
+        )
+    }
+
+    /// Esconde-esconde sozinho: o computador esconde o vaga-lume.
+    private func startHideSeekPractice() {
+        practiceHideSeek = HideSeekEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Pesca de Libélulas sozinho, com o tempo e o ritmo escolhidos nos ajustes.
+    private func startDragonflyPractice() {
+        practiceDragonfly = DragonflyEngine(
+            players: [practicePlayer],
+            settings: MatchSettings(mode: .dragonfly, duration: matchDuration, difficulty: matchDifficulty)
+        )
     }
 
     // MARK: Escolha do jogo
@@ -195,6 +340,12 @@ struct LobbyView: View {
         case .versus, .team: startPractice()
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
+        case .quiz: startQuizPractice()
+        case .leafDance: startDancePractice()
+        case .race: startRacePractice()
+        case .tag: startTagPractice()
+        case .hideSeek: startHideSeekPractice()
+        case .dragonfly: startDragonflyPractice()
         }
     }
 
@@ -310,6 +461,9 @@ struct LobbyView: View {
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
                     .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))

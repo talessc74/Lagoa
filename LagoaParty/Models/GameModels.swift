@@ -81,11 +81,23 @@ enum PadType: String, Codable {
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
 /// Batalha: Batalha dos Sapos, 2 jogadores procurando os sapinhos escondidos.
 /// Memória: jogo da memória, cada um na sua vez (sempre individual).
+/// Quiz: Quiz do Brejo, todos respondem à mesma pergunta pulando numa folha.
+/// Dança: Dança das Folhas, quem fica sem folha quando a música para sai.
+/// Corrida: cada um na sua raia; quem chega primeiro à flor gigante ganha.
+/// Pega-pega: um jogador é o jacaré, os outros são sapos; os papéis giram.
+/// Vaga-lume: esconde-esconde, um se esconde e os outros procuram pelo brilho.
+/// Libélulas: Pesca de Libélulas, todos lançando a língua ao mesmo tempo.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
     case battle
     case memory
+    case quiz
+    case leafDance
+    case race
+    case tag
+    case hideSeek
+    case dragonfly
 
     var id: String { rawValue }
 
@@ -95,6 +107,12 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .team: return "Equipe"
         case .battle: return "Batalha"
         case .memory: return "Memória"
+        case .quiz: return "Quiz"
+        case .leafDance: return "Dança"
+        case .race: return "Corrida"
+        case .tag: return "Pega-pega"
+        case .hideSeek: return "Vaga-lume"
+        case .dragonfly: return "Libélulas"
         }
     }
 }
@@ -267,6 +285,30 @@ enum NetworkPacket: Codable, Equatable {
     case memoryState(MemorySnapshot)
     /// Cliente → host: "meu sapinho quer pular nesta folha".
     case memoryFlip(playerId: String, tileId: Int)
+    /// Host → um cliente: o Quiz do Brejo do jeito que esse aparelho pode ver.
+    case quizState(QuizSnapshot)
+    /// Cliente → host: "meu sapinho quer pular nesta folha, nesta pergunta".
+    case quizJump(playerId: String, question: Int, leaf: Int)
+    /// Host → clientes: estado da Dança das Folhas.
+    case danceState(DanceSnapshot)
+    /// Cliente → host: "meu sapo quer pular para cá".
+    case danceHop(playerId: String, point: CGPoint)
+    /// Host → clientes: estado da Corrida da Lagoa (a cada mudança e a cada meio segundo).
+    case raceState(RaceSnapshot)
+    /// Cliente → host: "meu sapo quer pular para esta folha da raia".
+    case raceJump(playerId: String, target: RaceSpot)
+    /// Host → clientes: o Pega-pega do Jacaré (~16 vezes por segundo).
+    case tagState(TagSnapshot)
+    /// Cliente → host: pular numa folha ou nadar até um ponto.
+    case tagMove(playerId: String, move: TagMove)
+    /// Host → um cliente: o Esconde-esconde do jeito que esse aparelho pode ver.
+    case hideSeekState(HideSeekSnapshot)
+    /// Cliente → host: esconder o vaga-lume ou pular numa folha.
+    case hideSeekMove(playerId: String, move: HideSeekMove)
+    /// Host → clientes: estado da Pesca de Libélulas (a cada acontecimento e para acertar o relógio).
+    case dragonflyState(DragonflySnapshot)
+    /// Cliente → host: "meu sapinho quer lançar a língua até aqui".
+    case dragonflyTongue(playerId: String, target: CGPoint)
 }
 
 extension NetworkPacket {
@@ -278,6 +320,7 @@ extension NetworkPacket {
     /// Mudanças de fase e pausa o host manda com entrega garantida (ver MatchController).
     var requiresReliableDelivery: Bool {
         if case .stateUpdate = self { return false }
+        if case .tagState = self { return false }
         return true
     }
 
@@ -286,14 +329,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip: return true
-            case .stateUpdate, .startGame, .battleState, .memoryState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return true
+            case .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState, .memoryState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip: return false
+        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return false
         }
     }
 

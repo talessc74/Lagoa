@@ -210,7 +210,7 @@ struct MemoryArenaView: View {
     }
 }
 
-private struct Pill: View {
+struct Pill: View {
     let text: String
 
     var body: some View {
@@ -330,7 +330,7 @@ struct MemoryBoardLayout {
 }
 
 /// Afunda de leve ao tocar.
-private struct PadPressStyle: ButtonStyle {
+struct PadPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
@@ -401,7 +401,7 @@ struct MemoryPadView: View {
 }
 
 /// Sapinho que dá um pulinho em arco a cada `hopSerial` novo.
-private struct HoppingFrog: View {
+struct HoppingFrog: View {
     let colorHex: String
     let hopSerial: Int
     let size: CGFloat
@@ -433,7 +433,7 @@ private struct HoppingFrog: View {
 }
 
 /// Pedra na margem onde o sapinho da vez espera.
-private struct BankStone: View {
+struct BankStone: View {
     var body: some View {
         Canvas { context, size in
             let rect = CGRect(origin: .zero, size: size)
