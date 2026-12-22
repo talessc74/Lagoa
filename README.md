@@ -84,5 +84,6 @@ Para pôr um jogo novo:
 
 O canto de cima do lobby mostra `versão` e os 4 primeiros caracteres do commit do build
 (compare com `git log -1`). A fase de build "Gravar commit" roda `scripts/gravar-commit.sh`,
-que grava `GitCommit.txt` dentro do app. Num build fora do clone git aparece `----`.
+que grava `GitCommit.txt` dentro do app. Na cópia do iCloud, feita com `git archive`, o
+commit vem de `scripts/commit-exportado.txt`. Em outra cópia sem git aparece `----`.
 Mudanças ainda sem commit não mudam esse código.
