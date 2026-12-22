@@ -23,6 +23,8 @@ final class MatchController {
     private(set) var battle: BattleEngine?
     /// Jogo da memória em rede aberto neste aparelho (no lugar da lagoa).
     private(set) var memory: MemoryEngine?
+    /// Dança das Folhas em rede aberta neste aparelho (no lugar da lagoa).
+    private(set) var dance: LeafDanceEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -45,6 +47,7 @@ final class MatchController {
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
     @ObservationIgnored private var lastBattleSnapshot: BattleSnapshot?
     @ObservationIgnored private var lastMemorySnapshot: MemorySnapshot?
+    @ObservationIgnored private var lastDanceSnapshot: DanceSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -57,7 +60,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && dance == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -68,10 +71,15 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .leafDance {
+            startDance()
+            return
+        }
         if settings.mode == .battle {
             startBattle()
             return
         }
+        dance = nil
         battle?.stop()
         battle = nil
         if settings.mode == .memory {
@@ -96,12 +104,14 @@ final class MatchController {
             engine = nil
             battle = nil
             memory = nil
+            dance = nil
             broadcastLobby()
         } else {
             dismissedMatchId = remoteMatchId
             engine = nil
             memory = nil
             battle = nil
+            dance = nil
         }
     }
 
@@ -111,6 +121,7 @@ final class MatchController {
         guard BattleEngine.canStart(playerCount: multipeer.roster.count) else { return }
         engine = nil
         memory = nil
+        dance = nil
         matchId += 1
         if let battle {
             battle.rematch(players: multipeer.roster, difficulty: settings.difficulty)
@@ -161,6 +172,32 @@ final class MatchController {
         multipeer.send(.memoryState(memory.snapshot(matchId: matchId, sequence: sequence)), reliable: true)
     }
 
+    // MARK: - Dança das Folhas (host)
+
+    private func startDance() {
+        guard LeafDanceEngine.canStart(playerCount: multipeer.roster.count) else { return }
+        battle?.stop()
+        battle = nil
+        engine = nil
+        memory = nil
+        matchId += 1
+        multipeer.send(.startGame)
+        if let dance {
+            dance.rematch(players: multipeer.roster, difficulty: settings.difficulty)
+        } else {
+            let dance = LeafDanceEngine(players: multipeer.roster, difficulty: settings.difficulty)
+            dance.onChange = { [weak self] in self?.broadcastDance() }
+            self.dance = dance
+            broadcastDance()
+        }
+    }
+
+    private func broadcastDance() {
+        guard isHost, let dance else { return }
+        sequence += 1
+        multipeer.send(.danceState(dance.snapshot(matchId: matchId, sequence: sequence)), reliable: true)
+    }
+
     // MARK: - Cliente
 
     func rejoin() {
@@ -170,6 +207,8 @@ final class MatchController {
             showBattle(battleSnapshot)
         } else if let memorySnapshot = lastMemorySnapshot, memorySnapshot.matchId == remoteMatchId {
             showMemory(memorySnapshot)
+        } else if let danceSnapshot = lastDanceSnapshot, danceSnapshot.matchId == remoteMatchId {
+            showDance(danceSnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -201,6 +240,12 @@ final class MatchController {
         case .memoryState(let snapshot):
             guard !isHost else { return }
             applyMemory(snapshot)
+        case .danceHop(let playerId, let point):
+            guard isHost, let dance, multipeer.playerId(for: peer) == playerId else { return }
+            dance.remoteTap(at: point, by: playerId)
+        case .danceState(let snapshot):
+            guard !isHost else { return }
+            applyDance(snapshot)
         case .chat, .hello:
             break
         }
@@ -214,6 +259,8 @@ final class MatchController {
         engine = nil
         memory = nil
         lastMemorySnapshot = nil
+        dance = nil
+        lastDanceSnapshot = nil
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showBattle(snapshot)
@@ -241,6 +288,8 @@ final class MatchController {
         engine = nil
         battle = nil
         lastBattleSnapshot = nil
+        dance = nil
+        lastDanceSnapshot = nil
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showMemory(snapshot)
@@ -258,6 +307,33 @@ final class MatchController {
         memory?.apply(snapshot)
     }
 
+    private func applyDance(_ snapshot: DanceSnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastDanceSnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        battle = nil
+        lastBattleSnapshot = nil
+        memory = nil
+        lastMemorySnapshot = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showDance(snapshot)
+    }
+
+    private func showDance(_ snapshot: DanceSnapshot) {
+        if dance == nil {
+            let mirror = LeafDanceEngine(players: [], isMirror: true)
+            mirror.onHopRequest = { [weak self] point in
+                guard let self else { return }
+                self.multipeer.send(.danceHop(playerId: self.localPlayerId, point: point))
+            }
+            dance = mirror
+        }
+        dance?.apply(snapshot)
+    }
+
     private func apply(_ snapshot: MatchSnapshot) {
         // Fotos fora de ordem (envio sem garantia) são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
@@ -271,12 +347,16 @@ final class MatchController {
             lastBattleSnapshot = nil
             memory = nil
             lastMemorySnapshot = nil
+            dance = nil
+            lastDanceSnapshot = nil
             return
         }
         battle = nil
         lastBattleSnapshot = nil
         memory = nil
         lastMemorySnapshot = nil
+        dance = nil
+        lastDanceSnapshot = nil
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         show(snapshot)
@@ -344,6 +424,14 @@ final class MatchController {
             battle.rosterChanged(multipeer.roster)
             return
         }
+        if let dance {
+            let present = Set(multipeer.roster.map(\.id))
+            for player in dance.players where !present.contains(player.id) {
+                dance.removePlayer(player.id)
+            }
+            broadcastDance()
+            return
+        }
         if let memory, memory.phase != .lobby {
             let present = Set(multipeer.roster.map(\.id))
             for player in memory.players where !present.contains(player.id) {
@@ -371,6 +459,8 @@ final class MatchController {
         lastBattleSnapshot = nil
         memory = nil
         lastMemorySnapshot = nil
+        dance = nil
+        lastDanceSnapshot = nil
         remoteMatchId = nil
         matchId = 0
         sequence = 0

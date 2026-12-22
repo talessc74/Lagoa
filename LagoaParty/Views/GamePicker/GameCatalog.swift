@@ -54,6 +54,7 @@ enum GameEmblem: Equatable {
     case pad(PadType)
     case surprisedFrog
     case figure(MemoryFigure)
+    case leafDance
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -175,6 +176,22 @@ extension GameMode {
                     GameRule(icon: .symbol("checkmark"), title: "Iguais", detail: "O par é seu, e você joga de novo."),
                     GameRule(icon: .symbol("arrow.uturn.backward"), title: "Diferentes", detail: "As folhas viram de volta. Com mais gente, passa a vez."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem achar mais pares."),
+                ]
+            )
+        case .leafDance:
+            return GameInfo(
+                title: "Dança das Folhas",
+                tagline: "A música parou? Pegue uma folha!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .leafDance,
+                scene: LeafDancePreview.self,
+                rules: [
+                    GameRule(icon: .symbol("music.note"), title: "Música tocando", detail: "Toque em qualquer lugar da lagoa e pule à vontade."),
+                    GameRule(icon: .symbol("stop.fill"), title: "A música parou", detail: "Algumas folhas afundam. Toque depressa numa que sobrou!"),
+                    GameRule(icon: .pad(.normal), title: "Uma folha, um sapo", detail: "Quem chega primeiro fica com ela."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Sem folha", detail: "Quem fica sem folha sai da dança."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "O último sapo que sobrar."),
                 ]
             )
         }

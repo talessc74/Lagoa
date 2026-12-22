@@ -9,6 +9,7 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    @State private var practiceDance: LeafDanceEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -78,6 +79,21 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .dance(let engine) where engine === practiceDance:
+                LeafDanceArenaView(
+                    engine: engine,
+                    localPlayerId: Self.practicePlayerId,
+                    isPractice: true,
+                    onRestart: { engine.rematch() },
+                    onExit: { practiceDance = nil }
+                )
+            case .dance(let engine):
+                LeafDanceArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
@@ -87,12 +103,14 @@ struct LobbyView: View {
         case pond(GameEngine)
         case battle(BattleEngine)
         case memory(MemoryEngine)
+        case dance(LeafDanceEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
             case .memory(let engine): return engine.id
+            case .dance(let engine): return engine.id
             }
         }
     }
@@ -104,9 +122,11 @@ struct LobbyView: View {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
                 if let practiceMemory { return .memory(practiceMemory) }
+                if let practiceDance { return .dance(practiceDance) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
+                if let dance = match.dance { return .dance(dance) }
                 return nil
             },
             set: { newValue in
@@ -117,7 +137,9 @@ struct LobbyView: View {
                     practiceBattle = nil
                 } else if practiceMemory != nil {
                     practiceMemory = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil {
+                } else if practiceDance != nil {
+                    practiceDance = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.dance != nil {
                     match.closeArena()
                 }
             }
@@ -148,6 +170,11 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Dança das Folhas contra três sapos do computador, no ritmo escolhido nos ajustes.
+    private func startDancePractice() {
+        practiceDance = LeafDanceEngine.practice(player: practicePlayer, difficulty: matchDifficulty)
     }
 
     // MARK: Escolha do jogo
@@ -195,6 +222,7 @@ struct LobbyView: View {
         case .versus, .team: startPractice()
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
+        case .leafDance: startDancePractice()
         }
     }
 
@@ -310,6 +338,7 @@ struct LobbyView: View {
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
                     .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))

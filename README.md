@@ -84,6 +84,11 @@ Para pôr um jogo novo:
 
 `GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
 
+### Dança das Folhas
+
+Dança das cadeiras na lagoa, para 2 a 4 jogadores ou sozinho contra três sapos do
+computador. Regras em `Design/DancaDasFolhas.md`; motor em `Services/LeafDanceEngine.swift`.
+
 ### Versão na tela inicial
 
 O topo da tela inicial, embaixo do título, mostra `versão` e os 4 primeiros caracteres do commit do build
