@@ -1,5 +1,4 @@
 import Foundation
-import MultipeerConnectivity
 import Testing
 @testable import LagoaParty
 
@@ -8,7 +7,7 @@ import Testing
 struct GameSwitchTests {
     private let multipeer = MultipeerManager()
     private let match: MatchController
-    private let host = MCPeerID(displayName: "Anfitrião")
+    private let host = Peer(id: "h", name: "Anfitrião")
     private let players = [
         PlayerState(id: "a", name: "Ana", colorHex: FrogColor.esmeralda.hex),
         PlayerState(id: "b", name: "Beto", colorHex: FrogColor.ciano.hex),

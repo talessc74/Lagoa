@@ -1,5 +1,4 @@
 import Foundation
-import MultipeerConnectivity
 import Testing
 @testable import LagoaParty
 
@@ -291,8 +290,8 @@ struct HideSeekGameTests {
 
     /// "Me escondi na folha 3" só pode sair do cliente para o host.
     @Test func clienteSoMandaJogadaParaOHost() {
-        let host = MCPeerID(displayName: "host")
-        let sibling = MCPeerID(displayName: "irmão")
+        let host = Peer(id: "h", name: "host")
+        let sibling = Peer(id: "i", name: "irmão")
         #expect(MultipeerManager.recipients(role: .client, connected: [sibling, host], host: host) == [host])
         #expect(MultipeerManager.recipients(role: .client, connected: [sibling], host: nil).isEmpty)
         #expect(MultipeerManager.recipients(role: .host, connected: [sibling, host], host: nil) == [sibling, host])

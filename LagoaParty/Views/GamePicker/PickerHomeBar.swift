@@ -6,6 +6,8 @@ struct PickerHomeBar: View {
     let onEditFrog: () -> Void
     let onCreateRoom: () -> Void
     let onJoinRoom: () -> Void
+    /// Nil esconde o botão (jogo online desligado).
+    var onPlayOnline: (() -> Void)?
 
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
@@ -30,6 +32,7 @@ struct PickerHomeBar: View {
             Spacer(minLength: 0)
             roomButton("Criar sala", action: onCreateRoom)
             roomButton("Entrar em sala", action: onJoinRoom)
+            if let onPlayOnline { roomButton("Jogar online", action: onPlayOnline) }
         }
     }
 

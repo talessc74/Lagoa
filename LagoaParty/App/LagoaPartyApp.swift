@@ -6,7 +6,7 @@ struct LagoaPartyApp: App {
     @State private var match: MatchController
 
     init() {
-        let multipeer = MultipeerManager()
+        let multipeer = MultipeerManager(online: FeatureFlags.onlinePlay ? GameCenterTransport() : nil)
         _multipeer = State(initialValue: multipeer)
         _match = State(initialValue: MatchController(multipeer: multipeer))
     }

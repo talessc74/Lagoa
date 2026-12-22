@@ -21,10 +21,12 @@ struct ChatDockView: View {
                 isPanelOpen = true
             }
             .accessibilityLabel(unreadCount > 0 ? "Abrir conversa, \(unreadCount) novas" : "Abrir conversa")
-            DockButton(title: "Frases", icon: "hand.wave.fill", isOn: showsQuickReplies) {
-                showsQuickReplies.toggle()
+            if multipeer.isChatAllowed {
+                DockButton(title: "Frases", icon: "hand.wave.fill", isOn: showsQuickReplies) {
+                    showsQuickReplies.toggle()
+                }
+                .accessibilityLabel(showsQuickReplies ? "Fechar frases prontas" : "Frases prontas")
             }
-            .accessibilityLabel(showsQuickReplies ? "Fechar frases prontas" : "Frases prontas")
             Spacer(minLength: 0)
         }
         .frame(width: Self.width)
