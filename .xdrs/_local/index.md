@@ -11,7 +11,15 @@ Decisions here override all other scopes.
 
 ## Content
 
-No policies archived yet.
+As policies cobrem o que já foi decidido sobre o Lagoa Party:
+
+- **O jogo:** obra original, com dez jogos e a escolha deles como primeira tela (BDRs).
+- **A técnica:** iPhone e iPad com iOS 17, anfitrião no comando da partida em rede local e
+  Game Center para o jogo pela internet, ainda desligado (ADRs).
+- **O dia a dia:** design system como fonte do visual, versão do app na tela e regras de
+  arquivos e cópias (EDRs).
+
+Comece pelo índice do tipo que interessa, no fim desta página.
 
 ## How to add a policy
 

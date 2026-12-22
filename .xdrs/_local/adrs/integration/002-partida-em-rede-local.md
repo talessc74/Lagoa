@@ -1,0 +1,52 @@
+---
+name: _local-adr-policy-002-partida-em-rede-local
+description: Define como os aparelhos conversam na mesma sala e quem decide o resultado das jogadas. Use ao criar ou mudar pacotes de rede, motores de jogo, sala ou chat.
+apply-to: Rede e motores de todos os jogos do Lagoa Party
+valid-from: 2026-12-22
+---
+
+# _local-adr-policy-002: Partida em rede local
+
+## Context and Problem Statement
+
+Até 4 aparelhos próximos jogam a mesma partida. Se cada um calculasse o próprio resultado, os placares divergiriam e seria fácil trapacear.
+
+Question: Como os aparelhos se conectam e quem decide o que aconteceu na partida?
+
+## Decision Outcome
+
+**Multipeer Connectivity, com o anfitrião no comando**
+
+O aparelho que cria a sala (anfitrião) roda o motor do jogo. Os outros (clientes) enviam pedidos e desenham o estado recebido.
+
+### Details
+
+#### 01-host-must-decide-every-result
+
+Tempo, pontos, folhas, sorteios e capturas devem ser decididos só no anfitrião. O cliente deve enviar pedidos ("quero pular aqui"), nunca resultados.
+
+#### 02-clients-must-talk-only-to-the-host
+
+O cliente deve trocar pacotes só com o anfitrião, que retransmite o chat com o remetente conferido. Todo pacote novo deve ser classificado em `NetworkPacket.isAccepted`, que recusa os que vêm do lado errado.
+
+#### 03-secrets-must-stay-on-the-host
+
+Informação escondida (sapinhos do adversário, figuras viradas, resposta certa, esconderijo do vaga-lume) nunca deve ir para um aparelho antes da hora de aparecer nele. Quando cada jogador vê algo diferente, o anfitrião deve montar uma foto por jogador.
+
+#### 04-room-must-have-at-most-four-players
+
+A sala deve ter no máximo 4 jogadores: o anfitrião e 3 clientes. Cada jogo pode exigir menos.
+
+#### 05-sessions-must-be-encrypted-and-bounded
+
+A sessão deve exigir criptografia, e pacotes acima do limite de `NetworkPacket.maxPayloadBytes` devem ser descartados.
+
+#### 06-only-one-game-must-be-open
+
+Trocar de jogo na sala deve fechar o anterior em todos os aparelhos.
+
+## References
+
+- [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
+- [PR 19](https://github.com/talessc74/Lagoa/pull/19) - um jogo por vez
+- [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)
