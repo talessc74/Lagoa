@@ -51,22 +51,23 @@ struct FrogSheet: View {
 
     var body: some View {
         PickerSheet(title: "Seu sapo", subtitle: nil, done: "Pronto") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 24, alignment: .top)], alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 24, alignment: .top)], alignment: .leading, spacing: 20) {
                     HStack(spacing: 16) {
                         FrogView(colorHex: frogColor.hex).frame(width: 76)
                         nameField
                     }
-                    FeedbackToggles()
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Cor do sapo").font(AppFont.body(15, weight: 800))
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(FrogColor.allCases) { color in
-                            colorButton(color)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Cor do sapo").font(AppFont.body(15, weight: 800))
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(FrogColor.allCases) { color in
+                                colorButton(color)
+                            }
                         }
                     }
                 }
+                // Na largura toda, para som e vibração ficarem lado a lado.
+                FeedbackToggles()
             }
         }
     }
