@@ -23,6 +23,8 @@ final class MatchController {
     private(set) var battle: BattleEngine?
     /// Jogo da memória em rede aberto neste aparelho (no lugar da lagoa).
     private(set) var memory: MemoryEngine?
+    /// Quiz do Brejo em rede aberto neste aparelho (no lugar da lagoa).
+    private(set) var quiz: QuizEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -45,6 +47,7 @@ final class MatchController {
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
     @ObservationIgnored private var lastBattleSnapshot: BattleSnapshot?
     @ObservationIgnored private var lastMemorySnapshot: MemorySnapshot?
+    @ObservationIgnored private var lastQuizSnapshot: QuizSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -57,7 +60,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && quiz == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -68,6 +71,11 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .quiz {
+            startQuiz()
+            return
+        }
+        quiz = nil
         if settings.mode == .battle {
             startBattle()
             return
@@ -92,6 +100,7 @@ final class MatchController {
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
         battle?.stop()
+        quiz = nil
         if isHost {
             engine = nil
             battle = nil
@@ -170,6 +179,8 @@ final class MatchController {
             showBattle(battleSnapshot)
         } else if let memorySnapshot = lastMemorySnapshot, memorySnapshot.matchId == remoteMatchId {
             showMemory(memorySnapshot)
+        } else if let quizSnapshot = lastQuizSnapshot, quizSnapshot.matchId == remoteMatchId {
+            showQuiz(quizSnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -201,6 +212,12 @@ final class MatchController {
         case .memoryState(let snapshot):
             guard !isHost else { return }
             applyMemory(snapshot)
+        case .quizJump(let playerId, let question, let leaf):
+            guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
+            quiz.remoteJump(to: leaf, question: question, by: playerId)
+        case .quizState(let snapshot):
+            guard !isHost else { return }
+            applyQuiz(snapshot)
         case .chat, .hello:
             break
         }
@@ -210,6 +227,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastBattleSnapshot = snapshot
+        clearQuiz()
         lastSnapshot = nil
         engine = nil
         memory = nil
@@ -237,6 +255,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastMemorySnapshot = snapshot
+        clearQuiz()
         lastSnapshot = nil
         engine = nil
         battle = nil
@@ -263,6 +282,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastSnapshot = snapshot
+        clearQuiz()
 
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
@@ -344,6 +364,10 @@ final class MatchController {
             battle.rosterChanged(multipeer.roster)
             return
         }
+        if let quiz {
+            quizRosterChanged(quiz)
+            return
+        }
         if let memory, memory.phase != .lobby {
             let present = Set(multipeer.roster.map(\.id))
             for player in memory.players where !present.contains(player.id) {
@@ -371,6 +395,7 @@ final class MatchController {
         lastBattleSnapshot = nil
         memory = nil
         lastMemorySnapshot = nil
+        clearQuiz()
         remoteMatchId = nil
         matchId = 0
         sequence = 0
@@ -381,5 +406,83 @@ final class MatchController {
         lastAppliedSequence = -1
         dismissedMatchId = nil
         lastSnapshot = nil
+    }
+}
+
+// MARK: - Quiz do Brejo
+
+private extension MatchController {
+    // Host
+
+    func startQuiz() {
+        battle?.stop()
+        battle = nil
+        engine = nil
+        memory = nil
+        let quiz = self.quiz ?? makeHostQuiz()
+        quiz.setPlayers(multipeer.roster)
+        quiz.setDifficulty(settings.difficulty)
+        matchId += 1
+        self.quiz = quiz
+        multipeer.send(.startGame)
+        quiz.start()
+    }
+
+    func makeHostQuiz() -> QuizEngine {
+        let quiz = QuizEngine(players: multipeer.roster, localPlayerId: localPlayerId, difficulty: settings.difficulty)
+        quiz.onChange = { [weak self] in self?.broadcastQuiz() }
+        return quiz
+    }
+
+    /// Cada aparelho recebe só o que pode ver (nunca a resposta antes da hora).
+    func broadcastQuiz() {
+        guard isHost, let quiz else { return }
+        sequence += 1
+        for player in multipeer.roster where player.id != localPlayerId {
+            multipeer.send(.quizState(quiz.snapshot(for: player.id, matchId: matchId, sequence: sequence)), toPlayer: player.id)
+        }
+    }
+
+    /// Quem saiu some do quiz. Quem chegou assiste e entra na próxima partida.
+    func quizRosterChanged(_ quiz: QuizEngine) {
+        let present = Set(multipeer.roster.map(\.id))
+        for player in quiz.view.players where !present.contains(player.id) {
+            quiz.removePlayer(player.id)
+        }
+        broadcastQuiz()
+    }
+
+    // Cliente
+
+    func applyQuiz(_ snapshot: QuizSnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastQuizSnapshot = snapshot
+        engine = nil
+        lastSnapshot = nil
+        battle = nil
+        lastBattleSnapshot = nil
+        memory = nil
+        lastMemorySnapshot = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showQuiz(snapshot)
+    }
+
+    func showQuiz(_ snapshot: QuizSnapshot) {
+        if quiz == nil {
+            let mirror = QuizEngine(players: [], localPlayerId: localPlayerId, bank: [], isMirror: true)
+            mirror.onJumpRequest = { [weak self] question, leaf in
+                guard let self else { return }
+                self.multipeer.send(.quizJump(playerId: self.localPlayerId, question: question, leaf: leaf))
+            }
+            quiz = mirror
+        }
+        quiz?.apply(snapshot)
+    }
+
+    func clearQuiz() {
+        quiz = nil
+        lastQuizSnapshot = nil
     }
 }

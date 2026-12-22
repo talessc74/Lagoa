@@ -16,6 +16,8 @@ struct RoundSummary: Equatable {
             case precision
             case teamwork
             case memoryStreak
+            case quizStreak
+            case quizFirst
         }
 
         let kind: Kind
@@ -31,6 +33,8 @@ struct RoundSummary: Equatable {
             case .precision: return "Rei da precisão"
             case .teamwork: return "Dupla dinâmica"
             case .memoryStreak: return "Pares seguidos"
+            case .quizStreak: return "Acertos seguidos"
+            case .quizFirst: return "Sapinho mais rápido"
             }
         }
 
@@ -47,6 +51,8 @@ struct RoundSummary: Equatable {
             case .precision: return "\(names) · pulos no centro"
             case .teamwork: return "\(names) · pousos juntos"
             case .memoryStreak: return "\(names) · numa vez só"
+            case .quizStreak: return "\(names) · sem errar"
+            case .quizFirst: return "\(names) · acertou primeiro"
             case .bestCombo, .fireflyHunter: return names
             }
         }
@@ -88,6 +94,34 @@ struct RoundSummary: Equatable {
             highlights = [Highlight(kind: .memoryStreak, players: streaks.filter { $0.1 == best }.map(\.0), value: best)]
         } else {
             highlights = []
+        }
+    }
+
+    /// Quiz do Brejo. Destaques: mais acertos seguidos (2 ou mais) e quem mais
+    /// acertou primeiro (só com mais de um sapinho).
+    init(quizPlayers players: [PlayerState], stats: [String: QuizStats]) {
+        mode = .quiz
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+
+        func highlight(_ kind: Highlight.Kind, minimum: Int, value: (QuizStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? QuizStats())) }
+            guard let best = values.map(\.1).max(), best >= minimum else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [
+            highlight(.quizStreak, minimum: 2) { $0.bestStreak },
+            players.count > 1 ? highlight(.quizFirst, minimum: 1) { $0.firsts } : nil,
+        ].compactMap { $0 }
+    }
+
+    /// Frase do painel quando ninguém levou destaque.
+    var noHighlightText: String {
+        switch mode {
+        case .memory: return "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
+        case .quiz: return "Nenhum destaque desta vez. Na próxima, tente acertar duas perguntas seguidas!"
+        default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }
 
