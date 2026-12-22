@@ -83,6 +83,7 @@ enum PadType: String, Codable {
 /// Memória: jogo da memória, cada um na sua vez (sempre individual).
 /// Quiz: Quiz do Brejo, todos respondem à mesma pergunta pulando numa folha.
 /// Dança: Dança das Folhas, quem fica sem folha quando a música para sai.
+/// Corrida: cada um na sua raia; quem chega primeiro à flor gigante ganha.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
@@ -90,6 +91,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
     case memory
     case quiz
     case leafDance
+    case race
 
     var id: String { rawValue }
 
@@ -101,6 +103,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .memory: return "Memória"
         case .quiz: return "Quiz"
         case .leafDance: return "Dança"
+        case .race: return "Corrida"
         }
     }
 }
@@ -281,6 +284,10 @@ enum NetworkPacket: Codable, Equatable {
     case danceState(DanceSnapshot)
     /// Cliente → host: "meu sapo quer pular para cá".
     case danceHop(playerId: String, point: CGPoint)
+    /// Host → clientes: estado da Corrida da Lagoa (a cada mudança e a cada meio segundo).
+    case raceState(RaceSnapshot)
+    /// Cliente → host: "meu sapo quer pular para esta folha da raia".
+    case raceJump(playerId: String, target: RaceSpot)
 }
 
 extension NetworkPacket {
@@ -300,14 +307,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop: return true
-            case .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump: return true
+            case .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop: return false
+        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump: return false
         }
     }
 

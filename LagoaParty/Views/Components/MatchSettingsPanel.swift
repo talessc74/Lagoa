@@ -29,6 +29,8 @@ struct MatchSettingsPanel: View {
                     menu("Nível", value: QuizRules.title(for: difficulty), options: Difficulty.allCases, title: { QuizRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .leafDance {
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                } else if mode == .race {
+                    menu("Pista", value: RaceRules.title(for: difficulty), options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else {
                     menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -48,6 +50,8 @@ struct MatchSettingsPanel: View {
                     row("Nível", options: Difficulty.allCases, title: { QuizRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .leafDance {
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
+                } else if mode == .race {
+                    row("Pista", options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else {
                     row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -117,6 +121,10 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Dança: quando a música parar, corra para uma folha. Quem ficar sem folha sai. O último sapo vence!"
                 : "Dança: precisa de 2 ou mais jogadores na sala. Sozinho, treine contra o computador na tela inicial."
+        case .race:
+            return playerCount >= 2
+                ? "Corrida: cada sapo na sua raia. Quem chegar primeiro à flor gigante ganha!"
+                : "Corrida: precisa de 2 sapos na sala. Sozinho, corra contra o computador na tela inicial."
         }
     }
 
