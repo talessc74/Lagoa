@@ -9,6 +9,7 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
+    @State private var practiceQuiz: QuizEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -78,21 +79,31 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .quiz(let engine) where engine === practiceQuiz:
+                QuizArenaView(engine: engine) { practiceQuiz = nil }
+            case .quiz(let engine):
+                QuizArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
 
-    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos ou o jogo da memória.
+    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos, o jogo da memória ou o quiz.
     private enum Arena: Identifiable {
         case pond(GameEngine)
         case battle(BattleEngine)
         case memory(MemoryEngine)
+        case quiz(QuizEngine)
 
         var id: UUID {
             switch self {
             case .pond(let engine): return engine.id
             case .battle(let engine): return engine.id
             case .memory(let engine): return engine.id
+            case .quiz(let engine): return engine.id
             }
         }
     }
@@ -104,9 +115,11 @@ struct LobbyView: View {
                 if let practiceEngine { return .pond(practiceEngine) }
                 if let practiceBattle { return .battle(practiceBattle) }
                 if let practiceMemory { return .memory(practiceMemory) }
+                if let practiceQuiz { return .quiz(practiceQuiz) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
+                if let quiz = match.quiz { return .quiz(quiz) }
                 return nil
             },
             set: { newValue in
@@ -117,7 +130,9 @@ struct LobbyView: View {
                     practiceBattle = nil
                 } else if practiceMemory != nil {
                     practiceMemory = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil {
+                } else if practiceQuiz != nil {
+                    practiceQuiz = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil {
                     match.closeArena()
                 }
             }
@@ -148,6 +163,11 @@ struct LobbyView: View {
     /// Jogo da memória sozinho, com o número de pares escolhido nos ajustes.
     private func startMemoryPractice() {
         practiceMemory = MemoryEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
+    /// Quiz do Brejo sozinho, no nível escolhido nos ajustes.
+    private func startQuizPractice() {
+        practiceQuiz = QuizEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty)
     }
 
     // MARK: Escolha do jogo
@@ -195,6 +215,7 @@ struct LobbyView: View {
         case .versus, .team: startPractice()
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
+        case .quiz: startQuizPractice()
         }
     }
 

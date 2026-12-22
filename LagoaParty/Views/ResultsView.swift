@@ -90,9 +90,7 @@ struct ResultsView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if summary.highlights.isEmpty {
-                Text(summary.mode == .memory
-                     ? "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
-                     : "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
+                Text(summary.noHighlightText)
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
             }
@@ -185,6 +183,10 @@ private struct HighlightRow: View {
             Image(systemName: "person.2.fill").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         case .memoryStreak:
             MemoryFigureView(figure: .flor).frame(width: compact ? 26 : 32, height: compact ? 26 : 32)
+        case .quizStreak:
+            Image(systemName: "checkmark").font(.system(size: compact ? 20 : 26, weight: .heavy)).foregroundStyle(Palette.goText)
+        case .quizFirst:
+            Image(systemName: "hare.fill").font(.system(size: compact ? 18 : 23)).foregroundStyle(Palette.actionDark)
         }
     }
 
@@ -195,6 +197,8 @@ private struct HighlightRow: View {
         case .precision: return Color(hex: "#DDF1F6")
         case .teamwork: return Color(hex: "#DFF2DA")
         case .memoryStreak: return Color(hex: "#FCE3EC")
+        case .quizStreak: return Color(hex: "#DFF2DA")
+        case .quizFirst: return Color(hex: "#FDE2D3")
         }
     }
 
@@ -205,6 +209,8 @@ private struct HighlightRow: View {
         case .precision: return Palette.precision
         case .teamwork: return Palette.goText
         case .memoryStreak: return Color(hex: "#A8395F")
+        case .quizStreak: return Palette.goText
+        case .quizFirst: return Palette.actionDark
         }
     }
 }

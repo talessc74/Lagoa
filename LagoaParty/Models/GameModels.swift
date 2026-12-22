@@ -81,11 +81,13 @@ enum PadType: String, Codable {
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
 /// Batalha: Batalha dos Sapos, 2 jogadores procurando os sapinhos escondidos.
 /// Memória: jogo da memória, cada um na sua vez (sempre individual).
+/// Quiz: Quiz do Brejo, todos respondem à mesma pergunta pulando numa folha.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
     case battle
     case memory
+    case quiz
 
     var id: String { rawValue }
 
@@ -95,6 +97,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .team: return "Equipe"
         case .battle: return "Batalha"
         case .memory: return "Memória"
+        case .quiz: return "Quiz"
         }
     }
 }
@@ -267,6 +270,10 @@ enum NetworkPacket: Codable, Equatable {
     case memoryState(MemorySnapshot)
     /// Cliente → host: "meu sapinho quer pular nesta folha".
     case memoryFlip(playerId: String, tileId: Int)
+    /// Host → um cliente: o Quiz do Brejo do jeito que esse aparelho pode ver.
+    case quizState(QuizSnapshot)
+    /// Cliente → host: "meu sapinho quer pular nesta folha, nesta pergunta".
+    case quizJump(playerId: String, question: Int, leaf: Int)
 }
 
 extension NetworkPacket {
@@ -286,14 +293,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip: return true
-            case .stateUpdate, .startGame, .battleState, .memoryState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump: return true
+            case .stateUpdate, .startGame, .battleState, .memoryState, .quizState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState, .memoryState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip: return false
+        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .quizState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump: return false
         }
     }
 

@@ -84,6 +84,28 @@ Para pôr um jogo novo:
 
 `GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
 
+### Quiz do Brejo
+
+A pergunta aparece, as folhas com as respostas sobem e cada sapinho dá um pulo só. Quem
+acerta primeiro ganha 40 pontos, depois 30, 20 e 10. Folha errada afunda. O ritmo escolhido
+na sala muda as perguntas: Calmaria (3 folhas, 20 s), Brisa (4 folhas, 15 s) e Correnteza
+(4 folhas, 10 s). O host manda para cada aparelho só o que ele pode ver: a resposta certa e
+a folha dos outros aparecem juntas, no fim da pergunta.
+
+As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, copie uma linha:
+
+```json
+{"nivel": "calmaria", "tema": "bichos", "pergunta": "Qual bicho faz \"miau\"?", "certa": "🐱 Gato", "erradas": ["🐶 Cachorro", "🐷 Porco", "🐔 Galinha"]}
+```
+
+- `nivel`: `calmaria`, `brisa` ou `correnteza`. `tema`: `bichos`, `cores`, `contas` ou `natureza`.
+- Pergunta com até 70 letras e resposta com até 18, para caber na placa e na folha.
+- Três respostas erradas. A ordem das folhas é sorteada pelo jogo.
+- Uma figura (emoji) e um espaço no começo da resposta aparecem grandes na folha.
+
+`QuizGameTests` confere o arquivo todo. No app, uma linha com erro fica de fora e as outras
+continuam valendo.
+
 ### Versão na tela inicial
 
 O topo da tela inicial, embaixo do título, mostra `versão` e os 4 primeiros caracteres do commit do build
