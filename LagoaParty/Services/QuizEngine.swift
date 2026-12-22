@@ -245,7 +245,9 @@ final class QuizEngine: Identifiable {
         guard !landed.isEmpty else { return }
         for playerId in landed {
             landings[playerId] = nil
-            jumps[playerId]?.isCorrect = jumps[playerId]?.leaf == correctLeaf
+            guard var jump = jumps[playerId] else { continue }
+            jump.isCorrect = jump.leaf == correctLeaf
+            jumps[playerId] = jump
         }
         changed()
     }
