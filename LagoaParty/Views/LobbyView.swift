@@ -558,7 +558,16 @@ private struct LobbyHeader: View {
                     .font(AppFont.body(16, weight: 600))
                     .foregroundStyle(Palette.inkSoft)
             }
+            Spacer(minLength: 0)
+            // Commit do build, para conferir se o aparelho está com a versão certa.
+            Text("versão \(AppVersion.commit)")
+                .font(AppFont.body(13, weight: 600, relativeTo: .caption))
+                .foregroundStyle(Palette.inkSoft)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(maxHeight: .infinity, alignment: .top)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(Palette.ink)
     }
 }

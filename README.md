@@ -79,3 +79,10 @@ Para pôr um jogo novo:
 4. Ligue o início do jogo em `LobbyView.startPractice(of:)` e em `MatchController.startMatch`.
 
 `GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
+
+### Versão no lobby
+
+O canto de cima do lobby mostra `versão` e os 4 primeiros caracteres do commit do build
+(compare com `git log -1`). A fase de build "Gravar commit" roda `scripts/gravar-commit.sh`,
+que grava `GitCommit.txt` dentro do app. Num build fora do clone git aparece `----`.
+Mudanças ainda sem commit não mudam esse código.
