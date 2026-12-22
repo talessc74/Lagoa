@@ -1,0 +1,55 @@
+---
+name: _local-bdr-policy-002-catalogo-de-jogos
+description: Define os 10 jogos do Lagoa Party, quantos jogam em cada um e o que um jogo novo precisa ter. Use ao criar, mudar ou retirar um jogo, ou ao mexer nas regras.
+apply-to: Todos os jogos do Lagoa Party
+valid-from: 2026-12-22
+---
+
+# _local-bdr-policy-002: Catálogo de jogos
+
+## Context and Problem Statement
+
+A mesma lagoa serve para várias brincadeiras. Sem uma lista combinada, regras e nomes se perdem entre versões.
+
+Question: Quais jogos fazem parte do app, e o que um jogo novo precisa ter para entrar?
+
+## Decision Outcome
+
+**Dez jogos na mesma lagoa**
+
+Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale para a sala.
+
+### Details
+
+| Jogo | Jogadores | Sozinho | Objetivo |
+|---|---|---|---|
+| Disputa | 1 a 4 | Sim | Fazer mais pontos pulando nas folhas |
+| Equipe | 2 a 4 | Não | Somar pontos num placar só |
+| Batalha dos Sapos | 2 | Contra o computador | Achar os sapinhos escondidos do outro |
+| Jogo da Memória | 1 a 4 | Sim | Achar mais pares |
+| Quiz do Brejo | 1 a 4 | Sim | Pular na resposta certa |
+| Dança das Folhas | 2 a 4 | Contra o computador | Não ficar sem folha quando a música para |
+| Corrida da Lagoa | 2 a 4 | Contra o computador | Chegar primeiro à flor gigante |
+| Pega-pega do Jacaré | 2 a 4 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
+| Esconde-esconde de Vaga-lume | 1 a 4 | Contra o computador | Achar o vaga-lume pelo brilho |
+| Pesca de Libélulas | 1 a 4 | Sim | Pegar libélulas com a língua |
+
+Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
+
+- **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado.
+- **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
+
+Um jogo novo deve ter:
+
+- nome, frase curta, quantidade de jogadores, simulação animada e regras em "Como jogar";
+- os três ritmos (Calmaria, Brisa e Correnteza), quando a dificuldade fizer sentido;
+- funcionamento conforme [_local-adr-policy-002](../../adrs/integration/002-partida-em-rede-local.md);
+- uma linha na tabela acima.
+
+Números finos (pontos, tempos, velocidades) ficam no código e nas regras de cada jogo, e podem ser ajustados sem mudar esta policy.
+
+## References
+
+- [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md) - regras detalhadas
+- [README](../../../../README.md) - regras dos demais jogos e passo a passo para somar um jogo
+- [_local-bdr-policy-003 - Tela inicial](003-tela-inicial.md)
