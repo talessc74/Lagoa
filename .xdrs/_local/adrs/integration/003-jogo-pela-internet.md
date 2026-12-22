@@ -43,6 +43,18 @@ O app deve continuar compilando e rodando sem a assinatura enquanto isso.
 
 Os motores dos jogos não devem conhecer o tipo de conexão, e as regras de [_local-adr-policy-002](002-partida-em-rede-local.md) devem valer também no online: nunca duas versões das regras de um jogo.
 
+#### 05-only-invited-players-must-join
+
+Só quem foi convidado deve entrar na partida online. O sorteio com desconhecidos (automatch) nunca deve ser oferecido.
+
+#### 06-inviter-must-be-the-host
+
+Quem convidou deve ser o anfitrião. Se o anfitrião sair, a sala deve fechar para todos.
+
+#### 07-device-restrictions-must-be-respected
+
+O app deve respeitar as restrições de jogo com outras pessoas e de comunicação definidas no aparelho: sem permissão para jogar, a sala online não deve abrir; sem permissão para conversar, o chat deve ficar escondido.
+
 ## Considered Options
 
 * (CHOSEN) **Game Center** - Sem servidor próprio nem custo de servidor.
