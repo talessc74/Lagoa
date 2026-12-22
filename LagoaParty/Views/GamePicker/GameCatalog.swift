@@ -56,6 +56,7 @@ enum GameEmblem: Equatable {
     case figure(MemoryFigure)
     /// Folha com um ponto de interrogação.
     case question
+    case leafDance
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -193,6 +194,22 @@ extension GameMode {
                     GameRule(icon: .symbol("hare.fill"), title: "Rápido vale mais", detail: "O primeiro que acerta ganha +\(QuizRules.points(order: 0)). Os outros ganham um pouco menos."),
                     GameRule(icon: .symbol("drop.fill"), title: "Folha errada", detail: "Ela afunda! O sapinho volta na próxima pergunta."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem fizer mais pontos até a última pergunta."),
+                ]
+            )
+        case .leafDance:
+            return GameInfo(
+                title: "Dança das Folhas",
+                tagline: "A música parou? Pegue uma folha!",
+                players: 2...4,
+                solo: .againstComputer,
+                emblem: .leafDance,
+                scene: LeafDancePreview.self,
+                rules: [
+                    GameRule(icon: .symbol("music.note"), title: "Música tocando", detail: "Toque em qualquer lugar da lagoa e pule à vontade."),
+                    GameRule(icon: .symbol("stop.fill"), title: "A música parou", detail: "Algumas folhas afundam. Toque depressa numa que sobrou!"),
+                    GameRule(icon: .pad(.normal), title: "Uma folha, um sapo", detail: "Quem chega primeiro fica com ela."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Sem folha", detail: "Quem fica sem folha sai da dança."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "O último sapo que sobrar."),
                 ]
             )
         }

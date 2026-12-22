@@ -126,6 +126,7 @@ struct GamePickerRulesTests {
         #expect(GamePickerView.action(for: .versus, in: .solo) == .play)
         #expect(GamePickerView.action(for: .battle, in: .solo) == .play)
         #expect(GamePickerView.action(for: .memory, in: .solo) == .play)
+        #expect(GamePickerView.action(for: .leafDance, in: .solo) == .play)
         #expect(GamePickerView.action(for: .team, in: .solo) == .createRoom)
     }
 
