@@ -188,7 +188,9 @@ private struct DragonflyScene: Sendable {
                 .foregroundStyle(isLocal ? Palette.ink : Palette.cream)
         )
         let measured = name.measure(in: layout.size)
-        let center = CGPoint(x: mouth.x, y: layout.point(CGPoint(x: 0, y: 0.97)).y)
+        // Acima da moldura de madeira, para o nome não ser cortado.
+        let lowest = layout.size.height - measured.height / 2 - 8
+        let center = CGPoint(x: mouth.x, y: min(lowest, layout.point(CGPoint(x: 0, y: 0.97)).y))
         let plate = CGRect(x: center.x - measured.width / 2 - 8, y: center.y - measured.height / 2, width: measured.width + 16, height: measured.height)
         context.fill(Path(roundedRect: plate, cornerRadius: plate.height / 2), with: .color(isLocal ? Palette.cream : Palette.stagePill.opacity(0.85)))
         context.draw(name, at: center)

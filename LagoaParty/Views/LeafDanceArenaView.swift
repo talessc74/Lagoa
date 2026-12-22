@@ -87,7 +87,6 @@ struct LeafDanceArenaView: View {
                     // No meio, entre as duas fileiras de folhas.
                     .padding(.top, isCompact ? 24 : 40)
             }
-            if canRestartEarly { restartEarlyButton }
             if engine.stage == .finished { finishedCard.transition(.opacity) }
             if isMenuOpen { menu.transition(.opacity) }
         }
@@ -123,14 +122,19 @@ struct LeafDanceArenaView: View {
                 )
             }
             Spacer(minLength: 0)
-            Label(stageTitle, systemImage: engine.stage == .music ? "music.note" : "leaf.fill")
-                .font(AppFont.bodyFixed(15, weight: 800))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .background(Palette.stagePill.opacity(0.88), in: Capsule())
+            // Quem já saiu troca o aviso da fase pelo botão, longe das folhas.
+            if canRestartEarly { restartEarlyButton } else { stagePill }
         }
+    }
+
+    private var stagePill: some View {
+        Label(stageTitle, systemImage: engine.stage == .music ? "music.note" : "leaf.fill")
+            .font(AppFont.bodyFixed(15, weight: 800))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .background(Palette.stagePill.opacity(0.88), in: Capsule())
     }
 
     private var stageTitle: String {
@@ -179,10 +183,8 @@ struct LeafDanceArenaView: View {
         } label: {
             Label("Jogar de novo", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(ToyButtonStyle(kind: .go, height: 60, fontSize: 22))
-        .frame(width: 240)
-        .padding(.bottom, isCompact ? 16 : 28)
-        .frame(maxHeight: .infinity, alignment: .bottom)
+        .buttonStyle(ToyButtonStyle(kind: .go, height: 48, fontSize: 18))
+        .frame(width: 184)
     }
 
     // MARK: Menu e fim
