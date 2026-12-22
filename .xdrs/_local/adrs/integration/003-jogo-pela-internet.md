@@ -23,7 +23,7 @@ O código pode ser preparado desde já, desligado. A função só é ligada quan
 
 #### 01-online-play-must-use-game-center
 
-O modo online deve usar partidas em tempo real do Game Center (GameKit), com até 4 jogadores. Isso limita o online a aparelhos Apple com conta no Game Center, limite aceito nesta decisão.
+O modo online deve usar partidas em tempo real do Game Center (GameKit), com até 4 jogadores, o mesmo limite da rede local. Esse número é escolha do jogo, não imposição da Apple. O online fica restrito a aparelhos Apple com conta no Game Center, o que foi aceito nesta decisão.
 
 #### 02-local-mode-must-remain
 
@@ -46,10 +46,10 @@ Os motores dos jogos não devem conhecer o tipo de conexão, e as regras de [_lo
 ## Considered Options
 
 * (CHOSEN) **Game Center** - Sem servidor próprio nem custo de servidor.
-  * Reason: O grupo usa aparelhos Apple e cabe no limite de 4 jogadores.
+  * Reason: O grupo usa aparelhos Apple, e a sala do jogo já é de até 4 jogadores.
 * (REJECTED) **Servidor próprio com salas por código** - Aceitaria outros sistemas e salas maiores.
   * Reason: Traz custo e manutenção contínuos.
 
 ## References
 
-- [Limite de jogadores por tipo de partida (documentação arquivada da Apple)](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/GameKit_Guide/MatchmakingwithGameCenter/MatchmakingwithGameCenter.html) - o limite pode mudar; conferir em tempo de execução
+- [Finding multiple players for a game](https://developer.apple.com/documentation/gamekit/finding-multiple-players-for-a-game) - como o Game Center reúne os jogadores e como consultar o máximo permitido
