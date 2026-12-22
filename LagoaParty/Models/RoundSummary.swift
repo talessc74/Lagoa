@@ -128,6 +128,7 @@ struct RoundSummary: Equatable {
         case .memory: return "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
         case .quiz: return "Nenhum destaque desta vez. Na próxima, tente acertar duas perguntas seguidas!"
         case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
+        case .hideSeek: return "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
         default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }

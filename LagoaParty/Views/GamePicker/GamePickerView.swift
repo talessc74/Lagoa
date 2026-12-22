@@ -295,6 +295,7 @@ struct GameEmblemView: View {
         case .question: QuestionLeaf()
         case .leafDance: LeafDanceEmblem()
         case .crocodile: CrocFaceView().padding(4)
+        case .hiddenFirefly: HiddenFireflyEmblem()
         }
     }
 }

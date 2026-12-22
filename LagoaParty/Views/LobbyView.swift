@@ -13,6 +13,7 @@ struct LobbyView: View {
     @State private var practiceDance: LeafDanceEngine?
     @State private var practiceRace: RaceEngine?
     @State private var practiceTag: TagEngine?
+    @State private var practiceHideSeek: HideSeekEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -127,6 +128,17 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .hideSeek(let engine) where engine === practiceHideSeek:
+                HideSeekArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                    practiceHideSeek = nil
+                }
+            case .hideSeek(let engine):
+                HideSeekArenaView(
+                    engine: engine,
+                    localPlayerId: match.localPlayerId,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
@@ -140,6 +152,7 @@ struct LobbyView: View {
         case dance(LeafDanceEngine)
         case race(RaceEngine)
         case tag(TagEngine)
+        case hideSeek(HideSeekEngine)
 
         var id: UUID {
             switch self {
@@ -150,6 +163,7 @@ struct LobbyView: View {
             case .dance(let engine): return engine.id
             case .race(let engine): return engine.id
             case .tag(let engine): return engine.id
+            case .hideSeek(let engine): return engine.id
             }
         }
     }
@@ -165,6 +179,7 @@ struct LobbyView: View {
                 if let practiceDance { return .dance(practiceDance) }
                 if let practiceRace { return .race(practiceRace) }
                 if let practiceTag { return .tag(practiceTag) }
+                if let practiceHideSeek { return .hideSeek(practiceHideSeek) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
@@ -172,6 +187,7 @@ struct LobbyView: View {
                 if let dance = match.dance { return .dance(dance) }
                 if let race = match.race { return .race(race) }
                 if let tag = match.tag { return .tag(tag) }
+                if let hideSeek = match.hideSeek { return .hideSeek(hideSeek) }
                 return nil
             },
             set: { newValue in
@@ -190,7 +206,9 @@ struct LobbyView: View {
                     practiceRace = nil
                 } else if practiceTag != nil {
                     practiceTag = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil {
+                } else if practiceHideSeek != nil {
+                    practiceHideSeek = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil || match.hideSeek != nil {
                     match.closeArena()
                 }
             }
@@ -246,6 +264,11 @@ struct LobbyView: View {
         )
     }
 
+    /// Esconde-esconde sozinho: o computador esconde o vaga-lume.
+    private func startHideSeekPractice() {
+        practiceHideSeek = HideSeekEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
     // MARK: Escolha do jogo
 
     /// Tela inicial: os jogos com a simulação, e o sapo e as salas na barra de cima.
@@ -295,6 +318,7 @@ struct LobbyView: View {
         case .leafDance: startDancePractice()
         case .race: startRacePractice()
         case .tag: startTagPractice()
+        case .hideSeek: startHideSeekPractice()
         }
     }
 

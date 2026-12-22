@@ -31,6 +31,8 @@ struct MatchSettingsPanel: View {
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
                 } else if mode == .race {
                     menu("Pista", value: RaceRules.title(for: difficulty), options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hideSeek {
+                    menu("Lagoa", value: HideSeekBoard.title(for: difficulty), options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -52,6 +54,8 @@ struct MatchSettingsPanel: View {
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
                 } else if mode == .race {
                     row("Pista", options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hideSeek {
+                    row("Lagoa", options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
                 } else {
                     row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -129,6 +133,10 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Pega-pega: um é o jacaré e os outros são sapos. A cada rodada, troca quem é o jacaré."
                 : "Pega-pega: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
+        case .hideSeek:
+            return playerCount >= 2
+                ? "Vaga-lume: um se esconde e os outros procuram pelo brilho. Todo mundo tem sua vez de se esconder."
+                : "Vaga-lume: com 2 ou mais jogadores, um se esconde. Sozinho, quem esconde é o computador."
         }
     }
 
