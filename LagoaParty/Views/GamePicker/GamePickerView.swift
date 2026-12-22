@@ -196,7 +196,7 @@ struct GamePickerView: View {
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
-        .accessibilityLabel("Como jogar \(info.title)")
+        .accessibilityLabel("Como jogar \(selected.info.title)")
     }
 
     // MARK: Regras da tela
