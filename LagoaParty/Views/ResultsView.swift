@@ -187,6 +187,13 @@ private struct HighlightRow: View {
             Image(systemName: "checkmark").font(.system(size: compact ? 20 : 26, weight: .heavy)).foregroundStyle(Palette.goText)
         case .quizFirst:
             Image(systemName: "hare.fill").font(.system(size: compact ? 18 : 23)).foregroundStyle(Palette.actionDark)
+        case .tagCatches:
+            CrocFaceView().frame(width: compact ? 28 : 36)
+        case .tagCoins:
+            Canvas { context, size in
+                CoinDrawing.draw(at: CGPoint(x: size.width / 2, y: size.height / 2), radius: size.height * 0.42, in: &context)
+            }
+            .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
         }
     }
 
@@ -199,6 +206,8 @@ private struct HighlightRow: View {
         case .memoryStreak: return Color(hex: "#FCE3EC")
         case .quizStreak: return Color(hex: "#DFF2DA")
         case .quizFirst: return Color(hex: "#FDE2D3")
+        case .tagCatches: return Color(hex: "#E6F4D7")
+        case .tagCoins: return Color(hex: "#FFF0C7")
         }
     }
 
@@ -211,6 +220,8 @@ private struct HighlightRow: View {
         case .memoryStreak: return Color(hex: "#A8395F")
         case .quizStreak: return Palette.goText
         case .quizFirst: return Palette.actionDark
+        case .tagCatches: return Palette.goText
+        case .tagCoins: return Color(hex: "#8A5A00")
         }
     }
 }

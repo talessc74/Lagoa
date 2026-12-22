@@ -12,6 +12,7 @@ struct LobbyView: View {
     @State private var practiceQuiz: QuizEngine?
     @State private var practiceDance: LeafDanceEngine?
     @State private var practiceRace: RaceEngine?
+    @State private var practiceTag: TagEngine?
     /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -114,6 +115,18 @@ struct LobbyView: View {
                     onRestart: match.isHost ? { match.startMatch() } : nil,
                     onExit: { match.closeArena() }
                 )
+            case .tag(let engine) where engine === practiceTag:
+                TagArenaView(engine: engine, onRestart: {
+                    engine.restart(players: [practicePlayer], difficulty: matchDifficulty, duration: matchDuration)
+                }) {
+                    practiceTag = nil
+                }
+            case .tag(let engine):
+                TagArenaView(
+                    engine: engine,
+                    onRestart: match.isHost ? { match.startMatch() } : nil,
+                    onExit: { match.closeArena() }
+                )
             }
         }
     }
@@ -126,6 +139,7 @@ struct LobbyView: View {
         case quiz(QuizEngine)
         case dance(LeafDanceEngine)
         case race(RaceEngine)
+        case tag(TagEngine)
 
         var id: UUID {
             switch self {
@@ -135,6 +149,7 @@ struct LobbyView: View {
             case .quiz(let engine): return engine.id
             case .dance(let engine): return engine.id
             case .race(let engine): return engine.id
+            case .tag(let engine): return engine.id
             }
         }
     }
@@ -149,12 +164,14 @@ struct LobbyView: View {
                 if let practiceQuiz { return .quiz(practiceQuiz) }
                 if let practiceDance { return .dance(practiceDance) }
                 if let practiceRace { return .race(practiceRace) }
+                if let practiceTag { return .tag(practiceTag) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
                 if let quiz = match.quiz { return .quiz(quiz) }
                 if let dance = match.dance { return .dance(dance) }
                 if let race = match.race { return .race(race) }
+                if let tag = match.tag { return .tag(tag) }
                 return nil
             },
             set: { newValue in
@@ -171,7 +188,9 @@ struct LobbyView: View {
                     practiceDance = nil
                 } else if practiceRace != nil {
                     practiceRace = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil {
+                } else if practiceTag != nil {
+                    practiceTag = nil
+                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil {
                     match.closeArena()
                 }
             }
@@ -217,6 +236,14 @@ struct LobbyView: View {
     /// Corrida contra os sapos do computador, na pista escolhida nos ajustes.
     private func startRacePractice() {
         practiceRace = RaceEngine(players: [practicePlayer], localPlayerId: Self.practicePlayerId, difficulty: matchDifficulty, mode: .practice)
+    }
+
+    /// Pega-pega do Jacaré com sapos do computador, no tempo e no ritmo dos ajustes.
+    private func startTagPractice() {
+        practiceTag = TagEngine(
+            players: [practicePlayer], localPlayerId: Self.practicePlayerId,
+            difficulty: matchDifficulty, duration: matchDuration, mode: .practice
+        )
     }
 
     // MARK: Escolha do jogo
@@ -267,6 +294,7 @@ struct LobbyView: View {
         case .quiz: startQuizPractice()
         case .leafDance: startDancePractice()
         case .race: startRacePractice()
+        case .tag: startTagPractice()
         }
     }
 
@@ -384,6 +412,7 @@ struct LobbyView: View {
                     .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
                     .disabled(matchMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
                     .disabled(matchMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(matchMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))

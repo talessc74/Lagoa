@@ -294,6 +294,7 @@ struct GameEmblemView: View {
         case .figure(let figure): MemoryFigureView(figure: figure).accessibilityHidden(true)
         case .question: QuestionLeaf()
         case .leafDance: LeafDanceEmblem()
+        case .crocodile: CrocFaceView().padding(4)
         }
     }
 }

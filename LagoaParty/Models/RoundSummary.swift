@@ -18,6 +18,8 @@ struct RoundSummary: Equatable {
             case memoryStreak
             case quizStreak
             case quizFirst
+            case tagCatches
+            case tagCoins
         }
 
         let kind: Kind
@@ -35,6 +37,8 @@ struct RoundSummary: Equatable {
             case .memoryStreak: return "Pares seguidos"
             case .quizStreak: return "Acertos seguidos"
             case .quizFirst: return "Sapinho mais rápido"
+            case .tagCatches: return "Jacaré mais rápido"
+            case .tagCoins: return "Caça-moedas"
             }
         }
 
@@ -53,6 +57,8 @@ struct RoundSummary: Equatable {
             case .memoryStreak: return "\(names) · numa vez só"
             case .quizStreak: return "\(names) · sem errar"
             case .quizFirst: return "\(names) · acertou primeiro"
+            case .tagCatches: return "\(names) · sapos pegos"
+            case .tagCoins: return "\(names) · moedas"
             case .bestCombo, .fireflyHunter: return names
             }
         }
@@ -121,6 +127,7 @@ struct RoundSummary: Equatable {
         switch mode {
         case .memory: return "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
         case .quiz: return "Nenhum destaque desta vez. Na próxima, tente acertar duas perguntas seguidas!"
+        case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
         default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }

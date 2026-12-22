@@ -125,6 +125,10 @@ struct MatchSettingsPanel: View {
             return playerCount >= 2
                 ? "Corrida: cada sapo na sua raia. Quem chegar primeiro à flor gigante ganha!"
                 : "Corrida: precisa de 2 sapos na sala. Sozinho, corra contra o computador na tela inicial."
+        case .tag:
+            return playerCount >= 2
+                ? "Pega-pega: um é o jacaré e os outros são sapos. A cada rodada, troca quem é o jacaré."
+                : "Pega-pega: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
         }
     }
 
