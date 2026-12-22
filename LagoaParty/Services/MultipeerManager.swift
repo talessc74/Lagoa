@@ -151,7 +151,15 @@ final class MultipeerManager: NSObject {
     /// Envia um pacote de jogo. O host manda para todos; o cliente, só para o host.
     /// `reliable` força o modo de entrega (ex.: foto de fim de partida).
     func send(_ packet: NetworkPacket, reliable: Bool? = nil) {
-        send(packet, to: connectedPeers, reliable: reliable)
+        let peers = Self.recipients(role: role, connected: connectedPeers, host: hostPeerID)
+        send(packet, to: peers, reliable: reliable)
+    }
+
+    /// Na mesma sessão os clientes também se enxergam. O pacote de jogo de um
+    /// cliente vai só para o host, para não contar segredos (onde se escondeu)
+    /// aos outros aparelhos.
+    static func recipients(role: Role, connected: [MCPeerID], host: MCPeerID?) -> [MCPeerID] {
+        role == .client ? connected.filter { $0 == host } : connected
     }
 
     /// Host: envia um pacote só para o aparelho deste jogador.
@@ -283,7 +291,10 @@ final class MultipeerManager: NSObject {
         case .memoryState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove, .memoryFlip:
+        case .hideSeekState(let snapshot):
+            updateRoster(from: snapshot.players)
+            onGamePacket?(packet, peer)
+        case .playerJump, .startGame, .battleMove, .memoryFlip, .hideSeekMove:
             onGamePacket?(packet, peer)
         }
     }

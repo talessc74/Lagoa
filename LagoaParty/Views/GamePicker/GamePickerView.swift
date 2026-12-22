@@ -292,6 +292,7 @@ struct GameEmblemView: View {
         case .pad(let type): PadSwatch(type: type)
         case .surprisedFrog: SurprisedFrog(colorHex: FrogColor.ciano.hex).padding(4)
         case .figure(let figure): MemoryFigureView(figure: figure).accessibilityHidden(true)
+        case .hiddenFirefly: HiddenFireflyEmblem()
         }
     }
 }

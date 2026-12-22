@@ -81,11 +81,13 @@ enum PadType: String, Codable {
 /// Disputa: cada um por si. Equipe: os pontos somam num placar só.
 /// Batalha: Batalha dos Sapos, 2 jogadores procurando os sapinhos escondidos.
 /// Memória: jogo da memória, cada um na sua vez (sempre individual).
+/// Vaga-lume: esconde-esconde, um se esconde e os outros procuram pelo brilho.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
     case battle
     case memory
+    case hideSeek
 
     var id: String { rawValue }
 
@@ -95,6 +97,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .team: return "Equipe"
         case .battle: return "Batalha"
         case .memory: return "Memória"
+        case .hideSeek: return "Vaga-lume"
         }
     }
 }
@@ -267,6 +270,10 @@ enum NetworkPacket: Codable, Equatable {
     case memoryState(MemorySnapshot)
     /// Cliente → host: "meu sapinho quer pular nesta folha".
     case memoryFlip(playerId: String, tileId: Int)
+    /// Host → um cliente: o Esconde-esconde do jeito que esse aparelho pode ver.
+    case hideSeekState(HideSeekSnapshot)
+    /// Cliente → host: esconder o vaga-lume ou pular numa folha.
+    case hideSeekMove(playerId: String, move: HideSeekMove)
 }
 
 extension NetworkPacket {
@@ -286,14 +293,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip: return true
-            case .stateUpdate, .startGame, .battleState, .memoryState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .hideSeekMove: return true
+            case .stateUpdate, .startGame, .battleState, .memoryState, .hideSeekState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState, .memoryState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip: return false
+        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .hideSeekState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .hideSeekMove: return false
         }
     }
 

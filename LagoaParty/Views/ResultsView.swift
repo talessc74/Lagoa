@@ -92,6 +92,8 @@ struct ResultsView: View {
             if summary.highlights.isEmpty {
                 Text(summary.mode == .memory
                      ? "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
+                     : summary.mode == .hideSeek
+                     ? "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
                      : "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)

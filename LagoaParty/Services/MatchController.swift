@@ -23,6 +23,8 @@ final class MatchController {
     private(set) var battle: BattleEngine?
     /// Jogo da memória em rede aberto neste aparelho (no lugar da lagoa).
     private(set) var memory: MemoryEngine?
+    /// Esconde-esconde de Vaga-lume em rede aberto neste aparelho (no lugar da lagoa).
+    private(set) var hideSeek: HideSeekEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
 
@@ -45,6 +47,7 @@ final class MatchController {
     @ObservationIgnored private var lastSnapshot: MatchSnapshot?
     @ObservationIgnored private var lastBattleSnapshot: BattleSnapshot?
     @ObservationIgnored private var lastMemorySnapshot: MemorySnapshot?
+    @ObservationIgnored private var lastHideSeekSnapshot: HideSeekSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -57,7 +60,7 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && hideSeek == nil && remoteMatchId != nil }
 
     // MARK: - Host
 
@@ -68,6 +71,11 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        if settings.mode == .hideSeek {
+            startHideSeek()
+            return
+        }
+        hideSeek = nil
         if settings.mode == .battle {
             startBattle()
             return
@@ -92,6 +100,7 @@ final class MatchController {
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
         battle?.stop()
+        hideSeek = nil
         if isHost {
             engine = nil
             battle = nil
@@ -161,6 +170,38 @@ final class MatchController {
         multipeer.send(.memoryState(memory.snapshot(matchId: matchId, sequence: sequence)), reliable: true)
     }
 
+    // MARK: - Esconde-esconde de Vaga-lume (host)
+
+    private func startHideSeek() {
+        battle?.stop()
+        engine = nil
+        battle = nil
+        memory = nil
+        let hideSeek = self.hideSeek ?? makeHostHideSeek()
+        hideSeek.setPlayers(multipeer.roster)
+        hideSeek.setDifficulty(settings.difficulty)
+        matchId += 1
+        self.hideSeek = hideSeek
+        multipeer.send(.startGame)
+        hideSeek.start()
+    }
+
+    private func makeHostHideSeek() -> HideSeekEngine {
+        let hideSeek = HideSeekEngine(players: multipeer.roster, difficulty: settings.difficulty)
+        hideSeek.onChange = { [weak self] in self?.broadcastHideSeek() }
+        return hideSeek
+    }
+
+    /// Cada aparelho recebe a própria foto: só o brilho dele, nunca o esconderijo.
+    private func broadcastHideSeek() {
+        guard isHost, let hideSeek else { return }
+        sequence += 1
+        for player in multipeer.roster where player.id != localPlayerId {
+            let view = hideSeek.snapshot(for: player.id, matchId: matchId, sequence: sequence)
+            multipeer.send(.hideSeekState(view), toPlayer: player.id)
+        }
+    }
+
     // MARK: - Cliente
 
     func rejoin() {
@@ -170,6 +211,8 @@ final class MatchController {
             showBattle(battleSnapshot)
         } else if let memorySnapshot = lastMemorySnapshot, memorySnapshot.matchId == remoteMatchId {
             showMemory(memorySnapshot)
+        } else if let hideSeekSnapshot = lastHideSeekSnapshot, hideSeekSnapshot.matchId == remoteMatchId {
+            showHideSeek(hideSeekSnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -201,6 +244,12 @@ final class MatchController {
         case .memoryState(let snapshot):
             guard !isHost else { return }
             applyMemory(snapshot)
+        case .hideSeekMove(let playerId, let move):
+            guard isHost, let hideSeek, multipeer.playerId(for: peer) == playerId else { return }
+            hideSeek.remote(move, from: playerId)
+        case .hideSeekState(let snapshot):
+            guard !isHost else { return }
+            applyHideSeek(snapshot)
         case .chat, .hello:
             break
         }
@@ -210,6 +259,8 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastBattleSnapshot = snapshot
+        hideSeek = nil
+        lastHideSeekSnapshot = nil
         lastSnapshot = nil
         engine = nil
         memory = nil
@@ -237,6 +288,8 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastMemorySnapshot = snapshot
+        hideSeek = nil
+        lastHideSeekSnapshot = nil
         lastSnapshot = nil
         engine = nil
         battle = nil
@@ -258,11 +311,40 @@ final class MatchController {
         memory?.apply(snapshot)
     }
 
+    private func applyHideSeek(_ snapshot: HideSeekSnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastHideSeekSnapshot = snapshot
+        lastSnapshot = nil
+        engine = nil
+        battle = nil
+        lastBattleSnapshot = nil
+        memory = nil
+        lastMemorySnapshot = nil
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showHideSeek(snapshot)
+    }
+
+    private func showHideSeek(_ snapshot: HideSeekSnapshot) {
+        if hideSeek == nil {
+            let mirror = HideSeekEngine(players: [], isMirror: true)
+            mirror.onMove = { [weak self] move in
+                guard let self else { return }
+                self.multipeer.send(.hideSeekMove(playerId: self.localPlayerId, move: move))
+            }
+            hideSeek = mirror
+        }
+        hideSeek?.apply(snapshot, for: localPlayerId)
+    }
+
     private func apply(_ snapshot: MatchSnapshot) {
         // Fotos fora de ordem (envio sem garantia) são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastSnapshot = snapshot
+        hideSeek = nil
+        lastHideSeekSnapshot = nil
 
         guard snapshot.phase != .lobby else {
             remoteMatchId = nil
@@ -352,6 +434,15 @@ final class MatchController {
             broadcastMemory()
             return
         }
+        if let hideSeek {
+            let present = Set(multipeer.roster.map(\.id))
+            for player in hideSeek.players where !present.contains(player.id) {
+                hideSeek.removePlayer(player.id)
+            }
+            // Quem acabou de chegar assiste até a próxima partida.
+            broadcastHideSeek()
+            return
+        }
         guard let engine, engine.phase != .lobby else {
             broadcastLobby()
             return
@@ -366,6 +457,8 @@ final class MatchController {
 
     private func reset() {
         battle?.stop()
+        hideSeek = nil
+        lastHideSeekSnapshot = nil
         engine = nil
         battle = nil
         lastBattleSnapshot = nil

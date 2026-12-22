@@ -54,6 +54,7 @@ enum GameEmblem: Equatable {
     case pad(PadType)
     case surprisedFrog
     case figure(MemoryFigure)
+    case hiddenFirefly
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -175,6 +176,23 @@ extension GameMode {
                     GameRule(icon: .symbol("checkmark"), title: "Iguais", detail: "O par é seu, e você joga de novo."),
                     GameRule(icon: .symbol("arrow.uturn.backward"), title: "Diferentes", detail: "As folhas viram de volta. Com mais gente, passa a vez."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem achar mais pares."),
+                ]
+            )
+        case .hideSeek:
+            return GameInfo(
+                title: "Esconde-esconde",
+                tagline: "Ache o vaga-lume pelo brilho!",
+                players: 1...4,
+                solo: .againstComputer,
+                emblem: .hiddenFirefly,
+                scene: HideSeekPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("eye.slash.fill"), title: "Esconda", detail: "O vaga-lume escolhe uma folha. Os outros não olham a tela dele!"),
+                    GameRule(icon: .pad(.normal), title: "Procure", detail: "Todos pulam ao mesmo tempo, sempre numa folha vizinha."),
+                    GameRule(icon: .symbol("flame.fill"), title: "Quente e frio", detail: "Quanto mais perto, mais forte e mais rápido o brilho pisca."),
+                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "Quem pousar primeiro na folha certa ganha 1 ponto."),
+                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O ponto é do vaga-lume."),
+                    GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro jogador se esconde. Sozinho, quem esconde é o computador."),
                 ]
             )
         }
