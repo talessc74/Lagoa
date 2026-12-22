@@ -28,6 +28,23 @@ struct GameCatalogTests {
         }
     }
 
+    @Test(arguments: GameMode.allCases)
+    func todoJogoExplicaComoJogar(game: GameMode) {
+        let rules = game.info.rules
+        #expect((3...8).contains(rules.count))
+        #expect(Set(rules.map(\.title)).count == rules.count)
+        for rule in rules {
+            #expect(!rule.title.isEmpty && rule.title.count <= 20, "\(rule.title)")
+            #expect(!rule.detail.isEmpty && rule.detail.count <= 90, "\(rule.detail)")
+        }
+    }
+
+    /// A Batalha e a Memória não têm folha rachada, vaga-lume nem combo.
+    @Test func regrasDasFolhasSoNosJogosDaLagoa() {
+        let withCombo = GameMode.allCases.filter { $0.info.rules.contains { $0.title == "Combo" } }
+        #expect(withCombo == [.versus, .team])
+    }
+
     @Test func titulosNaoSeRepetem() {
         #expect(Set(GameMode.allCases.map(\.info.title)).count == GameMode.allCases.count)
     }
