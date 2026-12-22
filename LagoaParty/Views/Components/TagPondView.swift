@@ -211,7 +211,9 @@ private struct TagPondRenderer {
                     .foregroundColor(Palette.ink)
             )
             let size = text.measure(in: CGSize(width: 300, height: 60))
-            let rect = CGRect(x: place.x - size.width / 2 - 10, y: place.y - rise - size.height / 2, width: size.width + 20, height: size.height)
+            // Na fileira de cima o aviso encosta na borda, sem ser cortado.
+            let top = max(8, place.y - rise - size.height / 2)
+            let rect = CGRect(x: place.x - size.width / 2 - 10, y: top, width: size.width + 20, height: size.height)
             var layer = context
             layer.opacity = t < 0.7 ? 1 : (1 - t) / 0.3
             layer.fill(Path(roundedRect: rect, cornerRadius: rect.height / 2), with: .color(Palette.cream))

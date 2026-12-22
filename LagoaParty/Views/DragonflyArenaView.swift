@@ -139,19 +139,22 @@ struct DragonflyArenaView: View {
                     .padding(10)
                 }
                 Spacer()
+            }
+
+            GeometryReader { geo in
                 if let hint {
                     Text(hint)
                         .font(AppFont.body(isCompact ? 16 : 20, weight: 700))
                         .foregroundStyle(Palette.cream)
                         .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, isCompact ? 5 : 8)
                         .background(Palette.ink.opacity(0.82), in: Capsule())
                         .transition(.opacity)
-                        .allowsHitTesting(false)
+                        // Entre a faixa onde as libélulas voam e os sapos.
+                        .position(PondLayout(size: geo.size).point(CGPoint(x: 0.5, y: 0.7)))
                 }
-                // A dica fica no meio da lagoa, acima dos sapos.
-                Spacer()
             }
+            .allowsHitTesting(false)
             .animation(.easeOut(duration: 0.3), value: hint)
 
             if engine.phase == .playing, isMenuOpen || engine.isPaused { menu }
