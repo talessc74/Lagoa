@@ -13,4 +13,13 @@ Business process and strategy decisions for this project, created through ARGUS 
 - `finance` — Financial and cost-control decisions
 - `sustainability` — Environmental and social responsibility decisions
 
-_Nenhuma policy arquivada ainda._
+## Policies
+
+### principles
+
+- [_local-bdr-policy-001 - Identidade do jogo](principles/001-identidade-do-jogo.md) - O que precisa ser original no app?
+
+### product
+
+- [_local-bdr-policy-002 - Catálogo de jogos](product/002-catalogo-de-jogos.md) - Quais jogos existem e o que um novo precisa ter?
+- [_local-bdr-policy-003 - Tela inicial](product/003-tela-inicial.md) - O que o app mostra primeiro?

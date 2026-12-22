@@ -1,0 +1,34 @@
+---
+name: _local-bdr-policy-003-tela-inicial
+description: Define o que aparece quando o app abre e onde ficam regras, perfil e salas. Use ao mudar a primeira tela, a navegação ou a escolha de jogos.
+apply-to: Primeira tela e escolha de jogos do Lagoa Party
+valid-from: 2026-12-22
+---
+
+# _local-bdr-policy-003: Tela inicial
+
+## Context and Problem Statement
+
+A primeira versão abria nas regras do jogo padrão e escondia os outros jogos. A criança precisa entender as opções sem depender de leitura.
+
+Question: O que o app deve mostrar primeiro?
+
+## Decision Outcome
+
+**A escolha dos jogos, com uma simulação animada de cada um**
+
+O app abre direto na lista de jogos. Nenhuma tela vem antes dela.
+
+### Details
+
+- Tocar num jogo deve mostrar a simulação dele. A partida só deve começar no botão de jogar.
+- As regras devem ficar em "Como jogar", dentro de cada jogo, nunca na abertura.
+- Nome e cor do sapo, som e vibração devem ficar em "Seu sapo", na barra de cima, junto de "Criar sala" e "Entrar em sala".
+- Na sala, o anfitrião deve poder abrir a mesma escolha para trocar de jogo.
+- Com Reduzir Movimento ligado, a simulação deve virar quadros parados.
+- A versão do app deve aparecer nesta tela, conforme [_local-edr-policy-002](../../edrs/devops/002-versao-do-app.md).
+
+## References
+
+- [PR 9](https://github.com/talessc74/Lagoa/pull/9) - tela de escolha
+- [PR 12](https://github.com/talessc74/Lagoa/pull/12) - escolha como primeira tela

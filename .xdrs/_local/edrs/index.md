@@ -11,4 +11,13 @@ Engineering workflow and tooling decisions for this project, created through ARG
 - `devops` — Delivery pipeline, release automation, and developer workflow
 - `governance` — Engineering governance, risk controls, and compliance mechanics
 
-_Nenhuma policy arquivada ainda._
+## Policies
+
+### application
+
+- [_local-edr-policy-001 - Direção de arte](application/001-direcao-de-arte.md) - De onde vêm cores, fontes e estilo?
+
+### devops
+
+- [_local-edr-policy-002 - Versão do app](devops/002-versao-do-app.md) - Como saber qual versão está no aparelho?
+- [_local-edr-policy-003 - Arquivos e cópias](devops/003-arquivos-e-copias.md) - Qual cópia vale e o que nunca apagar?
