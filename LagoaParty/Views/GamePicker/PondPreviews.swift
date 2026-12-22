@@ -12,7 +12,7 @@ enum VersusPreview: GamePreviewScene {
     private static let blue = FrogColor.ciano.hex
     private static let pads = [
         CGPoint(x: 24, y: 78), CGPoint(x: 54, y: 58), CGPoint(x: 88, y: 78), CGPoint(x: 118, y: 52),
-        CGPoint(x: 142, y: 82), CGPoint(x: 86, y: 38), CGPoint(x: 26, y: 40),
+        CGPoint(x: 142, y: 82), CGPoint(x: 86, y: 46), CGPoint(x: 26, y: 40),
     ]
     private static let fireflyPad = 3
     private static let fireflyArrives = 4.2

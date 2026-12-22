@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tela 1: identidade, criar/entrar em sala, quem está na sala e chat.
+/// Tela 1: escolha do jogo (sem sala), salas por perto, quem está na sala e chat.
 struct LobbyView: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(MatchController.self) private var match
@@ -9,7 +9,7 @@ struct LobbyView: View {
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
-    /// Tela de escolha aberta (sozinho ou como anfitrião da sala).
+    /// Anfitrião trocando o jogo da sala.
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
@@ -24,14 +24,16 @@ struct LobbyView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
-            if isChoosingGame, multipeer.role != .client {
-                gamePicker
-            } else if multipeer.isInRoom {
-                roomView
+            if multipeer.isInRoom {
+                if isChoosingGame, multipeer.role == .host {
+                    roomGamePicker
+                } else {
+                    roomView
+                }
             } else if multipeer.role == .client {
                 roomBrowser
             } else {
-                identityForm
+                home
             }
         }
         // Som do chat (aqui, uma vez só, vale para o lobby e para a arena).
@@ -150,25 +152,42 @@ struct LobbyView: View {
 
     // MARK: Escolha do jogo
 
-    private var gamePicker: some View {
+    /// Tela inicial: os jogos com a simulação, e o sapo e as salas na barra de cima.
+    private var home: some View {
         GamePickerView(
             initial: matchMode,
-            place: multipeer.isInRoom ? .room(playerCount: multipeer.roster.count) : .solo,
+            place: .solo,
             isActive: arena.wrappedValue == nil,
+            notice: connectionNotice,
             onAction: { action, game in
                 matchMode = game
                 switch action {
-                case .play:
-                    // A escolha continua aberta por baixo: ao sair do jogo, dá para trocar.
+                case .play, .chooseForRoom:
                     startPractice(of: game)
                 case .createRoom:
                     multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
-                case .chooseForRoom:
-                    isChoosingGame = false
                 }
+            },
+            onJoinRoom: { multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex) }
+        )
+    }
+
+    private var roomGamePicker: some View {
+        GamePickerView(
+            initial: matchMode,
+            place: .room(playerCount: multipeer.roster.count),
+            isActive: arena.wrappedValue == nil,
+            onAction: { _, game in
+                matchMode = game
+                isChoosingGame = false
             },
             onBack: { isChoosingGame = false }
         )
+    }
+
+    private var connectionNotice: String? {
+        guard case .failed(let reason) = multipeer.status else { return nil }
+        return reason
     }
 
     private func startPractice(of game: GameMode) {
@@ -177,150 +196,6 @@ struct LobbyView: View {
         case .battle: startBattlePractice()
         case .memory: startMemoryPractice()
         }
-    }
-
-    // MARK: Identidade
-
-    private var identityForm: some View {
-        GeometryReader { geo in
-            let compact = geo.size.height < 520
-            ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 12 : 24) {
-                    LobbyHeader(compact: compact)
-                    HStack(alignment: .top, spacing: compact ? 14 : 24) {
-                        frogCard(compact: compact)
-                            .frame(width: min(400, geo.size.width * 0.42))
-                        practiceCard(compact: compact)
-                    }
-                }
-                .padding(.horizontal, compact ? 20 : 40)
-                .padding(.vertical, compact ? 12 : 32)
-                .frame(minHeight: geo.size.height, alignment: .top)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-    }
-
-    private func frogCard(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 10 : 16) {
-            Text("Seu sapo")
-                .font(AppFont.display(26, relativeTo: .title2))
-                .accessibilityAddTraits(.isHeader)
-            if !compact {
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 20).fill(Color(hex: "#E3F2E8"))
-                    PadSwatch(type: .normal)
-                        .frame(width: 180, height: 44)
-                        .padding(.bottom, 8)
-                    FrogView(colorHex: frogColor.hex)
-                        .frame(width: 104)
-                        .padding(.bottom, 20)
-                }
-                .frame(height: 120)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Seu nome").font(AppFont.body(15, weight: 800))
-                TextField("Seu nome", text: $playerName)
-                    .font(AppFont.body(18, weight: 700))
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
-                    .background(Color(hex: "#FFFBF4"), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Cor do sapo").font(AppFont.body(15, weight: 800))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    ForEach(FrogColor.allCases) { color in
-                        colorButton(color)
-                    }
-                }
-            }
-            HStack(spacing: 10) {
-                Button("Criar sala") {
-                    multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
-                }
-                .buttonStyle(ToyButtonStyle(kind: .primary))
-                Button("Entrar em sala") {
-                    multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex)
-                }
-                .buttonStyle(ToyButtonStyle(kind: .secondary))
-            }
-            .padding(.top, 4)
-
-            if case .failed(let reason) = multipeer.status {
-                Text(reason)
-                    .font(AppFont.body(14, weight: 700))
-                    .foregroundStyle(Palette.actionDark)
-            }
-        }
-        .foregroundStyle(Palette.ink)
-        .toyCard(padding: compact ? 16 : 24)
-    }
-
-    private func colorButton(_ color: FrogColor) -> some View {
-        let selected = frogColor == color
-        return Button {
-            frogColor = color
-        } label: {
-            HStack(spacing: 10) {
-                Circle().fill(Color(hex: color.hex)).frame(width: 24, height: 24)
-                Text(color.displayName)
-                    .font(AppFont.body(14, weight: selected ? 800 : 700))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 48)
-            .background(selected ? Color(hex: "#F1F8EE") : .white, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Palette.ink : Palette.line, lineWidth: selected ? 3 : 2))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func practiceCard(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 10 : 16) {
-            Text("Folhas da lagoa")
-                .font(AppFont.display(26, relativeTo: .title2))
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: compact ? 6 : 10) {
-                legendRow(.normal, title: "Comum", detail: "Firme. +10 por pouso, +15 no centro.")
-                legendRow(.unstable, title: "Rachada", detail: "Afunda logo depois que você pisa.")
-                legendRow(.elastic, title: "Flor-de-lótus", detail: "Mola: o próximo pulo vai mais longe.")
-                legendRow(.golden, title: "Vaga-lume", detail: "Voa e pousa numa folha. Chegue lá antes dele voar: +100.")
-            }
-            Text("Pule de novo em menos de 3,5 s para subir o combo até x10.")
-                .font(AppFont.body(14, weight: 600))
-                .foregroundStyle(Palette.inkSoft)
-            Spacer(minLength: 0)
-            FeedbackToggles()
-            Button {
-                isChoosingGame = true
-            } label: {
-                Label("Escolher jogo", systemImage: "play.fill")
-            }
-            .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 60, fontSize: compact ? 20 : 24))
-        }
-        .foregroundStyle(Palette.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .toyCard(padding: compact ? 16 : 24)
-    }
-
-    private func legendRow(_ type: PadType, title: String, detail: String) -> some View {
-        HStack(spacing: 12) {
-            PadSwatch(type: type).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(AppFont.body(16, weight: 800))
-                Text(detail).font(AppFont.body(14, weight: 600)).foregroundStyle(Palette.inkMid)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Procurar salas
@@ -540,35 +415,6 @@ private struct WaterHills: View {
             context.fill(front, with: .color(Color(hex: "#B5DCC6")))
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// Título do lobby com o sapinho.
-private struct LobbyHeader: View {
-    let compact: Bool
-
-    var body: some View {
-        HStack(spacing: 14) {
-            FrogView(colorHex: FrogColor.esmeralda.hex).frame(width: compact ? 44 : 64)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Lagoa Party")
-                    .font(AppFont.display(compact ? 32 : 44, relativeTo: .largeTitle))
-                    .accessibilityAddTraits(.isHeader)
-                Text("Pule de folha em folha com seus irmãos")
-                    .font(AppFont.body(16, weight: 600))
-                    .foregroundStyle(Palette.inkSoft)
-            }
-            Spacer(minLength: 0)
-            // Commit do build, para conferir se o aparelho está com a versão certa.
-            Text("versão \(AppVersion.commit)")
-                .font(AppFont.body(13, weight: 600, relativeTo: .caption))
-                .foregroundStyle(Palette.inkSoft)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(maxHeight: .infinity, alignment: .top)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .foregroundStyle(Palette.ink)
     }
 }
 

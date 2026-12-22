@@ -49,8 +49,7 @@ Como testar o chat em 2 aparelhos:
 3. Em um aparelho toque em **Criar sala**; no outro, **Entrar em sala** e escolha a sala.
 4. Troque mensagens (texto ou botões rápidos). Se a mensagem chegou nos dois lados, a rede está pronta.
 
-Como testar o jogo sozinho (Etapa 2): no lobby, toque em **Escolher jogo**, depois em
-**Disputa** e **Jogar**.
+Como testar o jogo sozinho (Etapa 2): na tela inicial, toque em **Disputa** e **Jogar**.
 Regras desta etapa:
 
 - Toque numa folha dentro do círculo tracejado para pular. Folha longe demais ou
@@ -68,21 +67,26 @@ Testes: `xcodebuild test -scheme LagoaParty -destination 'platform=iOS Simulator
 
 ### Tela de escolha dos jogos
 
-`LagoaParty/Views/GamePicker/` tem a lista de jogos e uma simulação animada de cada um.
+É a tela inicial do app: a lista de jogos com uma simulação animada de cada um
+(`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
+vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
+**Como jogar**. Na sala, o anfitrião abre a mesma tela em **Trocar jogo**.
+
 Para pôr um jogo novo:
 
 1. Crie o `case` em `GameMode`. A ordem dos cases é a ordem na tela.
 2. Crie a simulação: um `GamePreviewScene` com 2 a 4 passos (frase curta e duração) e uma
    função `draw` que desenha a cena a partir do tempo, com o `PreviewBrush`.
-3. Descreva o jogo em `GameCatalog.swift` (nome, frase, quantos jogam, emblema). Sem isso o
+3. Descreva o jogo em `GameCatalog.swift` (nome, frase, quantos jogam, emblema e
+   regras do **Como jogar**). Sem isso o
    app não compila.
 4. Ligue o início do jogo em `LobbyView.startPractice(of:)` e em `MatchController.startMatch`.
 
 `GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
 
-### Versão no lobby
+### Versão na tela inicial
 
-O canto de cima do lobby mostra `versão` e os 4 primeiros caracteres do commit do build
+O topo da tela inicial, embaixo do título, mostra `versão` e os 4 primeiros caracteres do commit do build
 (compare com `git log -1`). A fase de build "Gravar commit" roda `scripts/gravar-commit.sh`,
 que grava `GitCommit.txt` dentro do app. Na cópia do iCloud, feita com `git archive`, o
 commit vem de `scripts/commit-exportado.txt`. Em outra cópia sem git aparece `----`.

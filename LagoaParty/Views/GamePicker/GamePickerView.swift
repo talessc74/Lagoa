@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Tela de escolha: a lista de jogos à esquerda e, à direita, a simulação do
 /// jogo tocado. Tocar na lista só mostra; quem começa é o botão grande.
+/// Sem sala aberta, ela é a tela inicial do app e ganha a barra com sapo e salas.
 struct GamePickerView: View {
     enum Place: Equatable {
-        /// Sozinho neste aparelho, sem sala aberta.
+        /// Tela inicial: sozinho neste aparelho, sem sala aberta.
         case solo
         /// Anfitrião escolhendo o jogo da sala.
         case room(playerCount: Int)
@@ -17,20 +18,33 @@ struct GamePickerView: View {
         case chooseForRoom
     }
 
+    private enum Sheet: Identifiable {
+        case frog, rules
+        var id: Self { self }
+    }
+
     let place: Place
-    var isActive = true
+    let isActive: Bool
+    /// Aviso de conexão que falhou (só na tela inicial).
+    let notice: String?
     let onAction: (Action, GameMode) -> Void
+    let onJoinRoom: () -> Void
     let onBack: () -> Void
 
     @State private var selected: GameMode
+    @State private var sheet: Sheet?
 
+    /// `onJoinRoom` vale na tela inicial; `onBack`, na sala.
     init(
-        initial: GameMode, place: Place, isActive: Bool = true,
-        onAction: @escaping (Action, GameMode) -> Void, onBack: @escaping () -> Void
+        initial: GameMode, place: Place, isActive: Bool = true, notice: String? = nil,
+        onAction: @escaping (Action, GameMode) -> Void,
+        onJoinRoom: @escaping () -> Void = {}, onBack: @escaping () -> Void = {}
     ) {
         self.place = place
         self.isActive = isActive
+        self.notice = notice
         self.onAction = onAction
+        self.onJoinRoom = onJoinRoom
         self.onBack = onBack
         _selected = State(initialValue: initial)
     }
@@ -38,19 +52,50 @@ struct GamePickerView: View {
     var body: some View {
         GeometryReader { geo in
             let compact = geo.size.height < 520
-            HStack(alignment: .top, spacing: compact ? 14 : 28) {
-                VStack(alignment: .leading, spacing: compact ? 8 : 20) {
-                    header(compact: compact)
-                    gameList(compact: compact)
+            VStack(alignment: .leading, spacing: compact ? 8 : 20) {
+                if place == .solo {
+                    homeBar(compact: compact)
                 }
-                .frame(width: min(360, geo.size.width * 0.34))
-                detail(compact: compact)
+                HStack(alignment: .top, spacing: compact ? 14 : 28) {
+                    VStack(alignment: .leading, spacing: compact ? 8 : 20) {
+                        if place != .solo {
+                            header(compact: compact)
+                        }
+                        gameList(compact: compact)
+                    }
+                    .frame(width: min(360, geo.size.width * 0.34))
+                    detail(compact: compact)
+                }
             }
             .padding(.horizontal, compact ? 12 : 32)
             .padding(.vertical, compact ? 10 : 28)
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.cream.ignoresSafeArea())
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .frog: FrogSheet()
+            case .rules: HowToPlaySheet(info: selected.info)
+            }
+        }
+    }
+
+    // MARK: Tela inicial
+
+    @ViewBuilder
+    private func homeBar(compact: Bool) -> some View {
+        PickerHomeBar(
+            compact: compact,
+            onEditFrog: { sheet = .frog },
+            onCreateRoom: { onAction(.createRoom, selected) },
+            onJoinRoom: onJoinRoom
+        )
+        if let notice {
+            Label(notice, systemImage: "wifi.exclamationmark")
+                .font(AppFont.body(compact ? 15 : 18, weight: 700))
+                .foregroundStyle(Palette.actionDark)
+                .lineLimit(3)
+        }
     }
 
     // MARK: Lista
@@ -101,10 +146,10 @@ struct GamePickerView: View {
         let info = selected.info
         let action = Self.action(for: selected, in: place)
         return VStack(spacing: compact ? 10 : 20) {
-            GamePreviewView(info: info, compact: compact, isActive: isActive)
+            GamePreviewView(info: info, compact: compact, isActive: isActive && sheet == nil)
                 // Jogo novo, simulação do começo.
                 .id(selected)
-            HStack(spacing: compact ? 12 : 24) {
+            HStack(spacing: compact ? 10 : 20) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.tagline)
                         .font(AppFont.display(compact ? 17 : 26, relativeTo: .title3))
@@ -119,17 +164,39 @@ struct GamePickerView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                howToPlayButton(compact: compact)
                 Button {
                     onAction(action, selected)
                 } label: {
                     Label(Self.title(of: action), systemImage: Self.icon(of: action))
                 }
                 .buttonStyle(ToyButtonStyle(kind: action == .createRoom ? .primary : .go, height: compact ? 54 : 76, fontSize: compact ? 22 : 32))
-                .frame(width: compact ? 180 : 270)
+                .frame(width: compact ? 168 : 240)
             }
             .padding(.bottom, 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func howToPlayButton(compact: Bool) -> some View {
+        Button {
+            sheet = .rules
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "questionmark.circle.fill")
+                    .font(.system(size: compact ? 22 : 30, weight: .bold))
+                Text("Como jogar")
+                    .font(AppFont.body(compact ? 14 : 18, weight: 800))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Palette.actionDark)
+            .padding(.horizontal, 6)
+            .frame(minHeight: compact ? 54 : 76)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel("Como jogar \(info.title)")
     }
 
     // MARK: Regras da tela
@@ -229,8 +296,8 @@ struct GameEmblemView: View {
     }
 }
 
-#Preview("Sozinho", traits: .landscapeLeft) {
-    GamePickerView(initial: .versus, place: .solo, onAction: { _, _ in }, onBack: {})
+#Preview("Tela inicial", traits: .landscapeLeft) {
+    GamePickerView(initial: .versus, place: .solo, onAction: { _, _ in })
 }
 
 #Preview("Na sala", traits: .landscapeLeft) {
