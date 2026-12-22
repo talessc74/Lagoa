@@ -155,7 +155,7 @@ struct LobbyView: View {
         }
     }
 
-    /// O que a tela cheia mostra: a lagoa, a Batalha dos Sapos, o jogo da memória ou o quiz ou a corrida.
+    /// O que a tela cheia mostra: a lagoa ou a arena de um dos outros jogos.
     private enum Arena: Identifiable {
         case pond(GameEngine)
         case battle(BattleEngine)
@@ -226,7 +226,7 @@ struct LobbyView: View {
                     practiceHideSeek = nil
                 } else if practiceDragonfly != nil {
                     practiceDragonfly = nil
-                } else if match.engine != nil || match.battle != nil || match.memory != nil || match.quiz != nil || match.dance != nil || match.race != nil || match.tag != nil || match.hideSeek != nil || match.dragonfly != nil {
+                } else if match.isArenaOpen {
                     match.closeArena()
                 }
             }

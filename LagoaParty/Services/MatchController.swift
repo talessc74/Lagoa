@@ -78,7 +78,55 @@ final class MatchController {
     var isHost: Bool { multipeer.role == .host }
 
     /// Cliente: pode voltar para a rodada que fechou.
-    var canRejoin: Bool { !isHost && engine == nil && battle == nil && memory == nil && quiz == nil && dance == nil && race == nil && tag == nil && hideSeek == nil && dragonfly == nil && remoteMatchId != nil }
+    var canRejoin: Bool { !isHost && !isArenaOpen && remoteMatchId != nil }
+
+    /// Há uma partida em rede aberta neste aparelho, de qualquer jogo.
+    var isArenaOpen: Bool {
+        engine != nil || battle != nil || memory != nil || quiz != nil || dance != nil
+            || race != nil || tag != nil || hideSeek != nil || dragonfly != nil
+    }
+
+    /// Um jogo por vez: fecha todos, menos o de `mode` (sem `mode`, fecha todos).
+    /// No cliente, esquece também a última foto dos jogos fechados.
+    private func closeGames(except mode: GameMode? = nil) {
+        if mode != .versus, mode != .team {
+            engine = nil
+            lastSnapshot = nil
+        }
+        if mode != .battle {
+            battle?.stop()
+            battle = nil
+            lastBattleSnapshot = nil
+        }
+        if mode != .memory {
+            memory = nil
+            lastMemorySnapshot = nil
+        }
+        if mode != .quiz {
+            quiz = nil
+            lastQuizSnapshot = nil
+        }
+        if mode != .leafDance {
+            dance = nil
+            lastDanceSnapshot = nil
+        }
+        if mode != .race {
+            race = nil
+            lastRaceSnapshot = nil
+        }
+        if mode != .tag {
+            tag = nil
+            lastTagSnapshot = nil
+        }
+        if mode != .hideSeek {
+            hideSeek = nil
+            lastHideSeekSnapshot = nil
+        }
+        if mode != .dragonfly {
+            dragonfly = nil
+            lastDragonflySnapshot = nil
+        }
+    }
 
     // MARK: - Host
 
@@ -89,47 +137,21 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
-        if settings.mode == .quiz {
-            startQuiz()
-            return
+        switch settings.mode {
+        case .versus, .team: startPond()
+        case .battle: startBattle()
+        case .memory: startMemory()
+        case .quiz: startQuiz()
+        case .leafDance: startDance()
+        case .race: startRace()
+        case .tag: startTag()
+        case .hideSeek: startHideSeek()
+        case .dragonfly: startDragonfly()
         }
-        quiz = nil
-        if settings.mode == .leafDance {
-            startDance()
-            return
-        }
-        if settings.mode == .race {
-            startRace()
-            return
-        }
-        race = nil
-        if settings.mode == .tag {
-            startTag()
-            return
-        }
-        tag = nil
-        if settings.mode == .hideSeek {
-            startHideSeek()
-            return
-        }
-        hideSeek = nil
-        if settings.mode == .dragonfly {
-            startDragonfly()
-            return
-        }
-        dragonfly = nil
-        if settings.mode == .battle {
-            startBattle()
-            return
-        }
-        dance = nil
-        battle?.stop()
-        battle = nil
-        if settings.mode == .memory {
-            startMemory()
-            return
-        }
-        memory = nil
+    }
+
+    private func startPond() {
+        closeGames(except: settings.mode)
         let engine = self.engine ?? makeHostEngine()
         engine.setPlayers(multipeer.roster)
         engine.setConfig(GameConfig(settings: settings))
@@ -142,35 +164,35 @@ final class MatchController {
 
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
+        if isHost {
+            closeGames()
+            broadcastLobby()
+        } else {
+            // A última foto fica guardada, para o jogador poder voltar.
+            dismissedMatchId = remoteMatchId
+            hideArena()
+        }
+    }
+
+    /// Cliente: fecha a tela do jogo sem esquecer a última foto.
+    private func hideArena() {
+        engine = nil
         battle?.stop()
+        battle = nil
+        memory = nil
         quiz = nil
+        dance = nil
+        race = nil
         tag = nil
         hideSeek = nil
         dragonfly = nil
-        if isHost {
-            engine = nil
-            battle = nil
-            memory = nil
-            dance = nil
-            race = nil
-            broadcastLobby()
-        } else {
-            dismissedMatchId = remoteMatchId
-            engine = nil
-            race = nil
-            memory = nil
-            battle = nil
-            dance = nil
-        }
     }
 
     // MARK: - Batalha dos Sapos (host)
 
     private func startBattle() {
         guard BattleEngine.canStart(playerCount: multipeer.roster.count) else { return }
-        engine = nil
-        memory = nil
-        dance = nil
+        closeGames(except: .battle)
         matchId += 1
         if let battle {
             battle.rematch(players: multipeer.roster, difficulty: settings.difficulty)
@@ -199,7 +221,7 @@ final class MatchController {
     }
 
     private func startMemory() {
-        engine = nil
+        closeGames(except: .memory)
         let memory = self.memory ?? makeHostMemory()
         memory.setPlayers(multipeer.roster)
         memory.setDifficulty(settings.difficulty)
@@ -225,10 +247,7 @@ final class MatchController {
 
     private func startDance() {
         guard LeafDanceEngine.canStart(playerCount: multipeer.roster.count) else { return }
-        battle?.stop()
-        battle = nil
-        engine = nil
-        memory = nil
+        closeGames(except: .leafDance)
         matchId += 1
         multipeer.send(.startGame)
         if let dance {
@@ -251,10 +270,7 @@ final class MatchController {
 
     private func startRace() {
         guard RaceEngine.canStart(playerCount: multipeer.roster.count) else { return }
-        battle?.stop()
-        engine = nil
-        battle = nil
-        memory = nil
+        closeGames(except: .race)
         matchId += 1
         if let race {
             race.start(players: multipeer.roster, difficulty: settings.difficulty)
@@ -279,10 +295,7 @@ final class MatchController {
 
     private func startTag() {
         guard TagEngine.canStart(playerCount: multipeer.roster.count) else { return }
-        engine = nil
-        battle?.stop()
-        battle = nil
-        memory = nil
+        closeGames(except: .tag)
         matchId += 1
         if let tag {
             tag.restart(players: multipeer.roster, difficulty: settings.difficulty, duration: settings.duration)
@@ -323,10 +336,7 @@ final class MatchController {
     // MARK: - Esconde-esconde de Vaga-lume (host)
 
     private func startHideSeek() {
-        battle?.stop()
-        engine = nil
-        battle = nil
-        memory = nil
+        closeGames(except: .hideSeek)
         let hideSeek = self.hideSeek ?? makeHostHideSeek()
         hideSeek.setPlayers(multipeer.roster)
         hideSeek.setDifficulty(settings.difficulty)
@@ -355,10 +365,7 @@ final class MatchController {
     // MARK: - Pesca de Libélulas (host)
 
     private func startDragonfly() {
-        battle?.stop()
-        engine = nil
-        battle = nil
-        memory = nil
+        closeGames(except: .dragonfly)
         let dragonfly = self.dragonfly ?? makeHostDragonfly()
         dragonfly.setUp(players: multipeer.roster, settings: settings)
         dragonfly.start()
@@ -492,18 +499,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastBattleSnapshot = snapshot
-        clearQuiz()
-        clearTag()
-        hideSeek = nil
-        lastHideSeekSnapshot = nil
-        clearDragonfly()
-        lastSnapshot = nil
-        engine = nil
-        memory = nil
-        lastMemorySnapshot = nil
-        dance = nil
-        lastDanceSnapshot = nil
-        closeRace()
+        closeGames(except: .battle)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showBattle(snapshot)
@@ -527,18 +523,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastMemorySnapshot = snapshot
-        clearQuiz()
-        clearTag()
-        hideSeek = nil
-        lastHideSeekSnapshot = nil
-        clearDragonfly()
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        dance = nil
-        lastDanceSnapshot = nil
-        closeRace()
+        closeGames(except: .memory)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showMemory(snapshot)
@@ -560,12 +545,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastDanceSnapshot = snapshot
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .leafDance)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showDance(snapshot)
@@ -587,12 +567,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastRaceSnapshot = snapshot
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .race)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showRace(snapshot)
@@ -611,23 +586,12 @@ final class MatchController {
         race = mirror
     }
 
-    /// O host trocou de jogo ou voltou para a sala.
-    private func closeRace() {
-        race = nil
-        lastRaceSnapshot = nil
-    }
-
     private func applyTag(_ snapshot: TagSnapshot) {
         // A foto contínua vai sem garantia de ordem: as atrasadas são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastTagSnapshot = snapshot
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .tag)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showTag(snapshot)
@@ -646,21 +610,11 @@ final class MatchController {
         tag = mirror
     }
 
-    private func clearTag() {
-        tag = nil
-        lastTagSnapshot = nil
-    }
-
     private func applyHideSeek(_ snapshot: HideSeekSnapshot) {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastHideSeekSnapshot = snapshot
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .hideSeek)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showHideSeek(snapshot)
@@ -682,12 +636,7 @@ final class MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastDragonflySnapshot = snapshot
-        lastSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .dragonfly)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showDragonfly(snapshot)
@@ -705,41 +654,17 @@ final class MatchController {
         dragonfly?.apply(snapshot, localPlayerId: localPlayerId)
     }
 
-    /// Cliente: o host passou para outro jogo.
-    private func clearDragonfly() {
-        dragonfly = nil
-        lastDragonflySnapshot = nil
-    }
-
     private func apply(_ snapshot: MatchSnapshot) {
         // Fotos fora de ordem (envio sem garantia) são descartadas.
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
-        lastSnapshot = snapshot
-        clearQuiz()
-        closeRace()
-        clearTag()
-        hideSeek = nil
-        lastHideSeekSnapshot = nil
-        clearDragonfly()
-
         guard snapshot.phase != .lobby else {
+            closeGames()
             remoteMatchId = nil
-            engine = nil
-            battle = nil
-            lastBattleSnapshot = nil
-            memory = nil
-            lastMemorySnapshot = nil
-            dance = nil
-            lastDanceSnapshot = nil
             return
         }
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
-        dance = nil
-        lastDanceSnapshot = nil
+        closeGames(except: .versus)
+        lastSnapshot = snapshot
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         show(snapshot)
@@ -866,21 +791,8 @@ final class MatchController {
     }
 
     private func reset() {
-        clearTag()
+        closeGames()
         lastSentTagStage = nil
-        clearDragonfly()
-        battle?.stop()
-        hideSeek = nil
-        lastHideSeekSnapshot = nil
-        engine = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
-        clearQuiz()
-        dance = nil
-        lastDanceSnapshot = nil
-        closeRace()
         remoteMatchId = nil
         matchId = 0
         sequence = 0
@@ -900,10 +812,7 @@ private extension MatchController {
     // Host
 
     func startQuiz() {
-        battle?.stop()
-        battle = nil
-        engine = nil
-        memory = nil
+        closeGames(except: .quiz)
         let quiz = self.quiz ?? makeHostQuiz()
         quiz.setPlayers(multipeer.roster)
         quiz.setDifficulty(settings.difficulty)
@@ -943,12 +852,7 @@ private extension MatchController {
         guard snapshot.sequence > lastAppliedSequence else { return }
         lastAppliedSequence = snapshot.sequence
         lastQuizSnapshot = snapshot
-        engine = nil
-        lastSnapshot = nil
-        battle = nil
-        lastBattleSnapshot = nil
-        memory = nil
-        lastMemorySnapshot = nil
+        closeGames(except: .quiz)
         remoteMatchId = snapshot.matchId
         guard snapshot.matchId != dismissedMatchId else { return }
         showQuiz(snapshot)
@@ -964,10 +868,5 @@ private extension MatchController {
             quiz = mirror
         }
         quiz?.apply(snapshot)
-    }
-
-    func clearQuiz() {
-        quiz = nil
-        lastQuizSnapshot = nil
     }
 }
