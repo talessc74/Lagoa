@@ -103,6 +103,8 @@ struct MatchSettingsPanel: View {
                 : "Batalha: precisa de 2 jogadores na sala. Sozinho, treine contra o computador no começo."
         case .memory:
             return "Memória: cada um na sua vez. O sapinho pula na folha e mostra a figura. Achou o par, joga de novo; errou, passa a vez."
+        case .dragonfly:
+            return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
         }
     }
 

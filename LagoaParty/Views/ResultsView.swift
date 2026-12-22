@@ -92,6 +92,8 @@ struct ResultsView: View {
             if summary.highlights.isEmpty {
                 Text(summary.mode == .memory
                      ? "Nenhum destaque desta vez. Na próxima, tente achar dois pares seguidos!"
+                     : summary.mode == .dragonfly
+                     ? "Nenhum destaque desta vez. Na próxima, tente pegar duas libélulas seguidas!"
                      : "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!")
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
@@ -185,6 +187,8 @@ private struct HighlightRow: View {
             Image(systemName: "person.2.fill").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         case .memoryStreak:
             MemoryFigureView(figure: .flor).frame(width: compact ? 26 : 32, height: compact ? 26 : 32)
+        case .goldenDragonfly:
+            DragonflyEmblem(kind: .golden).frame(width: compact ? 30 : 38, height: compact ? 30 : 38)
         }
     }
 
@@ -195,6 +199,7 @@ private struct HighlightRow: View {
         case .precision: return Color(hex: "#DDF1F6")
         case .teamwork: return Color(hex: "#DFF2DA")
         case .memoryStreak: return Color(hex: "#FCE3EC")
+        case .goldenDragonfly: return Color(hex: "#FFF0C7")
         }
     }
 
@@ -205,6 +210,7 @@ private struct HighlightRow: View {
         case .precision: return Palette.precision
         case .teamwork: return Palette.goText
         case .memoryStreak: return Color(hex: "#A8395F")
+        case .goldenDragonfly: return Color(hex: "#8A5A00")
         }
     }
 }

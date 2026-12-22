@@ -16,6 +16,7 @@ struct RoundSummary: Equatable {
             case precision
             case teamwork
             case memoryStreak
+            case goldenDragonfly
         }
 
         let kind: Kind
@@ -31,6 +32,7 @@ struct RoundSummary: Equatable {
             case .precision: return "Rei da precisão"
             case .teamwork: return "Dupla dinâmica"
             case .memoryStreak: return "Pares seguidos"
+            case .goldenDragonfly: return "Libélulas douradas"
             }
         }
 
@@ -47,7 +49,7 @@ struct RoundSummary: Equatable {
             case .precision: return "\(names) · pulos no centro"
             case .teamwork: return "\(names) · pousos juntos"
             case .memoryStreak: return "\(names) · numa vez só"
-            case .bestCombo, .fireflyHunter: return names
+            case .bestCombo, .fireflyHunter, .goldenDragonfly: return names
             }
         }
     }
@@ -89,6 +91,23 @@ struct RoundSummary: Equatable {
         } else {
             highlights = []
         }
+    }
+
+    /// Pesca de Libélulas. Destaques: mais pegas seguidas (2 ou mais) e mais douradas.
+    init(dragonflyPlayers players: [PlayerState], stats: [String: DragonflyStats]) {
+        mode = .dragonfly
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        func highlight(_ kind: Highlight.Kind, minimum: Int, value: (DragonflyStats) -> Int) -> Highlight? {
+            let values = ordered.map { ($0, value(stats[$0.id] ?? DragonflyStats())) }
+            guard let best = values.map(\.1).max(), best >= minimum else { return nil }
+            return Highlight(kind: kind, players: values.filter { $0.1 == best }.map(\.0), value: best)
+        }
+        highlights = [
+            highlight(.bestCombo, minimum: 2) { $0.bestCombo },
+            highlight(.goldenDragonfly, minimum: 1) { $0.golden },
+        ].compactMap { $0 }
     }
 
     private static func ordered(_ players: [PlayerState]) -> [PlayerState] {

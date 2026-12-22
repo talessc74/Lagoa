@@ -109,7 +109,7 @@ struct TopHUDView: View {
     }
 }
 
-private struct ScoreCard: View {
+struct ScoreCard: View {
     let player: PlayerState
     let isLocal: Bool
     /// Versão do iPhone: mais baixa, cabe na coluna e o próprio jogador aparece como "Você".
@@ -165,7 +165,7 @@ private struct ScoreCard: View {
     }
 }
 
-private struct TimerBadge: View {
+struct TimerBadge: View {
     let seconds: Int
     var compact = false
     @State private var pulse = false
