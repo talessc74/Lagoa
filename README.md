@@ -65,9 +65,15 @@ Regras desta etapa:
 
 Testes: `xcodebuild test -scheme LagoaParty -destination 'platform=iOS Simulator,name=iPhone 16'`.
 
+### Boas-vindas
+
+Ao abrir, o app mostra "Bem-vindo à Lagoa!" (`LagoaParty/Views/Welcome/`), com o sapo na cor
+de quem joga. Um toque em qualquer lugar leva à escolha dos jogos. Aparece uma vez por
+abertura; quem abre por um convite vai direto para a sala.
+
 ### Tela de escolha dos jogos
 
-É a tela inicial do app: a lista de jogos com uma simulação animada de cada um
+Vem logo depois das boas-vindas: a lista de jogos com uma simulação animada de cada um
 (`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
 vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
 **Como jogar**. Na sala, o anfitrião abre a mesma tela em **Trocar jogo**.

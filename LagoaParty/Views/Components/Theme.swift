@@ -56,6 +56,8 @@ enum Palette {
     static let gold = Color(hex: "#FFC93C")
     static let goldEdge = Color(hex: "#B9850F")
     static let precision = Color(hex: "#12566A")
+    /// Luz quente do fim de tarde (token `glow.sun`).
+    static let sun = Color(hex: "#FFD9A0")
 }
 
 // MARK: - Tipografia

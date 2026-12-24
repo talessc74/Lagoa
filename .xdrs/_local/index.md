@@ -13,7 +13,7 @@ Decisions here override all other scopes.
 
 As policies cobrem o que já foi decidido sobre o Lagoa Party:
 
-- **O jogo:** obra original, com dez jogos e a escolha deles como primeira tela (BDRs).
+- **O jogo:** obra original, com dez jogos, boas-vindas na abertura e a escolha dos jogos em seguida (BDRs).
 - **A técnica:** iPhone e iPad com iOS 17, anfitrião no comando da partida em rede local e
   Game Center para o jogo pela internet, ainda desligado (ADRs).
 - **O dia a dia:** design system como fonte do visual, versão do app na tela e regras de
