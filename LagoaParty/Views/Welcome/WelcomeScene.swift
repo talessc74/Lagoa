@@ -99,8 +99,8 @@ struct WelcomeScene {
         let h = size.height
         var back = Path()
         back.move(to: CGPoint(x: 0, y: y - h * 0.10))
-        back.addQuadCurve(to: CGPoint(x: w * 0.42, y: y - h * 0.05), control: CGPoint(x: w * 0.20, y: y - h * 0.19))
-        back.addQuadCurve(to: CGPoint(x: w, y: y - h * 0.13), control: CGPoint(x: w * 0.74, y: y + h * 0.02))
+        back.addCurve(to: CGPoint(x: w * 0.42, y: y - h * 0.05), control: CGPoint(x: w * 0.20, y: y - h * 0.19))
+        back.addCurve(to: CGPoint(x: w, y: y - h * 0.13), control: CGPoint(x: w * 0.74, y: y + h * 0.02))
         back.addLine(to: CGPoint(x: w, y: y + 2))
         back.addLine(to: CGPoint(x: 0, y: y + 2))
         back.closeSubpath()
@@ -108,8 +108,8 @@ struct WelcomeScene {
 
         var front = Path()
         front.move(to: CGPoint(x: 0, y: y - h * 0.03))
-        front.addQuadCurve(to: CGPoint(x: w * 0.55, y: y - h * 0.015), control: CGPoint(x: w * 0.30, y: y - h * 0.10))
-        front.addQuadCurve(to: CGPoint(x: w, y: y - h * 0.06), control: CGPoint(x: w * 0.82, y: y + h * 0.01))
+        front.addCurve(to: CGPoint(x: w * 0.55, y: y - h * 0.015), control: CGPoint(x: w * 0.30, y: y - h * 0.10))
+        front.addCurve(to: CGPoint(x: w, y: y - h * 0.06), control: CGPoint(x: w * 0.82, y: y + h * 0.01))
         front.addLine(to: CGPoint(x: w, y: y + 2))
         front.addLine(to: CGPoint(x: 0, y: y + 2))
         front.closeSubpath()
@@ -138,7 +138,7 @@ struct WelcomeScene {
             let half = (10 + 10 * spot.y) * unit
             var wave = Path()
             wave.move(to: CGPoint(x: center.x - half, y: center.y))
-            wave.addQuadCurve(to: CGPoint(x: center.x + half, y: center.y), control: CGPoint(x: center.x, y: center.y - half * 0.4))
+            wave.addCurve(to: CGPoint(x: center.x + half, y: center.y), control: CGPoint(x: center.x, y: center.y - half * 0.4))
             context.stroke(wave, with: .color(Palette.cream.opacity(0.4)), style: StrokeStyle(lineWidth: 2 * unit, lineCap: .round))
         }
     }
@@ -179,8 +179,8 @@ struct WelcomeScene {
             let length = height * (1 - abs(angle) / 72 * 0.22)
             var petal = Path()
             petal.move(to: .zero)
-            petal.addQuadCurve(to: CGPoint(x: 0, y: -length), control: CGPoint(x: -height * 0.34, y: -length * 0.55))
-            petal.addQuadCurve(to: .zero, control: CGPoint(x: height * 0.34, y: -length * 0.55))
+            petal.addCurve(to: CGPoint(x: 0, y: -length), control: CGPoint(x: -height * 0.34, y: -length * 0.55))
+            petal.addCurve(to: .zero, control: CGPoint(x: height * 0.34, y: -length * 0.55))
             petal.closeSubpath()
             layer.fill(petal, with: .color(Palette.petal))
             // Miolo claro, perto da base.
@@ -290,12 +290,12 @@ struct WelcomeScene {
             let tip = CGPoint(x: base.x + sway, y: base.y - height)
             var stem = Path()
             stem.move(to: base)
-            stem.addQuadCurve(to: tip, control: CGPoint(x: base.x, y: base.y - height * 0.5))
+            stem.addCurve(to: tip, control: CGPoint(x: base.x, y: base.y - height * 0.5))
             context.stroke(stem, with: .color(Palette.goShadow), style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round))
             var blade = Path()
             blade.move(to: CGPoint(x: base.x - 5 * unit, y: base.y))
-            blade.addQuadCurve(to: CGPoint(x: base.x - 24 * unit + sway, y: base.y - height * 0.62), control: CGPoint(x: base.x - 4 * unit, y: base.y - height * 0.4))
-            blade.addQuadCurve(to: CGPoint(x: base.x + 5 * unit, y: base.y), control: CGPoint(x: base.x + 5 * unit, y: base.y - height * 0.3))
+            blade.addCurve(to: CGPoint(x: base.x - 24 * unit + sway, y: base.y - height * 0.62), control: CGPoint(x: base.x - 4 * unit, y: base.y - height * 0.4))
+            blade.addCurve(to: CGPoint(x: base.x + 5 * unit, y: base.y), control: CGPoint(x: base.x + 5 * unit, y: base.y - height * 0.3))
             context.fill(blade, with: .color(Palette.go))
             let head = CGRect(x: tip.x - 6 * unit, y: tip.y - 4 * unit, width: 12 * unit, height: 36 * unit)
             context.fill(Path(roundedRect: head, cornerRadius: 6 * unit), with: .color(Palette.woodDark))
@@ -379,7 +379,7 @@ enum WelcomeFrog {
             if eyesClosed {
                 var lid = Path()
                 lid.move(to: CGPoint(x: x - 56, y: 380))
-                lid.addQuadCurve(to: CGPoint(x: x + 56, y: 380), control: CGPoint(x: x, y: 424))
+                lid.addCurve(to: CGPoint(x: x + 56, y: 380), control: CGPoint(x: x, y: 424))
                 frog.stroke(lid, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 16, lineCap: .round))
             } else {
                 let inward: CGFloat = x < 512 ? 10 : -10
@@ -394,8 +394,8 @@ enum WelcomeFrog {
         // Sorriso aberto.
         var smile = Path()
         smile.move(to: CGPoint(x: 410, y: 508))
-        smile.addQuadCurve(to: CGPoint(x: 614, y: 508), control: CGPoint(x: 512, y: 532))
-        smile.addQuadCurve(to: CGPoint(x: 410, y: 508), control: CGPoint(x: 512, y: 660))
+        smile.addCurve(to: CGPoint(x: 614, y: 508), control: CGPoint(x: 512, y: 532))
+        smile.addCurve(to: CGPoint(x: 410, y: 508), control: CGPoint(x: 512, y: 660))
         smile.closeSubpath()
         frog.fill(smile, with: .color(Palette.ink))
         frog.stroke(smile, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 14, lineJoin: .round))
@@ -424,5 +424,18 @@ enum WelcomeFrog {
     private static func outline(_ shape: Path, in frog: GraphicsContext, tint: Color) {
         frog.stroke(shape, with: .color(tint), lineWidth: 20)
         frog.stroke(shape, with: .color(Palette.ink.opacity(0.55)), lineWidth: 20)
+    }
+}
+
+private extension Path {
+    /// A mesma curva de `addQuadCurve`, escrita como cúbica: no simulador (iOS 18.0),
+    /// o preenchimento de formas com `addQuadCurve` no Canvas sai vazado.
+    mutating func addCurve(to end: CGPoint, control: CGPoint) {
+        let start = currentPoint ?? end
+        addCurve(
+            to: end,
+            control1: CGPoint(x: start.x + (control.x - start.x) * 2 / 3, y: start.y + (control.y - start.y) * 2 / 3),
+            control2: CGPoint(x: end.x + (control.x - end.x) * 2 / 3, y: end.y + (control.y - end.y) * 2 / 3)
+        )
     }
 }
