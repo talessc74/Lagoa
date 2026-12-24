@@ -181,10 +181,10 @@ struct WelcomeScene {
             petal.move(to: .zero)
             petal.addQuadCurve(to: CGPoint(x: 0, y: -length), control: CGPoint(x: -height * 0.34, y: -length * 0.55))
             petal.addQuadCurve(to: .zero, control: CGPoint(x: height * 0.34, y: -length * 0.55))
-            layer.fill(petal, with: .linearGradient(
-                Gradient(colors: [Palette.petal, Palette.cream]),
-                startPoint: CGPoint(x: 0, y: -length), endPoint: .zero
-            ))
+            petal.closeSubpath()
+            layer.fill(petal, with: .color(Palette.petal))
+            // Miolo claro, perto da base.
+            layer.fill(PreviewBrush.ellipse(0, -length * 0.32, height * 0.075, length * 0.24), with: .color(Palette.cream.opacity(0.6)))
             layer.stroke(petal, with: .color(Palette.petalEdge), lineWidth: max(1, height * 0.035))
         }
     }
