@@ -65,7 +65,7 @@ struct WelcomeView: View {
     private func enter() {
         guard enteredAt == nil else { return }
         enteredAt = Date()
-        SoundManager.shared.play(.hop)
+        SoundManager.shared.play(.jump)
         Haptics.play(.hop)
         guard !reduceMotion else { return onEnter() }
         Task {
