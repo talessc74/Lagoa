@@ -2,7 +2,7 @@
 name: _local-bdr-policy-003-tela-inicial
 description: Define o que aparece quando o app abre e onde ficam regras, perfil e salas. Use ao mudar a primeira tela, a navegação ou a escolha de jogos.
 apply-to: Primeira tela e escolha de jogos do Lagoa Party
-valid-from: 2026-12-22
+valid-from: 2026-12-23
 ---
 
 # _local-bdr-policy-003: Tela inicial
@@ -15,18 +15,22 @@ Question: O que o app deve mostrar primeiro?
 
 ## Decision Outcome
 
-**A escolha dos jogos, com uma simulação animada de cada um**
+**Uma tela de boas-vindas e, em seguida, a escolha dos jogos, com uma simulação animada de cada um**
 
-O app abre direto na lista de jogos. Nenhuma tela vem antes dela.
+O app abre em "Bem-vindo à Lagoa!". Um toque leva à lista de jogos. Nenhuma outra tela vem antes dela.
 
 ### Details
 
+- As boas-vindas devem aparecer uma vez a cada abertura do app, nunca ao voltar de um jogo ou de uma sala.
+- As boas-vindas devem ter só o título, a arte e um botão, sem regras nem ajustes. Tocar em qualquer lugar deve entrar, desde o primeiro instante.
+- Quem abre o app por um convite de sala deve pular as boas-vindas.
+- Com Reduzir Movimento ligado, a arte das boas-vindas deve ficar parada.
 - Tocar num jogo deve mostrar a simulação dele. A partida só deve começar no botão de jogar.
 - As regras devem ficar em "Como jogar", dentro de cada jogo, nunca na abertura.
 - Nome e cor do sapo, som e vibração devem ficar em "Seu sapo", na barra de cima, junto de "Criar sala" e "Entrar em sala".
 - Na sala, o anfitrião deve poder abrir a mesma escolha para trocar de jogo.
 - Com Reduzir Movimento ligado, a simulação deve virar quadros parados.
-- A versão do app deve aparecer nesta tela, conforme [_local-edr-policy-002](../../edrs/devops/002-versao-do-app.md).
+- A versão do app deve aparecer na escolha dos jogos, conforme [_local-edr-policy-002](../../edrs/devops/002-versao-do-app.md).
 
 ## References
 

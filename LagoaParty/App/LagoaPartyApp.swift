@@ -13,7 +13,7 @@ struct LagoaPartyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LobbyView()
+            RootView()
                 .environment(multipeer)
                 .environment(match)
         }
