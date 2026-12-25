@@ -293,7 +293,7 @@ struct RaceResultsCard: View {
                         .buttonStyle(ToyButtonStyle(kind: .secondary, height: 56, fontSize: 19))
                 }
                 if onRestart == nil {
-                    Text("A próxima corrida começa quando o anfitrião quiser.")
+                    NextMatchNote(text: "A próxima corrida começa quando o anfitrião quiser.")
                         .font(AppFont.body(14, weight: 600))
                         .foregroundStyle(Palette.inkSoft)
                 }

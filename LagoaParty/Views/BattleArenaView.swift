@@ -421,7 +421,7 @@ struct BattleArenaView: View {
                         .buttonStyle(ToyButtonStyle(kind: .secondary, height: 56, fontSize: 19))
                 }
                 if onRestart == nil {
-                    Text("A revanche começa quando o anfitrião tocar em Jogar de novo.")
+                    NextMatchNote(text: "A revanche começa quando o anfitrião tocar em Jogar de novo.")
                         .font(AppFont.body(14, weight: 600))
                         .foregroundStyle(Palette.inkSoft)
                 }

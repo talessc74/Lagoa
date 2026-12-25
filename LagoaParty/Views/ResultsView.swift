@@ -157,7 +157,7 @@ struct ResultsView: View {
                 Button("Voltar ao lobby", action: onBackToLobby)
                     .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 46 : 54, fontSize: compact ? 18 : 20))
             }
-            Text(playAgainNote)
+            NextMatchNote(text: playAgainNote)
                 .font(AppFont.body(14, weight: 600, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSoft)
                 .multilineTextAlignment(.center)
