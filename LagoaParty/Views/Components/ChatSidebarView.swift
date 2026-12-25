@@ -144,7 +144,7 @@ struct ChatSidebarView: View {
                             let reading = rows.suffix(shownCount).first?.id
                             shownCount += Self.page
                             // As antigas entram por cima: volta para a mensagem que já estava no topo.
-                            Task { proxy.scrollTo(reading, anchor: .top) }
+                            Task { if let reading { proxy.scrollTo(reading, anchor: .top) } }
                         }
                             .font(AppFont.body(13, weight: 800, relativeTo: .caption))
                             .foregroundStyle(Palette.inkMid)
