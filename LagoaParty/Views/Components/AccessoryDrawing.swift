@@ -10,8 +10,8 @@ enum AccessoryDrawing {
         var layer = context
         layer.translateBy(x: center.x, y: center.y)
         layer.scaleBy(x: width / 40, y: width / 40)
-        // O lacinho vai de lado, na lateral da cabeça, caindo um pouco sobre o olho.
-        if accessory == .bow { layer.rotate(by: .degrees(-28)) }
+        // O lacinho vai de lado, na lateral da cabeça, acima do olho sem cobri-lo.
+        if accessory == .bow { layer.rotate(by: .degrees(-35)) }
         switch accessory {
         case .bow: bow(in: layer)
         case .bowTie: bowTie(in: layer)

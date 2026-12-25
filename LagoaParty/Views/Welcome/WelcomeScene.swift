@@ -367,7 +367,7 @@ enum WelcomeFrog {
 
         face(in: frog, eyesClosed: eyesClosed)
         switch accessory {
-        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 336, y: 308), width: 244, in: frog)
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 290, y: 252), width: 184, in: frog)
         case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 512, y: 668), width: 210, in: frog)
         case nil: break
         }
