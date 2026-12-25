@@ -34,10 +34,11 @@ private struct EmojiKeyStyle: ButtonStyle {
 /// Os seis emojis num quadrinho que abre por cima da lagoa.
 struct EmojiPicker: View {
     let onSend: () -> Void
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(46), spacing: 6), count: 3), spacing: 6) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
         }
         .padding(8)
         .background(Palette.cream.opacity(0.96), in: RoundedRectangle(cornerRadius: 18))
@@ -118,10 +119,11 @@ enum EmojiRail {
 
 private struct EmojiGrid: View {
     var onSend: () -> Void = {}
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 4), count: 3), spacing: 4) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
         }
         .frame(width: 140)
     }
@@ -130,10 +132,11 @@ private struct EmojiGrid: View {
 /// Os seis emojis em pé, dentro da coluna estreita do chat (Pega-pega e Dança).
 struct EmojiColumn: View {
     let onSend: () -> Void
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
 
     var body: some View {
         VStack(spacing: 4) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
         }
     }
 }
@@ -174,6 +177,8 @@ struct EmojiButton: View {
 struct QuickTalkPanel: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
+    @State private var isEditing = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -194,11 +199,21 @@ struct QuickTalkPanel: View {
                 }
             }
         }
+        .sheet(isPresented: $isEditing) { EmojiFavoritesSheet() }
     }
 
     private var emojis: some View {
         HStack(spacing: 4) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0) }
+            Button {
+                isEditing = true
+            } label: {
+                Image(systemName: "pencil")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Palette.ink)
+            }
+            .buttonStyle(EmojiKeyStyle())
+            .accessibilityLabel("Trocar meus emojis")
         }
     }
 

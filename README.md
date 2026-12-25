@@ -119,7 +119,9 @@ Na sala, seis emojis (😂 😮 😢 👍 👏 ❤️) aparecem num balão sobre
 3 segundos, em todos os aparelhos. Funcionam com o chat fechado: no iPhone ficam embaixo dos
 nomes, na coluna do placar (Disputa, Equipe, Quiz e Libélulas); no Pega-pega e na Dança, o botão
 **Emojis** abre os seis na própria coluna do chat; na Batalha e na Corrida, um botão no alto; no
-painel de conversa, a fileira de cima. Quem não
+painel de conversa, a fileira de cima.
+Os seis são escolhidos por cada pessoa num catálogo de 30, em **Seu sapo** ou no lápis do painel
+de conversa; sem escolha, valem 😂 😮 😢 👍 👏 ❤️. Quem não
 tem sapo visível na tela (só assiste, saiu da dança, é o vaga-lume) fala de um canto. O emoji
 viaja como mensagem do chat com `reaction`, então segue as mesmas regras e a mesma restrição
 do aparelho. A lista fica em `Models/QuickEmoji.swift`; os balões, em `Views/Components/EmojiTalk.swift`.
