@@ -513,7 +513,7 @@ final class MatchController {
         case .dragonflyState(let snapshot):
             guard !isHost else { return }
             applyDragonfly(snapshot)
-        case .chat, .hello:
+        case .chat, .chatSignal, .hello:
             break
         }
     }
