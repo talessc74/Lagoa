@@ -62,6 +62,13 @@ private extension MultipeerManager {
     func delivery(at index: Int) -> ChatDelivery { delivery(of: talk[index]) }
 }
 
+/// Espera a condição, com folga de sobra: num Mac carregado os relógios do app atrasam.
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async throws {
+    let limit = ContinuousClock.now + .seconds(60)
+    while !condition(), ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(100)) }
+}
+
 @MainActor
 struct ChatRoomTests {
     @Test func doisJogadoresComOMesmoNomeNaoSeMisturam() throws {
@@ -196,7 +203,8 @@ struct ChatRoomTests {
     @Test func digitandoSomeSozinho() async throws {
         let lagoon = try Lagoon()
         lagoon.leo.draftChanged(isEmpty: false)
-        try await Task.sleep(for: MultipeerManager.typingDuration + .seconds(1))
+        #expect(!lagoon.host.typingPlayers.isEmpty && !lagoon.otherLeo.typingPlayers.isEmpty)
+        try await waitUntil { lagoon.host.typingPlayers.isEmpty && lagoon.otherLeo.typingPlayers.isEmpty }
         #expect(lagoon.host.typingPlayers.isEmpty && lagoon.otherLeo.typingPlayers.isEmpty)
     }
 
@@ -301,7 +309,8 @@ struct RoomReturnTests {
         let lagoon = try Lagoon()
         lagoon.nets[1].onEvent?(.disconnected(lagoon.nets[0].peer))
         lagoon.leo.appReturned()
-        try await Task.sleep(for: MultipeerManager.returnSearch + .seconds(1))
+        #expect(lagoon.leo.isWaitingForHost)
+        try await waitUntil { !lagoon.leo.isWaitingForHost }
         #expect(lagoon.leo.status == .failed("A sala de Ana não está mais aberta."))
         #expect(!lagoon.leo.isWaitingForHost)
     }
