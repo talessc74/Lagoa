@@ -475,8 +475,13 @@ struct MemoryHUDView: View {
     let localPlayerId: String
     let onExit: () -> Void
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var compact: Bool { verticalSizeClass == .compact }
+    /// iPhone com 3 ou 4 jogadores e o chat ao lado: só cabem nomes curtos e números.
+    private var isTight: Bool { compact && engine.players.count > 2 }
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 6 : 8) {
             Button(action: onExit) {
                 Image(systemName: "pause.fill")
                     .font(.system(size: 20, weight: .bold))
@@ -492,17 +497,20 @@ struct MemoryHUDView: View {
                 PairsCard(
                     player: player,
                     isLocal: player.id == localPlayerId,
-                    isTurn: player.id == engine.currentPlayerId && engine.phase == .playing
+                    isTurn: player.id == engine.currentPlayerId && engine.phase == .playing,
+                    compact: compact,
+                    isTight: isTight
                 )
             }
             Spacer(minLength: 0)
-            Label("\(engine.pairsLeft) \(engine.pairsLeft == 1 ? "par" : "pares")", systemImage: "leaf.fill")
+            Label(isTight ? "\(engine.pairsLeft)" : "\(engine.pairsLeft) \(engine.pairsLeft == 1 ? "par" : "pares")", systemImage: "leaf.fill")
                 .font(AppFont.bodyFixed(14, weight: 800))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, isTight ? 10 : 14)
                 .frame(height: 40)
+                .fixedSize()
                 .background(Palette.stagePill.opacity(0.88), in: Capsule())
                 .accessibilityLabel("Faltam \(engine.pairsLeft) pares")
         }
@@ -513,30 +521,38 @@ private struct PairsCard: View {
     let player: PlayerState
     let isLocal: Bool
     let isTurn: Bool
+    let compact: Bool
+    let isTight: Bool
+
+    private var name: String { isLocal && !isTight ? "\(player.name) (você)" : player.name }
+    private var score: String { isTight ? "\(player.score)" : "\(player.score) \(player.score == 1 ? "par" : "pares")" }
 
     var body: some View {
         let tint = Color(hex: player.colorHex)
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 5 : 8) {
             FrogView(look: player.look, showsBelly: false)
-                .frame(width: 28)
+                .frame(width: isTight ? 22 : 28)
             VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal ? "\(player.name) (você)" : player.name)
+                Text(name)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
                     .lineLimit(1)
-                Text("\(player.score) \(player.score == 1 ? "par" : "pares")")
+                    .minimumScaleFactor(0.7)
+                Text(score)
                     .font(AppFont.displayFixed(19))
                     .foregroundStyle(Palette.ink)
                     .monospacedDigit()
+                    .lineLimit(1)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: player.score)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(minWidth: 112, minHeight: 52, alignment: .leading)
+        .padding(.horizontal, isTight ? 7 : 10)
+        .frame(minWidth: isTight ? 60 : 112, maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
-        .overlay(alignment: .topTrailing) {
+        // Embaixo do cartão: em cima, a moldura da lagoa cortava a etiqueta e ela cobria o nome.
+        .overlay(alignment: .bottomTrailing) {
             if isTurn {
                 Text("vez")
                     .font(AppFont.bodyFixed(13, weight: 800))
@@ -545,7 +561,7 @@ private struct PairsCard: View {
                     .padding(.vertical, 2)
                     .background(Palette.goText, in: Capsule())
                     .overlay(Capsule().stroke(Palette.cream, lineWidth: 2))
-                    .offset(x: 8, y: -10)
+                    .offset(x: 4, y: 14)
                     .transition(.scale.combined(with: .opacity))
             }
         }

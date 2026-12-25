@@ -92,10 +92,15 @@ struct HangmanArenaView: View {
             DayWater()
             GeometryReader { geo in
                 let compact = geo.size.height < 420
+                let isChoosing = engine.phase == .playing && engine.stage == .choosing
+                // iPhone com o teclado aberto: só cabe o formulário, que mostra o relógio.
+                let tight = isChoosing && isLocalChooser && geo.size.height < 240
                 VStack(spacing: compact ? 6 : 14) {
-                    HangmanHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
-                    if engine.phase == .playing, engine.stage == .choosing {
-                        choosing(compact: compact)
+                    if !tight {
+                        HangmanHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    }
+                    if isChoosing {
+                        choosing(compact: compact, tight: tight)
                         Spacer(minLength: 0)
                     } else {
                         Spacer(minLength: 0)
@@ -134,9 +139,9 @@ struct HangmanArenaView: View {
     }
 
     @ViewBuilder
-    private func choosing(compact: Bool) -> some View {
+    private func choosing(compact: Bool, tight: Bool) -> some View {
         if isLocalChooser {
-            HangmanWordForm(engine: engine, localPlayerId: localPlayerId, compact: compact)
+            HangmanWordForm(engine: engine, localPlayerId: localPlayerId, compact: compact, tight: tight)
         } else if engine.player(localPlayerId) == nil {
             Pill(text: "Você está assistindo. Entra na próxima partida!")
         } else if let chooser = engine.chooser {
@@ -262,52 +267,98 @@ private struct HangmanWordForm: View {
     let engine: HangmanEngine
     let localPlayerId: String
     let compact: Bool
+    /// Teclado aberto no iPhone: duas linhas, para os botões ficarem acima dele.
+    let tight: Bool
 
+    private enum Field { case word, hint }
+
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var word = ""
     @State private var hint = ""
     @State private var showsError = false
-    @FocusState private var focused: Bool
+    @FocusState private var focus: Field?
 
     private var isValid: Bool { HangmanWord.sanitized(word) != nil }
 
     var body: some View {
-        VStack(spacing: compact ? 8 : 12) {
-            Text("Você escolhe! Não deixe ninguém ver.")
-                .font(AppFont.display(compact ? 20 : 26))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+        VStack(spacing: tight ? 6 : (compact ? 8 : 12)) {
+            if !tight {
+                Text("Você escolhe! Não deixe ninguém ver.")
+                    .font(AppFont.display(compact ? 20 : 26))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             HStack(spacing: 10) {
                 field("Palavra secreta", text: $word)
-                    .focused($focused)
+                    .focused($focus, equals: .word)
                     .onSubmit(send)
                 field("Dica (se quiser)", text: $hint)
+                    .focused($focus, equals: .hint)
                     .frame(maxWidth: 220)
             }
-            if showsError {
+            if showsError, !tight {
                 Text("Use de \(HangmanWord.minLetters) a \(HangmanWord.maxLength) letras, sem números.")
                     .font(AppFont.body(14, weight: 800))
                     .foregroundStyle(Palette.actionDark)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: tight ? 8 : 10) {
+                if tight {
+                    if focus != nil { closeKeyboardButton }
+                    tightNote.frame(maxWidth: .infinity)
+                }
                 Button {
                     engine.chooseRandom(by: localPlayerId)
                 } label: {
                     Label("Sortear", systemImage: "dice.fill")
                 }
                 .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 44 : 52))
+                .frame(maxWidth: tight ? 140 : .infinity)
                 .accessibilityHint("O jogo escolhe uma palavra e uma dica")
                 Button(action: send) {
                     Label("Pronto", systemImage: "checkmark")
                 }
                 .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 44 : 52))
+                .frame(maxWidth: tight ? 140 : .infinity)
                 .disabled(!isValid)
             }
         }
         .frame(maxWidth: 560)
-        .toyCard(radius: 24, padding: compact ? 12 : 20)
-        .onAppear { focused = true }
+        .toyCard(radius: 24, padding: tight ? 8 : (compact ? 12 : 20))
+        // No iPhone o teclado só abre no toque, para "Sortear" e a explicação aparecerem antes.
+        .onAppear { if verticalSizeClass != .compact { focus = .word } }
         .onChange(of: word) { _, _ in showsError = false }
+    }
+
+    private var closeKeyboardButton: some View {
+        Button { focus = nil } label: {
+            Image(systemName: "keyboard.chevron.compact.down")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 44, height: 44)
+                .background(.white, in: Circle())
+                .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Fechar teclado")
+    }
+
+    /// Com o placar escondido, o tempo (ou o erro) aparece aqui.
+    @ViewBuilder
+    private var tightNote: some View {
+        if showsError {
+            Text("De \(HangmanWord.minLetters) a \(HangmanWord.maxLength) letras, sem números.")
+                .font(AppFont.bodyFixed(13, weight: 800))
+                .foregroundStyle(Palette.actionDark)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        } else {
+            Label("\(engine.secondsLeft)", systemImage: "timer")
+                .font(AppFont.bodyFixed(15, weight: 800))
+                .monospacedDigit()
+                .foregroundStyle(Palette.ink)
+                .accessibilityLabel("Faltam \(engine.secondsLeft) segundos")
+        }
     }
 
     private func field(_ title: String, text: Binding<String>) -> some View {
