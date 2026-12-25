@@ -99,14 +99,7 @@ struct ChatSidebarView: View {
         }
     }
 
-    private var quickChat: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            ForEach(Self.quickReplies, id: \.self) { reply in
-                Button(reply) { multipeer.sendChat(reply) }
-                    .buttonStyle(QuickReplyStyle())
-            }
-        }
-    }
+    private var quickChat: some View { QuickTalkPanel() }
 
     private var inputBar: some View {
         HStack(spacing: 8) {
@@ -190,7 +183,7 @@ private struct ChatBubble: View {
                     .font(AppFont.body(13, weight: 800, relativeTo: .caption))
                     .foregroundStyle(Palette.inkMid)
                 Text(message.text)
-                    .font(AppFont.body(15, weight: 600, relativeTo: .callout))
+                    .font(message.reaction == nil ? AppFont.body(15, weight: 600, relativeTo: .callout) : .system(size: 28))
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)

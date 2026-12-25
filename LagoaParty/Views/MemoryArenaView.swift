@@ -266,6 +266,14 @@ struct MemoryBoardView: View {
                         .transition(.scale.combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
+
+                // Só o sapinho da vez está no tabuleiro; os outros falam do canto.
+                ReactionLayer(corner: .topLeading, follow: .easeInOut(duration: MemoryEngine.hopDuration)) { id in
+                    guard id == engine.currentPlayerId else { return nil }
+                    let spot = frogPosition(in: layout)
+                    let size = layout.padSize * 0.6
+                    return FrogAnchor(head: CGPoint(x: spot.x, y: spot.y - size * 0.35), height: size * 0.8)
+                }
             }
             .animation(.spring(duration: 0.35), value: engine.currentPlayerId)
         }

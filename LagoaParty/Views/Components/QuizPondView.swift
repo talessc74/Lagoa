@@ -83,6 +83,13 @@ struct QuizPondView: View {
                         x: layout.width - layout.hintWidth(frogs: view.players.count) / 2,
                         y: layout.bankMidY
                     )
+                ReactionLayer(corner: .topLeading, follow: .easeInOut(duration: QuizEngine.hopDuration)) { id in
+                    guard let index = view.players.firstIndex(where: { $0.id == id }) else { return nil }
+                    let spot = position(of: id, index: index, in: layout)
+                    return FrogAnchor(
+                        head: CGPoint(x: spot.x, y: spot.y - layout.frogSize * 0.35), height: layout.frogSize * 0.8
+                    )
+                }
             }
             .animation(.spring(duration: 0.45), value: view.options)
         }

@@ -150,6 +150,15 @@ struct RaceTrackRenderer {
 
     // MARK: Sapo
 
+    func frogAnchor(layout: RaceLayout) -> FrogAnchor {
+        let pose = game.pose(of: racer, at: clock)
+        let ground = layout.point(x: pose.x, y: pose.y)
+        let size = layout.cell * 0.5
+        return FrogAnchor(
+            head: CGPoint(x: ground.x, y: ground.y - size * 0.5 - CGFloat(pose.lift) * layout.cell * 0.3), height: size * 0.85
+        )
+    }
+
     private func drawFrog(_ pose: RacePose, layout: RaceLayout, in context: inout GraphicsContext) {
         let ground = layout.point(x: pose.x, y: pose.y)
         let size = layout.cell * 0.5 * CGFloat(1 + 0.15 * pose.lift)

@@ -45,6 +45,10 @@ A sessão deve exigir criptografia, e pacotes acima do limite de `NetworkPacket.
 
 Trocar de jogo na sala deve fechar o anterior em todos os aparelhos.
 
+#### 07-quick-emojis-must-come-from-a-fixed-list
+
+Os emojis rápidos, que aparecem num balão sobre o sapo, devem vir da lista fixa `QuickEmoji`, sem texto livre junto. O anfitrião deve preencher de quem é o sapo e limitar a frequência. Onde o chat não é permitido, os emojis também não devem ser enviados nem mostrados.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
