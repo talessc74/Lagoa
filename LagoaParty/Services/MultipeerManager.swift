@@ -381,7 +381,7 @@ final class MultipeerManager {
         case .dragonflyState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomGame, .chooseGame, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue:
+        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomState, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue:
             onGamePacket?(packet, peer)
         }
     }

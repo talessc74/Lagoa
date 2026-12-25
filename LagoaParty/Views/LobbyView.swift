@@ -15,8 +15,8 @@ struct LobbyView: View {
     @State private var practiceTag: TagEngine?
     @State private var practiceHideSeek: HideSeekEngine?
     @State private var practiceDragonfly: DragonflyEngine?
-    /// Trocando o jogo da sala (qualquer jogador pode).
-    @State private var isChoosingGame = false
+    /// Escolhendo um jogo na sala (qualquer jogador pode).
+    @State private var roomPicking: RoomPicking?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
@@ -31,11 +31,12 @@ struct LobbyView: View {
                 .allowsHitTesting(false)
 
             if multipeer.isInRoom {
-                if isChoosingGame {
-                    roomGamePicker
+                if let roomPicking {
+                    roomGamePicker(roomPicking)
                 } else {
                     roomView
                 }
+                RoomVoteOverlay()
             } else if multipeer.isOnline {
                 onlineGathering
             } else if multipeer.role == .client {
@@ -50,7 +51,7 @@ struct LobbyView: View {
             let mine = message.senderName == multipeer.localName
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
         }
-        .modifier(RoomGameSync(isChoosingGame: $isChoosingGame, savedMode: $matchMode))
+        .modifier(RoomGameSync(picking: $roomPicking, savedMode: $matchMode))
         // Aceitou o convite de um amigo: fecha o jogo aberto e entra na sala dele.
         .task(id: multipeer.hasInvite) {
             guard multipeer.hasInvite else { return }
@@ -61,108 +62,128 @@ struct LobbyView: View {
             }
             multipeer.startOnline(colorHex: frogColor.hex)
         }
-        .fullScreenCover(item: arena) { arena in
-            switch arena {
-            case .pond(let engine) where engine === practiceEngine:
-                GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                    practiceEngine = nil
+        .fullScreenCover(isPresented: isArenaPresented) {
+            ZStack {
+                Palette.cream.ignoresSafeArea()
+                if let arena = arena.wrappedValue {
+                    // Quando a lista passa para o próximo jogo, só o conteúdo troca:
+                    // a tela cheia continua aberta.
+                    RoomArenaFrame { arenaView(arena) }
+                        .id(arena.id)
                 }
-            case .pond(let engine):
-                GameArenaView(
-                    engine: engine,
-                    localPlayerId: match.localPlayerId,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .battle(let engine) where engine === practiceBattle:
-                BattleArenaView(engine: engine, onRestart: { engine.rematch(difficulty: matchDifficulty) }) {
-                    practiceBattle = nil
-                }
-            case .battle(let engine):
-                BattleArenaView(
-                    engine: engine,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .memory(let engine) where engine === practiceMemory:
-                MemoryArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                    practiceMemory = nil
-                }
-            case .memory(let engine):
-                MemoryArenaView(
-                    engine: engine,
-                    localPlayerId: match.localPlayerId,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .quiz(let engine) where engine === practiceQuiz:
-                QuizArenaView(engine: engine) { practiceQuiz = nil }
-            case .quiz(let engine):
-                QuizArenaView(
-                    engine: engine,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .dance(let engine) where engine === practiceDance:
-                LeafDanceArenaView(
-                    engine: engine,
-                    localPlayerId: Self.practicePlayerId,
-                    isPractice: true,
-                    onRestart: { engine.rematch() },
-                    onExit: { practiceDance = nil }
-                )
-            case .dance(let engine):
-                LeafDanceArenaView(
-                    engine: engine,
-                    localPlayerId: match.localPlayerId,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .race(let engine) where engine === practiceRace:
-                RaceArenaView(engine: engine, onRestart: { engine.restartPractice(difficulty: matchDifficulty) }) {
-                    practiceRace = nil
-                }
-            case .race(let engine):
-                RaceArenaView(
-                    engine: engine,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .tag(let engine) where engine === practiceTag:
-                TagArenaView(engine: engine, onRestart: {
-                    engine.restart(players: [practicePlayer], difficulty: matchDifficulty, duration: matchDuration)
-                }) {
-                    practiceTag = nil
-                }
-            case .tag(let engine):
-                TagArenaView(
-                    engine: engine,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .hideSeek(let engine) where engine === practiceHideSeek:
-                HideSeekArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                    practiceHideSeek = nil
-                }
-            case .hideSeek(let engine):
-                HideSeekArenaView(
-                    engine: engine,
-                    localPlayerId: match.localPlayerId,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
-            case .dragonfly(let engine) where engine === practiceDragonfly:
-                DragonflyArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                    practiceDragonfly = nil
-                }
-            case .dragonfly(let engine):
-                DragonflyArenaView(
-                    engine: engine,
-                    localPlayerId: match.localPlayerId,
-                    onRestart: match.isHost ? { match.startMatch() } : nil,
-                    onExit: { match.closeArena() }
-                )
             }
+        }
+    }
+
+    private var isArenaPresented: Binding<Bool> {
+        Binding(
+            get: { arena.wrappedValue != nil },
+            set: { if !$0 { arena.wrappedValue = nil } }
+        )
+    }
+
+    @ViewBuilder
+    private func arenaView(_ arena: Arena) -> some View {
+        switch arena {
+        case .pond(let engine) where engine === practiceEngine:
+            GameArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceEngine = nil
+            }
+        case .pond(let engine):
+            GameArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .battle(let engine) where engine === practiceBattle:
+            BattleArenaView(engine: engine, onRestart: { engine.rematch(difficulty: matchDifficulty) }) {
+                practiceBattle = nil
+            }
+        case .battle(let engine):
+            BattleArenaView(
+                engine: engine,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .memory(let engine) where engine === practiceMemory:
+            MemoryArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceMemory = nil
+            }
+        case .memory(let engine):
+            MemoryArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .quiz(let engine) where engine === practiceQuiz:
+            QuizArenaView(engine: engine) { practiceQuiz = nil }
+        case .quiz(let engine):
+            QuizArenaView(
+                engine: engine,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .dance(let engine) where engine === practiceDance:
+            LeafDanceArenaView(
+                engine: engine,
+                localPlayerId: Self.practicePlayerId,
+                isPractice: true,
+                onRestart: { engine.rematch() },
+                onExit: { practiceDance = nil }
+            )
+        case .dance(let engine):
+            LeafDanceArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .race(let engine) where engine === practiceRace:
+            RaceArenaView(engine: engine, onRestart: { engine.restartPractice(difficulty: matchDifficulty) }) {
+                practiceRace = nil
+            }
+        case .race(let engine):
+            RaceArenaView(
+                engine: engine,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .tag(let engine) where engine === practiceTag:
+            TagArenaView(engine: engine, onRestart: {
+                engine.restart(players: [practicePlayer], difficulty: matchDifficulty, duration: matchDuration)
+            }) {
+                practiceTag = nil
+            }
+        case .tag(let engine):
+            TagArenaView(
+                engine: engine,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .hideSeek(let engine) where engine === practiceHideSeek:
+            HideSeekArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceHideSeek = nil
+            }
+        case .hideSeek(let engine):
+            HideSeekArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
+        case .dragonfly(let engine) where engine === practiceDragonfly:
+            DragonflyArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceDragonfly = nil
+            }
+        case .dragonfly(let engine):
+            DragonflyArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
         }
     }
 
@@ -329,16 +350,17 @@ struct LobbyView: View {
         )
     }
 
-    private var roomGamePicker: some View {
-        GamePickerView(
+    private func roomGamePicker(_ picking: RoomPicking) -> some View {
+        let count = multipeer.roster.count
+        return GamePickerView(
             initial: roomMode,
-            place: .room(playerCount: multipeer.roster.count),
+            place: picking == .nextUp ? .nextUp(playerCount: count) : .room(playerCount: count),
             isActive: arena.wrappedValue == nil,
             onAction: { _, game in
-                match.chooseGame(game)
-                isChoosingGame = false
+                match.ask(picking == .nextUp ? .enqueue(game) : .choose(game))
+                roomPicking = nil
             },
-            onBack: { isChoosingGame = false }
+            onBack: { roomPicking = nil }
         )
     }
 
@@ -454,7 +476,7 @@ struct LobbyView: View {
     }
 
     /// Jogo da próxima partida nesta sala.
-    private var roomMode: GameMode { match.roomGame ?? matchMode }
+    private var roomMode: GameMode { match.room?.game ?? matchMode }
 
     private func playersPanel(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 10 : 20) {
@@ -487,11 +509,12 @@ struct LobbyView: View {
                     difficulty: $matchDifficulty,
                     compact: compact,
                     playerCount: multipeer.roster.count,
-                    onChooseGame: { isChoosingGame = true }
+                    onChooseGame: { roomPicking = .roomGame }
                 )
-            } else if let game = match.roomGame {
+            } else if let game = match.room?.game {
                 guestGamePanel(game, compact: compact)
             }
+            NextGamesStrip(compact: compact) { roomPicking = .nextUp }
 
             Spacer(minLength: 0)
 
@@ -507,10 +530,7 @@ struct LobbyView: View {
                         Label("Iniciar partida", systemImage: "play.fill")
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
-                    .disabled(roomMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(roomMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(roomMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(roomMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(!MatchController.canStart(roomMode, playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
@@ -555,7 +575,7 @@ struct LobbyView: View {
                     .font(AppFont.display(20, relativeTo: .title3))
                     .accessibilityAddTraits(.isHeader)
             }
-            RoomGameButton(mode: game, compact: compact) { isChoosingGame = true }
+            RoomGameButton(mode: game, compact: compact) { roomPicking = .roomGame }
             if !compact {
                 Text("Todo mundo da sala pode trocar o jogo. Quem começa a partida é o anfitrião.")
                     .font(AppFont.body(14, weight: 600))
@@ -613,11 +633,17 @@ struct LobbyView: View {
     }
 }
 
+/// Para que o jogador abriu a tela de escolha na sala.
+private enum RoomPicking {
+    case roomGame
+    case nextUp
+}
+
 /// Mantém a escolha do jogo da sala em dia com a sala e com o que o aparelho guarda.
 private struct RoomGameSync: ViewModifier {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(MatchController.self) private var match
-    @Binding var isChoosingGame: Bool
+    @Binding var picking: RoomPicking?
     @Binding var savedMode: GameMode
 
     private var isHosting: Bool { multipeer.role == .host && multipeer.isInRoom }
@@ -625,17 +651,17 @@ private struct RoomGameSync: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Criou, entrou ou saiu de uma sala: a escolha que estava aberta não vale mais.
-            .onChange(of: multipeer.isInRoom) { isChoosingGame = false }
+            .onChange(of: multipeer.isInRoom) { picking = nil }
             // A partida começou enquanto este jogador escolhia.
             .onChange(of: match.isArenaOpen) { _, isOpen in
-                if isOpen { isChoosingGame = false }
+                if isOpen { picking = nil }
             }
             // A sala nova abre com o último jogo deste aparelho.
             .onChange(of: isHosting) { _, hosting in
                 if hosting { match.openRoom(with: savedMode) }
             }
             // O anfitrião guarda o jogo da sala, também quando outro jogador escolheu.
-            .onChange(of: match.roomGame) { _, game in
+            .onChange(of: match.room?.game) { _, game in
                 if isHosting, let game { savedMode = game }
             }
     }

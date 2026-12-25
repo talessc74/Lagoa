@@ -79,6 +79,11 @@ vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo fi
 **Como jogar**. Na sala, qualquer jogador abre a mesma tela em **Trocar jogo**; o jogo escolhido
 aparece para todos, e quem começa a partida é o anfitrião.
 
+**Próximos** é a lista de jogos da sala. Aparece na sala e embaixo do pódio, e qualquer jogador
+soma ou tira jogos. Acabou uma partida, o primeiro da lista começa sozinho em 10 segundos.
+**Votação** abre uma tela para todos por 20 segundos: o mais votado vira o próximo, e empate é
+sorteado. As regras ficam no `MatchController`, em "Sala: jogo escolhido, próximos e votação".
+
 Para pôr um jogo novo:
 
 1. Crie o `case` em `GameMode`. A ordem dos cases é a ordem na tela.
