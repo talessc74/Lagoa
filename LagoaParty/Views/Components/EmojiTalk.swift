@@ -24,7 +24,7 @@ private struct EmojiKey: View {
 private struct EmojiKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: 46, height: 44)
+            .frame(width: 44, height: 44)
             .background(configuration.isPressed ? Palette.sand : .white, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
             .contentShape(Rectangle())
@@ -45,6 +45,96 @@ struct EmojiPicker: View {
         .shadow(color: Palette.ink.opacity(0.18), radius: 10, y: 6)
         .fixedSize()
         .transition(.scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
+    }
+}
+
+// MARK: - Na barra lateral
+
+/// Coluna de placar do iPhone com os emojis embaixo dos nomes, fora da lagoa.
+/// Os seis ficam sempre à vista; se a coluna não tiver altura (4 jogadores em
+/// alguns jogos), viram um botão que abre os seis por cima dos nomes.
+struct RailWithEmojis<Content: View, Footer: View>: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    /// O rodapé é só enfeite e pode sair para os emojis caberem.
+    var canDropFooter = false
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
+    @State private var isOpen = false
+
+    var body: some View {
+        if EmojiRail.isShown(multipeer) {
+            ViewThatFits(in: .vertical) {
+                column(footer: true) { EmojiGrid() }
+                if canDropFooter { column(footer: false) { EmojiGrid() } }
+                column(footer: true) { toggle }
+            }
+        } else {
+            column(footer: true) { EmptyView() }
+        }
+    }
+
+    private func column(footer showsFooter: Bool, @ViewBuilder emojis: () -> some View) -> some View {
+        VStack(spacing: 6) {
+            content
+            emojis()
+            Spacer(minLength: 0)
+            if showsFooter { footer }
+        }
+    }
+
+    private var toggle: some View {
+        Button {
+            isOpen.toggle()
+        } label: {
+            Label("Emojis", systemImage: "face.smiling")
+                .font(AppFont.bodyFixed(14, weight: 800))
+                .foregroundStyle(isOpen ? Palette.cream : Palette.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(isOpen ? Palette.ink : .white, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) {
+            if isOpen {
+                EmojiGrid { isOpen = false }
+                    .padding(.vertical, 4)
+                    .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: Palette.ink.opacity(0.18), radius: 8)
+                    .fixedSize()
+                    .offset(y: -50)
+            }
+        }
+    }
+}
+
+enum EmojiRail {
+    @MainActor
+    static func isShown(_ multipeer: MultipeerManager) -> Bool { multipeer.isInRoom && multipeer.isChatAllowed }
+
+    /// Na sala a coluna alarga um pouco, para caber três emojis de 44 pt.
+    @MainActor
+    static func width(_ multipeer: MultipeerManager) -> CGFloat { isShown(multipeer) ? 140 : 116 }
+}
+
+private struct EmojiGrid: View {
+    var onSend: () -> Void = {}
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 4), count: 3), spacing: 4) {
+            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+        }
+        .frame(width: 140)
+    }
+}
+
+/// Os seis emojis em pé, dentro da coluna estreita do chat (Pega-pega e Dança).
+struct EmojiColumn: View {
+    let onSend: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+        }
     }
 }
 

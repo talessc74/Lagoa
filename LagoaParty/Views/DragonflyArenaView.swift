@@ -89,18 +89,19 @@ struct DragonflyArenaView: View {
     /// iPhone deitado: placar | lagoa na altura toda | chat recolhido.
     private func compactLayout(in size: CGSize) -> some View {
         HStack(spacing: 10) {
-            VStack(spacing: 6) {
+            RailWithEmojis {
                 HStack(spacing: 6) {
                     menuButton(size: 44)
                     TimerBadge(seconds: engine.secondsRemaining, compact: true)
                 }
                 ForEach(engine.players) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, compact: true) }
-                Spacer(minLength: 0)
+            } footer: {
+                EmptyView()
             }
-            .frame(width: 116)
+            .frame(width: EmojiRail.width(multipeer))
             pond
             if multipeer.isInRoom {
-                ChatDockView(isPanelOpen: $isChatPanelOpen)
+                ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
         .padding(.vertical, 8)
