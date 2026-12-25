@@ -316,7 +316,7 @@ final class MultipeerManager {
     }
 
     /// Mensagem de sistema criada pelo host e repassada a todos.
-    private func announce(_ text: String) {
+    func announce(_ text: String) {
         let message = ChatMessage.system(text)
         messages.append(message)
         send(.chat(message), to: connectedPeers)
@@ -381,7 +381,7 @@ final class MultipeerManager {
         case .dragonflyState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue:
+        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomGame, .chooseGame, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue:
             onGamePacket?(packet, peer)
         }
     }

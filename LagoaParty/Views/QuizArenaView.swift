@@ -117,6 +117,7 @@ struct QuizArenaView: View {
             return "Resposta: \(QuizOptionLabel(view.options[leaf]).words)"
         }
         guard engine.isPlaying else { return "Você está assistindo. Entra na próxima partida!" }
+        if view.isWaiting == true { return "Esperando a pergunta chegar para todos…" }
         if view.step == .reading { return "Preste atenção na pergunta…" }
         switch engine.localJump?.isCorrect {
         case true?: return "Isso! Você acertou!"

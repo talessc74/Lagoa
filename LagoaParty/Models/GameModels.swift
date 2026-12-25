@@ -289,6 +289,8 @@ enum NetworkPacket: Codable, Equatable {
     case quizState(QuizSnapshot)
     /// Cliente → host: "meu sapinho quer pular nesta folha, nesta pergunta".
     case quizJump(playerId: String, question: Int, leaf: Int)
+    /// Cliente → host: "esta pergunta já apareceu na minha tela".
+    case quizReady(playerId: String, question: Int)
     /// Host → clientes: estado da Dança das Folhas.
     case danceState(DanceSnapshot)
     /// Cliente → host: "meu sapo quer pular para cá".
@@ -309,6 +311,10 @@ enum NetworkPacket: Codable, Equatable {
     case dragonflyState(DragonflySnapshot)
     /// Cliente → host: "meu sapinho quer lançar a língua até aqui".
     case dragonflyTongue(playerId: String, target: CGPoint)
+    /// Host → clientes: o jogo escolhido para a próxima partida da sala.
+    case roomGame(GameMode)
+    /// Cliente → host: "quero que a sala jogue este".
+    case chooseGame(playerId: String, mode: GameMode)
 }
 
 extension NetworkPacket {
@@ -329,14 +335,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return true
-            case .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return false
+            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .chooseGame, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return true
+            case .stateUpdate, .startGame, .roomGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return false
+        case .chat, .stateUpdate, .startGame, .roomGame, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .chooseGame, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return false
         }
     }
 

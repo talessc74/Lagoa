@@ -15,7 +15,7 @@ struct LobbyView: View {
     @State private var practiceTag: TagEngine?
     @State private var practiceHideSeek: HideSeekEngine?
     @State private var practiceDragonfly: DragonflyEngine?
-    /// Anfitrião trocando o jogo da sala.
+    /// Trocando o jogo da sala (qualquer jogador pode).
     @State private var isChoosingGame = false
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
@@ -31,7 +31,7 @@ struct LobbyView: View {
                 .allowsHitTesting(false)
 
             if multipeer.isInRoom {
-                if isChoosingGame, multipeer.role == .host {
+                if isChoosingGame {
                     roomGamePicker
                 } else {
                     roomView
@@ -50,8 +50,7 @@ struct LobbyView: View {
             let mine = message.senderName == multipeer.localName
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
         }
-        // Criou, entrou ou saiu de uma sala: a escolha que estava aberta não vale mais.
-        .onChange(of: multipeer.role) { isChoosingGame = false }
+        .modifier(RoomGameSync(isChoosingGame: $isChoosingGame, savedMode: $matchMode))
         // Aceitou o convite de um amigo: fecha o jogo aberto e entra na sala dele.
         .task(id: multipeer.hasInvite) {
             guard multipeer.hasInvite else { return }
@@ -332,11 +331,11 @@ struct LobbyView: View {
 
     private var roomGamePicker: some View {
         GamePickerView(
-            initial: matchMode,
+            initial: roomMode,
             place: .room(playerCount: multipeer.roster.count),
             isActive: arena.wrappedValue == nil,
             onAction: { _, game in
-                matchMode = game
+                match.chooseGame(game)
                 isChoosingGame = false
             },
             onBack: { isChoosingGame = false }
@@ -454,6 +453,9 @@ struct LobbyView: View {
         }
     }
 
+    /// Jogo da próxima partida nesta sala.
+    private var roomMode: GameMode { match.roomGame ?? matchMode }
+
     private func playersPanel(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 10 : 20) {
             HStack(alignment: .firstTextBaseline) {
@@ -480,13 +482,15 @@ struct LobbyView: View {
 
             if multipeer.role == .host {
                 MatchSettingsPanel(
-                    mode: matchMode,
+                    mode: roomMode,
                     duration: $matchDuration,
                     difficulty: $matchDifficulty,
                     compact: compact,
                     playerCount: multipeer.roster.count,
                     onChooseGame: { isChoosingGame = true }
                 )
+            } else if let game = match.roomGame {
+                guestGamePanel(game, compact: compact)
             }
 
             Spacer(minLength: 0)
@@ -495,7 +499,7 @@ struct LobbyView: View {
                 if multipeer.role == .host {
                     Button {
                         match.startMatch(settings: MatchSettings(
-                            mode: matchMode,
+                            mode: roomMode,
                             duration: MatchSettings.durations.contains(matchDuration) ? matchDuration : 120,
                             difficulty: matchDifficulty
                         ))
@@ -503,10 +507,10 @@ struct LobbyView: View {
                         Label("Iniciar partida", systemImage: "play.fill")
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
-                    .disabled(matchMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(matchMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(matchMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
-                    .disabled(matchMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(roomMode == .battle && !BattleEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(roomMode == .leafDance && !LeafDanceEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(roomMode == .race && !RaceEngine.canStart(playerCount: multipeer.roster.count))
+                    .disabled(roomMode == .tag && !TagEngine.canStart(playerCount: multipeer.roster.count))
                     if compact {
                         Button("Sair da sala") { multipeer.leave() }
                             .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
@@ -541,6 +545,24 @@ struct LobbyView: View {
         .foregroundStyle(Palette.ink)
         .toyCard(padding: compact ? 16 : 24)
         .padding(compact ? 12 : 24)
+    }
+
+    /// Quem entrou na sala vê o jogo escolhido e também pode trocar.
+    private func guestGamePanel(_ game: GameMode, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !compact {
+                Text("Jogo da sala")
+                    .font(AppFont.display(20, relativeTo: .title3))
+                    .accessibilityAddTraits(.isHeader)
+            }
+            RoomGameButton(mode: game, compact: compact) { isChoosingGame = true }
+            if !compact {
+                Text("Todo mundo da sala pode trocar o jogo. Quem começa a partida é o anfitrião.")
+                    .font(AppFont.body(14, weight: 600))
+                    .foregroundStyle(Palette.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func playerSlot(_ player: PlayerState, compact: Bool) -> some View {
@@ -588,6 +610,34 @@ struct LobbyView: View {
         case .connected(let hostName): return "Sala de \(hostName)"
         default: return "Quem já chegou na lagoa"
         }
+    }
+}
+
+/// Mantém a escolha do jogo da sala em dia com a sala e com o que o aparelho guarda.
+private struct RoomGameSync: ViewModifier {
+    @Environment(MultipeerManager.self) private var multipeer
+    @Environment(MatchController.self) private var match
+    @Binding var isChoosingGame: Bool
+    @Binding var savedMode: GameMode
+
+    private var isHosting: Bool { multipeer.role == .host && multipeer.isInRoom }
+
+    func body(content: Content) -> some View {
+        content
+            // Criou, entrou ou saiu de uma sala: a escolha que estava aberta não vale mais.
+            .onChange(of: multipeer.isInRoom) { isChoosingGame = false }
+            // A partida começou enquanto este jogador escolhia.
+            .onChange(of: match.isArenaOpen) { _, isOpen in
+                if isOpen { isChoosingGame = false }
+            }
+            // A sala nova abre com o último jogo deste aparelho.
+            .onChange(of: isHosting) { _, hosting in
+                if hosting { match.openRoom(with: savedMode) }
+            }
+            // O anfitrião guarda o jogo da sala, também quando outro jogador escolheu.
+            .onChange(of: match.roomGame) { _, game in
+                if isHosting, let game { savedMode = game }
+            }
     }
 }
 

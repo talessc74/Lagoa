@@ -38,6 +38,9 @@ final class MatchController {
     private(set) var dragonfly: DragonflyEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
+    /// Jogo escolhido para a próxima partida da sala. Quem guarda é o host; no cliente
+    /// fica `nil` até o host contar.
+    private(set) var roomGame: GameMode?
 
     @ObservationIgnored private let multipeer: MultipeerManager
 
@@ -125,6 +128,33 @@ final class MatchController {
             dragonfly = nil
             lastDragonflySnapshot = nil
         }
+    }
+
+    // MARK: - Jogo da sala
+
+    /// Host: abre a sala com este jogo escolhido.
+    func openRoom(with mode: GameMode) {
+        guard isHost else { return }
+        roomGame = mode
+        multipeer.send(.roomGame(mode))
+    }
+
+    /// Qualquer jogador da sala troca o jogo. O cliente pede; quem troca é o host.
+    func chooseGame(_ mode: GameMode) {
+        if isHost {
+            changeRoomGame(to: mode, by: localPlayerId)
+        } else {
+            multipeer.send(.chooseGame(playerId: localPlayerId, mode: mode))
+        }
+    }
+
+    /// Vale para a próxima partida: a que estiver rolando continua.
+    private func changeRoomGame(to mode: GameMode, by playerId: String) {
+        guard isHost, multipeer.isInRoom, mode != roomGame else { return }
+        roomGame = mode
+        multipeer.send(.roomGame(mode))
+        let name = multipeer.roster.first { $0.id == playerId }?.name ?? "Alguém"
+        multipeer.announce("\(name) escolheu o jogo: \(mode.title)")
     }
 
     // MARK: - Host
@@ -456,6 +486,15 @@ final class MatchController {
         case .quizJump(let playerId, let question, let leaf):
             guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
             quiz.remoteJump(to: leaf, question: question, by: playerId)
+        case .quizReady(let playerId, let question):
+            guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
+            quiz.markReady(question: question, by: playerId)
+        case .roomGame(let mode):
+            guard !isHost else { return }
+            roomGame = mode
+        case .chooseGame(let playerId, let mode):
+            guard isHost, multipeer.playerId(for: peer) == playerId else { return }
+            changeRoomGame(to: mode, by: playerId)
         case .quizState(let snapshot):
             guard !isHost else { return }
             applyQuiz(snapshot)
@@ -727,6 +766,8 @@ final class MatchController {
     /// Host: alguém entrou, saiu ou se apresentou.
     private func rosterChanged() {
         guard isHost else { return }
+        // Quem acabou de chegar precisa saber qual é o jogo da sala.
+        if let roomGame { multipeer.send(.roomGame(roomGame)) }
         if let race {
             race.rosterChanged(multipeer.roster)
             return
@@ -791,6 +832,7 @@ final class MatchController {
 
     private func reset() {
         closeGames()
+        roomGame = nil
         lastSentTagStage = nil
         remoteMatchId = nil
         matchId = 0
@@ -863,6 +905,10 @@ private extension MatchController {
             mirror.onJumpRequest = { [weak self] question, leaf in
                 guard let self else { return }
                 self.multipeer.send(.quizJump(playerId: self.localPlayerId, question: question, leaf: leaf))
+            }
+            mirror.onQuestionShown = { [weak self] question in
+                guard let self else { return }
+                self.multipeer.send(.quizReady(playerId: self.localPlayerId, question: question))
             }
             quiz = mirror
         }

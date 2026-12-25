@@ -28,7 +28,7 @@ O app abre em "Bem-vindo à Lagoa!". Um toque leva à lista de jogos. Nenhuma ou
 - Tocar num jogo deve mostrar a simulação dele. A partida só deve começar no botão de jogar.
 - As regras devem ficar em "Como jogar", dentro de cada jogo, nunca na abertura.
 - Nome e cor do sapo, som e vibração devem ficar em "Seu sapo", na barra de cima, junto de "Criar sala" e "Entrar em sala".
-- Na sala, o anfitrião deve poder abrir a mesma escolha para trocar de jogo.
+- Na sala, qualquer jogador deve poder abrir a mesma escolha para trocar de jogo. A troca aparece para todos, e só o anfitrião começa a partida.
 - Com Reduzir Movimento ligado, a simulação deve virar quadros parados.
 - A versão do app deve aparecer na escolha dos jogos, conforme [_local-edr-policy-002](../../edrs/devops/002-versao-do-app.md).
 
