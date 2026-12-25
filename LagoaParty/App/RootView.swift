@@ -18,6 +18,7 @@ struct RootView: View {
                     .transition(.identity)
             }
         }
+        .modifier(RoomPresence())
         // Quem abre o app por um convite vai direto para a sala.
         .onChange(of: multipeer.hasInvite, initial: true) { _, invited in
             if invited { showsWelcome = false }

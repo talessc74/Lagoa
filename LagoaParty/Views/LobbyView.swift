@@ -48,8 +48,11 @@ struct LobbyView: View {
         // Som do chat (aqui, uma vez só, vale para o lobby e para a arena).
         .onChange(of: multipeer.messages.last?.id) { _, id in
             guard id != nil, let message = multipeer.messages.last, !message.isSystemEvent else { return }
-            let mine = message.senderName == multipeer.localName
+            let mine = message.isFrom(multipeer.localPlayerId)
             SoundManager.shared.play(mine ? .messageSent : .messageReceived)
+            if !mine, message.reaction == nil {
+                AccessibilityNotification.Announcement("\(message.senderName): \(message.text)").post()
+            }
         }
         .modifier(RoomGameSync(picking: $roomPicking, savedMode: $matchMode))
         // Aceitou o convite de um amigo: fecha o jogo aberto e entra na sala dele.
@@ -398,7 +401,13 @@ struct LobbyView: View {
                     .multilineTextAlignment(.center)
             }
 
-            if multipeer.discoveredRooms.isEmpty {
+            if multipeer.isWaitingForHost, !isConnecting {
+                Text("Se ela voltar, você entra sozinho.")
+                    .font(AppFont.body(14, weight: 700))
+                    .foregroundStyle(Palette.inkMid)
+            }
+
+            if multipeer.discoveredRooms.isEmpty, !isConnecting {
                 ProgressView {
                     Text("Procurando salas na rede…").font(AppFont.body(16, weight: 700))
                 }
@@ -469,7 +478,7 @@ struct LobbyView: View {
             HStack(spacing: 0) {
                 playersPanel(compact: geo.size.height < 520)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                ChatSidebarView()
+                ChatSidebarView(isOnScreen: arena.wrappedValue == nil)
                     .frame(width: max(260, geo.size.width * 0.27))
             }
         }

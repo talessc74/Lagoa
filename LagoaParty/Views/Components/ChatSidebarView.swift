@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Painel de chat lateral: feed, quick chat e campo de texto.
+/// Painel da conversa: balões, atalhos, figurinhas e campo de texto.
 struct ChatSidebarView: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     /// No iPhone o painel abre por cima da lagoa e ganha um botão de fechar.
     var onClose: (() -> Void)? = nil
+    /// Falso quando uma tela cheia está por cima do painel: aí ninguém está vendo.
+    var isOnScreen = true
     @State private var draft = ""
+    @State private var showsStickers = false
+    /// Balão com a escolha de reação aberta.
+    @State private var pickingId: UUID?
     @FocusState private var inputFocused: Bool
 
     static let quickReplies = ["Boa!", "Vem cá!", "Cuidado!", "Uau!"]
@@ -18,7 +24,20 @@ struct ChatSidebarView: View {
             if multipeer.isChatAllowed {
                 // No iPhone deitado o teclado toma meia tela: as frases saem
                 // para o topo, com o botão de fechar o teclado, continuar à vista.
-                if !(inputFocused && verticalSizeClass == .compact) { quickChat }
+                if showsStickers {
+                    StickerTray(colorHex: multipeer.localColorHex) {
+                        if multipeer.sendSticker($0) { showsStickers = false }
+                    }
+                } else if !(inputFocused && verticalSizeClass == .compact) {
+                    quickChat
+                }
+                if multipeer.isSlowedDown {
+                    Text("Calma, sapinho! Espera um pouquinho.")
+                        .font(AppFont.body(14, weight: 800))
+                        .foregroundStyle(Palette.actionDark)
+                        .multilineTextAlignment(.center)
+                        .transition(.opacity)
+                }
                 inputBar
             } else {
                 Text("A conversa está desligada neste aparelho.")
@@ -31,7 +50,18 @@ struct ChatSidebarView: View {
         .padding(.trailing, 12)
         .padding(.leading, onClose == nil ? 4 : 12)
         .background(Palette.cream)
+        .animation(.easeOut(duration: 0.2), value: multipeer.isSlowedDown)
+        .animation(.easeOut(duration: 0.2), value: showsStickers)
+        // "Visto" vale para o que apareceu aqui com o app aberto.
+        .onChange(of: isWatching ? multipeer.messages.count : -1, initial: true) {
+            if isWatching { multipeer.markAllSeen() }
+        }
+        .onChange(of: inputFocused) { if inputFocused { showsStickers = false } }
+        .onChange(of: draft) { multipeer.draftChanged(isEmpty: isDraftEmpty) }
+        .onDisappear { multipeer.draftChanged(isEmpty: true) }
     }
+
+    private var isWatching: Bool { isOnScreen && scenePhase == .active }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -91,33 +121,60 @@ struct ChatSidebarView: View {
     private var feed: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(multipeer.messages) { message in
-                        ChatBubble(message: message, isMine: isMine(message))
-                            .id(message.id)
+                let rows = ChatLayout.rows(for: multipeer.messages, localPlayerId: multipeer.localPlayerId)
+                let lastMine = rows.last { $0.isMine && $0.message.reaction == nil }?.id
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(rows) { row in
+                        ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
+                            guard multipeer.isChatAllowed else { return }
+                            pickingId = pickingId == row.id ? nil : row.id
+                        }
                     }
+                    TypingRow()
+                    Color.clear.frame(height: 1).id(Self.feedEnd)
                 }
-                .padding(10)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+                .animation(.spring(duration: 0.25), value: pickingId)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // Tocar ou arrastar nas mensagens também fecha o teclado.
             .scrollDismissesKeyboard(.immediately)
-            .onTapGesture { inputFocused = false }
+            .onTapGesture {
+                inputFocused = false
+                pickingId = nil
+            }
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.line, lineWidth: 3))
-            .onChange(of: multipeer.messages.count) {
-                guard let last = multipeer.messages.last else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
-                    proxy.scrollTo(last.id, anchor: .bottom)
-                }
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: multipeer.messages.last?.id) {
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
+            }
+            .onChange(of: multipeer.typingPlayers.isEmpty) { _, nobody in
+                guard !nobody else { return }
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
             }
         }
     }
+
+    private static let feedEnd = "fim"
 
     private var quickChat: some View { QuickTalkPanel() }
 
     private var inputBar: some View {
         HStack(spacing: 8) {
+            Button {
+                inputFocused = false
+                showsStickers.toggle()
+            } label: {
+                FrogView(colorHex: multipeer.localColorHex, showsBelly: false)
+                    .frame(width: 28)
+                    .frame(width: 44, height: 44)
+                    .background(showsStickers ? Palette.lineStrong : .white, in: Circle())
+                    .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(showsStickers ? "Fechar figurinhas" : "Figurinhas")
             TextField("Escreva aqui…", text: $draft)
                 .font(AppFont.body(15, weight: 600))
                 .foregroundStyle(Palette.ink)
@@ -158,13 +215,9 @@ struct ChatSidebarView: View {
             inputFocused = false
             return
         }
-        multipeer.sendChat(draft)
-        draft = ""
+        // Se o sapinho mandou demais, o texto fica no campo para tentar de novo.
+        if multipeer.sendChat(draft) { draft = "" }
         inputFocused = true
-    }
-
-    private func isMine(_ message: ChatMessage) -> Bool {
-        !message.isSystemEvent && message.senderName == multipeer.localName
     }
 }
 
@@ -180,44 +233,5 @@ struct QuickReplyStyle: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
             .background(RoundedRectangle(cornerRadius: 14).fill(Palette.line).offset(y: configuration.isPressed ? 0 : 3))
             .offset(y: configuration.isPressed ? 3 : 0)
-    }
-}
-
-private struct ChatBubble: View {
-    let message: ChatMessage
-    let isMine: Bool
-
-    var body: some View {
-        if message.isSystemEvent {
-            Text(message.text)
-                .font(AppFont.body(13, weight: 700, relativeTo: .caption))
-                .foregroundStyle(Palette.inkMid)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(Palette.sand, in: Capsule())
-                .frame(maxWidth: .infinity, alignment: .center)
-        } else {
-            let tint = Color(hex: message.senderColorHex)
-            VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
-                Text(isMine ? "Você" : message.senderName)
-                    .font(AppFont.body(13, weight: 800, relativeTo: .caption))
-                    .foregroundStyle(Palette.inkMid)
-                Text(message.text)
-                    .font(message.reaction == nil ? AppFont.body(15, weight: 600, relativeTo: .callout) : .system(size: 28))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        tint.opacity(isMine ? 0.28 : 0.18),
-                        in: UnevenRoundedRectangle(
-                            topLeadingRadius: isMine ? 16 : 4, bottomLeadingRadius: 16,
-                            bottomTrailingRadius: 16, topTrailingRadius: isMine ? 4 : 16
-                        )
-                    )
-            }
-            .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
-            .accessibilityElement(children: .combine)
-        }
     }
 }

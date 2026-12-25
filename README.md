@@ -131,6 +131,32 @@ tem sapo visível na tela (só assiste, saiu da dança, é o vaga-lume) fala de 
 viaja como mensagem do chat com `reaction`, então segue as mesmas regras e a mesma restrição
 do aparelho. A lista fica em `Models/QuickEmoji.swift`; os balões, em `Views/Components/EmojiTalk.swift`.
 
+### Conversa da sala
+
+Balões no estilo de mensagens, em todos os jogos. Quem é quem vem do id do jogador, então dois
+irmãos podem usar o mesmo nome.
+
+- **Balões**: seguidos da mesma pessoa ficam juntos, com o nome uma vez e o biquinho no último. A
+  hora só aparece depois de 3 minutos de silêncio (`Models/ChatModels.swift`, `ChatLayout`).
+- **Não enviada**: aparece no próprio balão; um toque manda de novo. Mais de 5 mensagens em
+  4 segundos esperam um pouquinho.
+- **Digitando, entregue e visto**: viajam em `ChatSignal`, sem texto. O "visto" quer dizer que a
+  mensagem apareceu na tela com o app aberto, não que alguém leu.
+- **Reações e figurinhas**: tocar num balão abre ❤️ 😂 😮 💪 🎉; o sapinho ao lado do campo de texto
+  abre as figurinhas, desenhadas em `ChatStickerView.swift`.
+- **Aviso de mensagem nova**: com a conversa fechada, um balão por 3,5 segundos e o número de novas
+  no botão. Batalha e Corrida ganharam o botão **Conversa** no alto.
+
+**Voltar para a sala.** O iOS corta a rede local quando o app sai da tela. Quem volta entra sozinho
+na mesma sala, com a conversa de antes; se a sala fechou, o app diz isso. Se foi o anfitrião que
+saiu, os convidados esperam por ele até 2 minutos. No meio de uma partida, quem caiu assiste até a
+próxima.
+
+**Área dos responsáveis** (em **Seu sapo**, depois de uma conta): liga o lembrete "Você saiu da lagoa.
+Toque para voltar", escolhe o horário de silêncio (20h às 8h) e desliga o "visto". A permissão de
+notificações só é pedida ali. Mensagem com o app fechado precisaria de push, que pede a conta paga
+da Apple.
+
 ### Dança das Folhas
 
 Dança das cadeiras na lagoa, para 2 a 4 jogadores ou sozinho contra três sapos do

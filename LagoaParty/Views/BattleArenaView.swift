@@ -92,6 +92,7 @@ struct BattleArenaView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                ChatButton()
                 EmojiButton()
                 Button {
                     onExit()

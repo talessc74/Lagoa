@@ -128,6 +128,7 @@ struct RoomArenaFrame<Content: View>: View {
             }
             if match.isMatchOver { RoomVoteOverlay() }
         }
+        .modifier(ChatOverArena())
         // Começou outra partida: a escolha aberta não vale mais.
         .onChange(of: match.isMatchOver) { isAdding = false }
     }
