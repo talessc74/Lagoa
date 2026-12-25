@@ -49,6 +49,18 @@ Trocar de jogo na sala deve fechar o anterior em todos os aparelhos.
 
 Os emojis rápidos, que aparecem num balão sobre o sapo, devem vir da lista fixa `QuickEmoji`, sem texto livre junto. O anfitrião deve preencher de quem é o sapo e limitar a frequência. Onde o chat não é permitido, os emojis também não devem ser enviados nem mostrados.
 
+#### 08-chat-identity-must-come-from-the-host
+
+Quem fala na conversa deve ser reconhecido pelo id do jogador, nunca pelo nome. O anfitrião deve preencher id, nome, cor e hora de toda mensagem de cliente, e segurar quem manda mensagens demais em poucos segundos.
+
+#### 09-chat-signals-must-not-carry-text
+
+"Digitando", "entregue", "visto" e reações no balão devem viajar em `ChatSignal`, sem texto. "Entregue" e "visto" devem chegar só ao autor da mensagem. Reações e figurinhas devem vir de listas fixas do app, sem opção negativa.
+
+#### 10-device-notices-must-be-turned-on-by-an-adult
+
+O lembrete ao sair da sala deve começar desligado. A permissão de notificações deve ser pedida só na área dos responsáveis, depois da conta. O aviso não deve levar nome nem mensagem, e deve respeitar o horário de silêncio.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando

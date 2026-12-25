@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// A sala de até 4 aparelhos, no modelo host-authoritative: o host guarda a lista de
 /// jogadores e retransmite o chat; os clientes entram, se apresentam (`hello`) e
@@ -43,6 +44,17 @@ final class MultipeerManager {
     static let reactionCooldown: TimeInterval = 0.5
     /// O host aceita um pouco menos, porque a rede pode juntar dois envios.
     static let hostReactionCooldown: TimeInterval = 0.25
+    /// "Digitando" some sozinho se ninguém renovar.
+    static let typingDuration: Duration = .seconds(4)
+    /// De quanto em quanto tempo quem escreve renova o sinal.
+    static let typingInterval: TimeInterval = 2
+    /// Quanto tempo o aviso de ir com calma fica na tela.
+    static let slowDownDuration: Duration = .seconds(2.5)
+    /// Quanto tempo o convidado espera o anfitrião voltar para a sala.
+    static let hostWait: Duration = .seconds(120)
+    /// Ao voltar para o app, quanto tempo procura a sala antes de dizer que fechou.
+    static let returnSearch: Duration = .seconds(12)
+    private static let rejoinPause: Duration = .seconds(3)
 
     // MARK: Estado observado pelas telas
 
@@ -53,6 +65,16 @@ final class MultipeerManager {
     private(set) var messages: [ChatMessage] = []
     /// Emojis na tela agora, no máximo um por jogador.
     private(set) var reactions: [ChatMessage] = []
+    /// O que aconteceu com cada mensagem: chegou, foi vista, ganhou reação.
+    private(set) var ledger = ChatLedger()
+    /// Quem está escrevendo agora, sem contar este jogador.
+    private(set) var typingPlayers: [String] = []
+    /// Este jogador mandou mensagens demais e precisa esperar um pouquinho.
+    private(set) var isSlowedDown = false
+    /// A conexão caiu; se o anfitrião voltar, este aparelho entra sozinho.
+    private(set) var isWaitingForHost = false
+    /// Mensagens dos outros que já apareceram na tela deste aparelho.
+    private var seenIds: Set<UUID> = []
     private(set) var localName = ""
     private(set) var localColorHex = FrogColor.esmeralda.hex
     private(set) var localAccessory: FrogAccessory?
@@ -73,6 +95,21 @@ final class MultipeerManager {
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
     /// Quando cada jogador mandou o último emoji.
     @ObservationIgnored private var lastReactionAt: [String: Date] = [:]
+    @ObservationIgnored private var chatThrottle = ChatThrottle(limit: 5, window: 4)
+    /// O host aceita um pouco mais, porque a rede pode juntar envios.
+    @ObservationIgnored private var hostChatThrottle = ChatThrottle(limit: 7, window: 4)
+    @ObservationIgnored private var bubbleThrottle = ChatThrottle(limit: 8, window: 4)
+    @ObservationIgnored private var hostSignalThrottle = ChatThrottle(limit: 40, window: 4)
+    /// Host: autor de cada mensagem repassada, para levar o "visto" só a ele.
+    @ObservationIgnored private var authors: [UUID: String] = [:]
+    @ObservationIgnored private var typingTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var lastTypingSentAt: Date?
+    @ObservationIgnored private var slowDownTask: Task<Void, Never>?
+    /// Sala de onde este aparelho caiu e para onde tenta voltar.
+    @ObservationIgnored private var lostRoom: Room?
+    @ObservationIgnored private var lostRoomTask: Task<Void, Never>?
+    /// Escolhas da área dos responsáveis.
+    @ObservationIgnored var familySettings: () -> FamilySettings = { .load() }
 
     /// A sala de agora (ou a última) é pela internet.
     private(set) var isOnline = false
@@ -136,6 +173,7 @@ final class MultipeerManager {
 
     func join(_ room: Room) {
         guard role == .client, !isOnline else { return }
+        if room.peer != lostRoom?.peer { forgetLostRoom() }
         hostPeer = room.peer
         status = .connecting(hostName: room.hostName)
         nearby.join(room.peer)
@@ -170,19 +208,102 @@ final class MultipeerManager {
         status = .idle
         connectedPeers = []
         discoveredRooms = []
-        messages = []
+        clearChat()
         clearReactions()
+        forgetLostRoom()
         roster = []
         peerPlayers = [:]
         if wasInRoom { onRoomClosed?() }
     }
 
-    func sendChat(_ rawText: String) {
+    /// Devolve `false` se a mensagem não entrou na conversa (o texto continua no campo).
+    @discardableResult
+    func sendChat(_ rawText: String, now: Date = Date()) -> Bool {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, isInRoom, isChatAllowed else { return }
-        let message = ChatMessage(senderName: localName, senderColorHex: localColorHex, text: text)
+        guard !text.isEmpty else { return false }
+        return post(ownMessage(text: text), now: now)
+    }
+
+    @discardableResult
+    func sendSticker(_ sticker: ChatSticker, now: Date = Date()) -> Bool {
+        post(ownMessage(sticker: sticker), now: now)
+    }
+
+    /// Manda de novo uma mensagem que não saiu. Vai com o mesmo id: quem já recebeu não vê duas vezes.
+    func resend(_ id: UUID, now: Date = Date()) {
+        guard let old = messages.first(where: { $0.id == id }), old.isFrom(localPlayerId),
+              ledger.delivery(of: id, showsSeen: false) == .failed else { return }
+        post(ownMessage(id: id, text: old.text, sticker: old.sticker), now: now, replacing: true)
+    }
+
+    private func ownMessage(id: UUID = UUID(), text: String = "", sticker: ChatSticker? = nil) -> ChatMessage {
+        ChatMessage(
+            id: id, senderName: localName, senderColorHex: localColorHex, text: text,
+            sticker: sticker, senderId: localPlayerId
+        )
+    }
+
+    @discardableResult
+    private func post(_ message: ChatMessage, now: Date, replacing: Bool = false) -> Bool {
+        guard isInRoom, isChatAllowed else { return false }
+        guard chatThrottle.allows(localPlayerId, now: now) else {
+            slowDown()
+            return false
+        }
+        if replacing {
+            messages.removeAll { $0.id == message.id }
+            ledger.clearFailure(message.id)
+        }
         messages.append(message)
-        send(.chat(message), to: connectedPeers)
+        authors[message.id] = localPlayerId
+        lastTypingSentAt = nil
+        if !send(.chat(message), to: connectedPeers) { ledger.markFailed(message.id) }
+        return true
+    }
+
+    /// O campo de texto mudou. Os outros só ficam sabendo que há alguém escrevendo.
+    func draftChanged(isEmpty: Bool, now: Date = Date()) {
+        guard isInRoom, isChatAllowed else { return }
+        if isEmpty {
+            guard lastTypingSentAt != nil else { return }
+            lastTypingSentAt = nil
+        } else {
+            if let last = lastTypingSentAt, abs(now.timeIntervalSince(last)) < Self.typingInterval { return }
+            lastTypingSentAt = now
+        }
+        sendSignal(.typing(!isEmpty))
+    }
+
+    /// Põe a reação no balão; a mesma de novo tira.
+    func toggleBubbleReaction(_ reaction: BubbleReaction, on messageId: UUID, now: Date = Date()) {
+        guard isInRoom, isChatAllowed, messages.contains(where: { $0.id == messageId && !$0.isSystemEvent }),
+              bubbleThrottle.allows(localPlayerId, now: now) else { return }
+        let new = ledger.reaction(to: messageId, by: localPlayerId) == reaction ? nil : reaction
+        ledger.react(new, to: messageId, by: localPlayerId)
+        sendSignal(.bubbleReaction(messageId: messageId, reaction: new))
+    }
+
+    func delivery(of message: ChatMessage) -> ChatDelivery {
+        ledger.delivery(of: message.id, showsSeen: familySettings().showsSeen)
+    }
+
+    /// Mensagens dos outros que ainda não apareceram na tela. O emoji rápido já
+    /// aparece sobre o sapo, então não conta.
+    var unreadMessages: [ChatMessage] {
+        messages.filter { !$0.isSystemEvent && $0.reaction == nil && !$0.isFrom(localPlayerId) && !seenIds.contains($0.id) }
+    }
+
+    /// Sapo de quem mandou, com enfeite. Quem já saiu da sala fica só com a cor.
+    func look(of message: ChatMessage) -> FrogLook {
+        roster.first { $0.id == message.senderId }?.look ?? FrogLook(colorHex: message.senderColorHex)
+    }
+
+    /// A conversa está na tela, com o app aberto.
+    func markAllSeen() {
+        let unread = unreadMessages.map(\.id)
+        guard !unread.isEmpty else { return }
+        seenIds.formUnion(unread)
+        if familySettings().showsSeen { sendReceipt(unread, stage: .seen) }
     }
 
     /// Emoji rápido: entra na conversa e aparece sobre o sapo em todos os aparelhos.
@@ -194,6 +315,7 @@ final class MultipeerManager {
             reaction: emoji, senderId: localPlayerId
         )
         receive(message)
+        authors[message.id] = localPlayerId
         send(.chat(message), to: connectedPeers)
     }
 
@@ -244,6 +366,7 @@ final class MultipeerManager {
         guard fromOnline == isOnline, role != .idle else { return }
         switch event {
         case .roomFound(let peer, let hostName):
+            defer { rejoinIfLost(peer) }
             guard !discoveredRooms.contains(where: { $0.peer == peer }) else { return }
             discoveredRooms.append(Room(peer: peer, hostName: hostName))
         case .roomLost(let peer):
@@ -288,18 +411,38 @@ final class MultipeerManager {
         connectedPeers = []
         peerPlayers = [:]
         clearReactions()
+        clearTyping()
         roster = []
         if wasInRoom { onRoomClosed?() }
     }
 
-    private func send(_ packet: NetworkPacket, to peers: [Peer], reliable: Bool? = nil) {
-        guard let transport, !peers.isEmpty else { return }
+    /// Devolve `false` se o envio falhou. Sem ninguém na sala não há o que falhar.
+    @discardableResult
+    private func send(_ packet: NetworkPacket, to peers: [Peer], reliable: Bool? = nil) -> Bool {
+        guard let transport, !peers.isEmpty else { return true }
         do {
             let data = try packet.encoded()
             let isReliable = reliable ?? packet.requiresReliableDelivery
             try transport.send(data, to: peers, reliable: isReliable)
+            return true
         } catch {
-            messages.append(.system("Não consegui enviar: \(error.localizedDescription)"))
+            reportFailure(of: packet, error)
+            return false
+        }
+    }
+
+    private nonisolated static let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "sala")
+    static let lostSignalText = "Sinal fraco! Chegue mais perto dos amigos."
+
+    /// A conversa mostra a falha no próprio balão; os sinais podem se perder em silêncio.
+    /// O resto vira um aviso só, em palavras de criança: o erro técnico vai para o log.
+    private func reportFailure(of packet: NetworkPacket, _ error: Error) {
+        switch packet {
+        case .chat, .chatSignal: break
+        default:
+            Self.log.error("Falha ao enviar pacote: \(error.localizedDescription, privacy: .public)")
+            if let last = messages.last, last.text == Self.lostSignalText || delivery(of: last) == .failed { return }
+            messages.append(.system(Self.lostSignalText))
         }
     }
 
@@ -308,6 +451,7 @@ final class MultipeerManager {
         connectedPeers.append(peer)
         if role == .client, peer == hostPeer {
             status = .connected(hostName: peer.name)
+            forgetLostRoom()
             if !isOnline { nearby.pauseBrowsing() }
             roster = [localPlayer]
             send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory), to: [peer])
@@ -331,9 +475,18 @@ final class MultipeerManager {
             hostPeer = nil
             status = .failed(reason)
             roster = []
-            nearby.resumeBrowsing()
-            if wasConnected { onRoomClosed?() }
+            clearTyping()
+            if wasConnected {
+                waitForHost(Room(peer: peer, hostName: discoveredRooms.first { $0.peer == peer }?.hostName ?? peer.name))
+                // A lista de salas é refeita: a que caiu só volta se aparecer de novo.
+                discoveredRooms = []
+                nearby.resumeBrowsing()
+                onRoomClosed?()
+            } else if lostRoom?.peer == peer {
+                retryLostRoom()
+            }
         } else if role == .host, wasConnected {
+            if let player = peerPlayers[peer] { setTyping(false, player.id) }
             peerPlayers[peer] = nil
             rebuildHostRoster()
             announce("\(peer.name) saiu da sala")
@@ -350,6 +503,7 @@ final class MultipeerManager {
     /// Põe a mensagem na conversa e, se for um emoji, no balão do sapo.
     private func receive(_ message: ChatMessage) {
         messages.append(message)
+        if let senderId = message.senderId { setTyping(false, senderId) }
         guard message.reaction != nil, let senderId = message.senderId else { return }
         reactions.removeAll { $0.senderId == senderId }
         reactions.append(message)
@@ -377,36 +531,12 @@ final class MultipeerManager {
 
         switch packet {
         case .chat(let incoming):
+            if localIsHost { relay(incoming, from: peer) } else { receiveFromHost(incoming) }
+        case .chatSignal(let playerId, let signal):
             if localIsHost {
-                // O host assina a mensagem com o nome real do aparelho e não deixa
-                // cliente se passar por evento do sistema nem pelo sapo de outro.
-                let senderId = incoming.reaction == nil ? nil : playerId(for: peer)
-                if incoming.reaction != nil {
-                    guard let senderId, canReact(senderId, after: Self.hostReactionCooldown, now: Date()) else { return }
-                }
-                let message = ChatMessage(
-                    id: incoming.id,
-                    senderName: peer.name,
-                    senderColorHex: incoming.senderColorHex,
-                    text: incoming.text,
-                    timestamp: incoming.timestamp,
-                    reaction: incoming.reaction,
-                    senderId: senderId
-                )
-                if isChatAllowed { receive(message) }
-                send(.chat(message), to: connectedPeers.filter { $0 != peer })
-            } else {
-                let message = ChatMessage(
-                    id: incoming.id,
-                    senderName: incoming.senderName,
-                    senderColorHex: incoming.senderColorHex,
-                    text: incoming.text,
-                    isSystemEvent: incoming.isSystemEvent,
-                    timestamp: incoming.timestamp,
-                    reaction: incoming.reaction,
-                    senderId: incoming.senderId
-                )
-                if isChatAllowed || message.isSystemEvent { receive(message) }
+                relay(signal, by: playerId, from: peer)
+            } else if isChatAllowed, playerId != localPlayerId {
+                apply(signal, by: playerId)
             }
         case .hello(let playerId, let colorHex, let accessory):
             registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex, accessory: accessory)
@@ -445,6 +575,214 @@ final class MultipeerManager {
         }
     }
 
+    // MARK: Conversa
+
+    /// Host: assina a mensagem com nome, cor, id e hora de verdade e repassa. Cliente
+    /// não se passa por evento do sistema nem pelo sapo de outro.
+    private func relay(_ incoming: ChatMessage, from peer: Peer) {
+        guard let player = peerPlayers[peer] else { return }
+        // Reenvio de algo que já chegou: só confirma.
+        if let author = authors[incoming.id] {
+            if author == player.id { send(.chatSignal(playerId: localPlayerId, signal: .receipt(ids: [incoming.id], stage: .delivered)), to: [peer]) }
+            return
+        }
+        if incoming.reaction != nil {
+            guard canReact(player.id, after: Self.hostReactionCooldown, now: Date()) else { return }
+        } else if !hostChatThrottle.allows(player.id, now: Date()) {
+            send(.chatSignal(playerId: localPlayerId, signal: .receipt(ids: [incoming.id], stage: .held)), to: [peer])
+            return
+        }
+        let message = ChatMessage(
+            id: incoming.id,
+            senderName: player.name,
+            senderColorHex: player.colorHex,
+            text: incoming.text,
+            reaction: incoming.reaction,
+            sticker: incoming.sticker,
+            senderId: player.id
+        )
+        authors[message.id] = player.id
+        send(.chat(message), to: connectedPeers.filter { $0 != peer })
+        guard isChatAllowed else { return }
+        receive(message)
+        if message.reaction == nil { sendReceipt([message.id], stage: .delivered) }
+    }
+
+    /// Cliente: a hora é a deste aparelho, porque os relógios podem não bater.
+    private func receiveFromHost(_ incoming: ChatMessage) {
+        guard isChatAllowed || incoming.isSystemEvent, !messages.contains(where: { $0.id == incoming.id }) else { return }
+        let message = ChatMessage(
+            id: incoming.id,
+            senderName: incoming.senderName,
+            senderColorHex: incoming.senderColorHex,
+            text: incoming.text,
+            isSystemEvent: incoming.isSystemEvent,
+            reaction: incoming.reaction,
+            sticker: incoming.sticker,
+            senderId: incoming.senderId
+        )
+        receive(message)
+        if !message.isSystemEvent, message.reaction == nil { sendReceipt([message.id], stage: .delivered) }
+    }
+
+    private func sendSignal(_ signal: ChatSignal) {
+        send(.chatSignal(playerId: localPlayerId, signal: signal))
+    }
+
+    /// No host o aviso vai direto a cada autor; no cliente, ao host, que entrega.
+    private func sendReceipt(_ ids: [UUID], stage: ReceiptStage) {
+        let last = Array(ids.suffix(ChatSignal.maxReceiptIds))
+        if role == .host {
+            deliverReceipt(last, stage: stage, by: localPlayerId)
+        } else {
+            sendSignal(.receipt(ids: last, stage: stage))
+        }
+    }
+
+    /// Host: separa as mensagens por autor. Só o autor sabe quem viu.
+    private func deliverReceipt(_ ids: [UUID], stage: ReceiptStage, by playerId: String) {
+        let known = ids.prefix(ChatSignal.maxReceiptIds).filter { authors[$0] != nil && authors[$0] != playerId }
+        for (author, ids) in Dictionary(grouping: known, by: { authors[$0]! }) {
+            let signal = ChatSignal.receipt(ids: ids, stage: stage)
+            if author == localPlayerId {
+                apply(signal, by: playerId)
+            } else {
+                send(.chatSignal(playerId: playerId, signal: signal), toPlayer: author)
+            }
+        }
+    }
+
+    /// Host: confere de quem é o sinal e passa adiante.
+    private func relay(_ signal: ChatSignal, by playerId: String, from peer: Peer) {
+        guard peerPlayers[peer]?.id == playerId, hostSignalThrottle.allows(playerId, now: Date()) else { return }
+        switch signal {
+        case .receipt(let ids, let stage):
+            // Só o host segura mensagem.
+            guard stage != .held else { return }
+            deliverReceipt(ids, stage: stage, by: playerId)
+            return
+        case .bubbleReaction(let messageId, _):
+            guard authors[messageId] != nil else { return }
+        case .typing:
+            break
+        }
+        if isChatAllowed { apply(signal, by: playerId) }
+        send(.chatSignal(playerId: playerId, signal: signal), to: connectedPeers.filter { $0 != peer })
+    }
+
+    private func apply(_ signal: ChatSignal, by playerId: String) {
+        switch signal {
+        case .typing(let isTyping):
+            setTyping(isTyping, playerId)
+        case .receipt(let ids, let stage):
+            for id in ids where messages.contains(where: { $0.id == id && $0.isFrom(localPlayerId) }) {
+                ledger.record(stage, of: id, by: playerId)
+            }
+        case .bubbleReaction(let messageId, let reaction):
+            guard messages.contains(where: { $0.id == messageId && !$0.isSystemEvent }) else { return }
+            ledger.react(reaction, to: messageId, by: playerId)
+        }
+    }
+
+    private func setTyping(_ isTyping: Bool, _ playerId: String) {
+        typingTasks.removeValue(forKey: playerId)?.cancel()
+        guard isTyping else {
+            if typingPlayers.contains(playerId) { typingPlayers.removeAll { $0 == playerId } }
+            return
+        }
+        if !typingPlayers.contains(playerId) { typingPlayers.append(playerId) }
+        typingTasks[playerId] = Task { [weak self] in
+            try? await Task.sleep(for: Self.typingDuration)
+            if !Task.isCancelled { self?.setTyping(false, playerId) }
+        }
+    }
+
+    private func clearTyping() {
+        typingTasks.values.forEach { $0.cancel() }
+        typingTasks = [:]
+        typingPlayers = []
+        lastTypingSentAt = nil
+    }
+
+    private func slowDown() {
+        isSlowedDown = true
+        slowDownTask?.cancel()
+        slowDownTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.slowDownDuration)
+            if !Task.isCancelled { self?.isSlowedDown = false }
+        }
+    }
+
+    private func clearChat() {
+        messages = []
+        ledger = ChatLedger()
+        seenIds = []
+        authors = [:]
+        clearTyping()
+        slowDownTask?.cancel()
+        isSlowedDown = false
+        chatThrottle.reset()
+        hostChatThrottle.reset()
+        bubbleThrottle.reset()
+        hostSignalThrottle.reset()
+    }
+
+    // MARK: Voltar para a sala
+
+    /// O app voltou para a frente. Se a conexão caiu enquanto ele estava fora,
+    /// procura a mesma sala; se ela não existe mais, diz isso claramente.
+    func appReturned() {
+        guard role == .client, !isOnline, let room = lostRoom, case .failed = status else { return }
+        discoveredRooms = []
+        status = .connecting(hostName: room.hostName)
+        nearby.pauseBrowsing()
+        nearby.resumeBrowsing()
+        startLostRoomTimer(Self.returnSearch) { manager in
+            manager.forgetLostRoom()
+            // Já achou e está entrando: quem decide agora é a conexão.
+            guard manager.hostPeer == nil else { return }
+            manager.status = .failed("A sala de \(room.hostName) não está mais aberta.")
+        }
+    }
+
+    private func waitForHost(_ room: Room) {
+        lostRoom = room
+        isWaitingForHost = true
+        startLostRoomTimer(Self.hostWait) { $0.forgetLostRoom() }
+    }
+
+    private func startLostRoomTimer(_ duration: Duration, then action: @escaping @MainActor (MultipeerManager) -> Void) {
+        lostRoomTask?.cancel()
+        lostRoomTask = Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled, let self, !self.isInRoom else { return }
+            action(self)
+        }
+    }
+
+    private func rejoinIfLost(_ peer: Peer) {
+        guard let lostRoom, lostRoom.peer == peer, hostPeer == nil else { return }
+        join(lostRoom)
+    }
+
+    /// A sala ainda aparece por perto, mas a entrada falhou: tenta mais uma vez daqui a pouco.
+    private func retryLostRoom() {
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.rejoinPause)
+            guard let self, let room = self.lostRoom, self.discoveredRooms.contains(where: { $0.peer == room.peer }) else { return }
+            self.rejoinIfLost(room.peer)
+        }
+    }
+
+    private func forgetLostRoom() {
+        lostRoomTask?.cancel()
+        lostRoomTask = nil
+        lostRoom = nil
+        isWaitingForHost = false
+    }
+
+    // MARK: Jogadores
+
     /// Host: o cliente disse quem é. O nome vem do próprio aparelho conectado
     /// (o mesmo que assina o chat) e a cor precisa ser uma das do jogo.
     private func registerPlayer(peer: Peer, playerId: String, colorHex: String, accessory: FrogAccessory?) {
@@ -462,7 +800,7 @@ final class MultipeerManager {
         rebuildHostRoster()
     }
 
-    private var localPlayer: PlayerState {
+    var localPlayer: PlayerState {
         PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex, accessory: localAccessory)
     }
 

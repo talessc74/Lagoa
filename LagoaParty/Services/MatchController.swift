@@ -559,7 +559,7 @@ final class MatchController {
         case .hangmanState(let snapshot):
             guard !isHost else { return }
             applyHangman(snapshot)
-        case .chat, .hello:
+        case .chat, .chatSignal, .hello:
             break
         }
     }

@@ -49,6 +49,7 @@ struct FrogSheet: View {
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
     @AppStorage("frogAccessory") private var frogAccessory: FrogAccessory?
+    @State private var showsFamilyArea = false
 
     var body: some View {
         PickerSheet(title: "Seu sapo", subtitle: nil, done: "Pronto") {
@@ -73,8 +74,17 @@ struct FrogSheet: View {
                 // Na largura toda, para som e vibração ficarem lado a lado.
                 FeedbackToggles()
                 EmojiFavoritesEditor()
+                Button { showsFamilyArea = true } label: {
+                    Label("Área dos responsáveis", systemImage: "lock.fill")
+                        .font(AppFont.body(15, weight: 800))
+                        .foregroundStyle(Palette.inkMid)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
+        .sheet(isPresented: $showsFamilyArea) { FamilyAreaSheet() }
     }
 
     private var nameField: some View {
@@ -164,7 +174,7 @@ struct EmojiFavoritesSheet: View {
 }
 
 /// Moldura das folhas da tela de escolha: título, botão de fechar e conteúdo que rola.
-private struct PickerSheet<Content: View>: View {
+struct PickerSheet<Content: View>: View {
     let title: String
     let subtitle: String?
     let done: String
