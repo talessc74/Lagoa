@@ -102,6 +102,10 @@ struct DragonflyPondView: View {
                 Canvas { context, size in
                     scene.draw(in: context, layout: PondLayout(size: size), time: timeline.date.timeIntervalSinceReferenceDate)
                 }
+                .overlay {
+                    // Os sapos ficam embaixo: quem só assiste fala do lado esquerdo.
+                    ReactionLayer(corner: .leading) { scene.frogAnchor($0, layout: PondLayout(size: geo.size)) }
+                }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
                     feedback.update(with: engine)
@@ -165,6 +169,13 @@ private struct DragonflyScene: Sendable {
         for pop in pops { drawPop(pop, in: context, layout: layout) }
     }
 
+    func frogAnchor(_ playerId: String, layout: PondLayout) -> FrogAnchor? {
+        guard let player = players.first(where: { $0.id == playerId }) else { return nil }
+        let mouth = layout.point(DragonflyField.mouth(of: player.position))
+        let size = layout.length(Self.frogSize)
+        return FrogAnchor(head: CGPoint(x: mouth.x, y: mouth.y - size * 0.42), height: size)
+    }
+
     private func drawFrog(_ player: PlayerState, in context: GraphicsContext, layout: PondLayout) {
         let mouth = layout.point(DragonflyField.mouth(of: player.position))
         let size = layout.length(Self.frogSize)
@@ -176,7 +187,7 @@ private struct DragonflyScene: Sendable {
         // A boca do desenho fica em (50, 56) na caixa do sapo.
         frog.translateBy(x: mouth.x - size * 0.5, y: mouth.y - size * 0.56)
         frog.scaleBy(x: size / 100, y: size / 100)
-        FrogDrawing.draw(in: &frog, tint: Color(hex: player.colorHex), showsBelly: true)
+        FrogDrawing.draw(in: &frog, look: player.look, showsBelly: true)
         if tongues.contains(where: { $0.playerId == player.id }) {
             frog.fill(Path(ellipseIn: CGRect(x: 38, y: 47, width: 24, height: 18)), with: .color(Palette.ink))
         }

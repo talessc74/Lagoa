@@ -44,18 +44,22 @@ struct HowToPlaySheet: View {
     }
 }
 
-/// Nome e cor do sapo, mais som e vibração do aparelho.
+/// Nome, cor e enfeite do sapo, mais som e vibração do aparelho.
 struct FrogSheet: View {
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
+    @AppStorage("frogAccessory") private var frogAccessory: FrogAccessory?
 
     var body: some View {
         PickerSheet(title: "Seu sapo", subtitle: nil, done: "Pronto") {
             VStack(alignment: .leading, spacing: 20) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 24, alignment: .top)], alignment: .leading, spacing: 20) {
-                    HStack(spacing: 16) {
-                        FrogView(colorHex: frogColor.hex).frame(width: 76)
-                        nameField
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack(spacing: 16) {
+                            FrogView(look: FrogLook(colorHex: frogColor.hex, accessory: frogAccessory)).frame(width: 76)
+                            nameField
+                        }
+                        accessoryPicker
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Cor do sapo").font(AppFont.body(15, weight: 800))
@@ -68,6 +72,7 @@ struct FrogSheet: View {
                 }
                 // Na largura toda, para som e vibração ficarem lado a lado.
                 FeedbackToggles()
+                EmojiFavoritesEditor()
             }
         }
     }
@@ -85,6 +90,43 @@ struct FrogSheet: View {
                 .background(Color(hex: "#FFFBF4"), in: RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
         }
+    }
+
+    private var accessoryPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Enfeite").font(AppFont.body(15, weight: 800))
+            HStack(spacing: 8) {
+                ForEach(FrogAccessory.allCases) { accessoryButton($0) }
+                accessoryButton(nil)
+            }
+        }
+    }
+
+    private func accessoryButton(_ accessory: FrogAccessory?) -> some View {
+        let selected = frogAccessory == accessory
+        return Button {
+            frogAccessory = accessory
+        } label: {
+            VStack(spacing: 2) {
+                FrogView(look: FrogLook(colorHex: frogColor.hex, accessory: accessory)).frame(width: 48)
+                Text(accessory?.displayName ?? "Sem")
+                    .font(AppFont.body(15, weight: selected ? 800 : 700))
+                Text(accessory?.detail ?? "enfeite")
+                    .font(AppFont.body(13, weight: 600, relativeTo: .caption))
+                    .foregroundStyle(Palette.inkSoft)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(Palette.ink)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity)
+            .background(selected ? Color(hex: "#F1F8EE") : .white, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Palette.ink : Palette.line, lineWidth: selected ? 3 : 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
     private func colorButton(_ color: FrogColor) -> some View {
@@ -109,6 +151,15 @@ struct FrogSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Os emojis do acesso rápido, abertos pelo lápis do painel de conversa.
+struct EmojiFavoritesSheet: View {
+    var body: some View {
+        PickerSheet(title: "Meus emojis", subtitle: nil, done: "Pronto") {
+            EmojiFavoritesEditor(showsTitle: false)
+        }
     }
 }
 

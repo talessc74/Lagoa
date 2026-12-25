@@ -29,6 +29,8 @@ struct BattleArenaView: View {
                     .frame(width: geo.size.width * (compact ? 0.34 : 0.33))
                 mainPanel(compact: compact)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Os sapinhos daqui são segredo: quem manda o emoji fala do canto.
+                    .overlay { ReactionLayer { _ in nil } }
             }
             .padding(.horizontal, compact ? 14 : 28)
             .padding(.vertical, compact ? 8 : 20)
@@ -90,6 +92,7 @@ struct BattleArenaView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                EmojiButton()
                 Button {
                     onExit()
                 } label: {
@@ -102,6 +105,8 @@ struct BattleArenaView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Sair da partida")
             }
+            // O quadrinho de emojis abre por cima do placar.
+            .zIndex(1)
 
             scoreRow(player: me, found: snap.found(by: snap.meId), you: !snap.isSpectator, compact: compact)
             scoreRow(player: rival, found: snap.found(by: snap.rivalId), you: false, compact: compact)
@@ -131,7 +136,7 @@ struct BattleArenaView: View {
     private func scoreRow(player: PlayerState?, found: Int, you: Bool, compact: Bool) -> some View {
         let isTurn = snap.phase == .playing && snap.turn == player?.id
         return HStack(spacing: 8) {
-            FrogView(colorHex: player?.colorHex ?? FrogColor.esmeralda.hex, showsBelly: false)
+            FrogView(look: player?.look ?? .standard, showsBelly: false)
                 .frame(width: compact ? 28 : 36)
             VStack(alignment: .leading, spacing: 0) {
                 Text(you ? "\(player?.name ?? "") (você)" : player?.name ?? "")
@@ -299,10 +304,10 @@ struct BattleArenaView: View {
     /// Minha lagoa pequena: meus sapinhos e os pulos do adversário.
     private var ownCells: [GridPoint: BattlePondView.Cell] {
         var cells: [GridPoint: BattlePondView.Cell] = [:]
-        let myHex = me?.colorHex ?? FrogColor.esmeralda.hex
-        for frog in snap.myFrogs { cells[frog] = .init(content: .hiddenFrog(colorHex: myHex)) }
+        let myLook = me?.look ?? .standard
+        for frog in snap.myFrogs { cells[frog] = .init(content: .hiddenFrog(myLook)) }
         for shot in snap.shots(by: snap.rivalId) {
-            cells[shot.at] = .init(content: .result(shot.result, frogHex: myHex), isFresh: shot.serial == snap.lastShot?.serial)
+            cells[shot.at] = .init(content: .result(shot.result, frog: myLook), isFresh: shot.serial == snap.lastShot?.serial)
         }
         return cells
     }
@@ -310,25 +315,25 @@ struct BattleArenaView: View {
     /// Lagoa do adversário: meus pulos; no fim, os sapinhos que faltaram.
     private var targetCells: [GridPoint: BattlePondView.Cell] {
         var cells: [GridPoint: BattlePondView.Cell] = [:]
-        let rivalHex = rival?.colorHex ?? FrogColor.ciano.hex
+        let rivalLook = rival?.look ?? FrogLook(colorHex: FrogColor.ciano.hex)
         if snap.isMyTurn {
             for point in snap.rules.allPoints { cells[point] = .init(content: .target) }
         }
-        for frog in snap.rivalFrogs { cells[frog] = .init(content: .revealedFrog(colorHex: rivalHex)) }
+        for frog in snap.rivalFrogs { cells[frog] = .init(content: .revealedFrog(rivalLook)) }
         for shot in snap.shots(by: snap.meId) {
-            cells[shot.at] = .init(content: .result(shot.result, frogHex: rivalHex), isFresh: shot.serial == snap.lastShot?.serial)
+            cells[shot.at] = .init(content: .result(shot.result, frog: rivalLook), isFresh: shot.serial == snap.lastShot?.serial)
         }
         return cells
     }
 
     /// Escondendo: sapinhos do rascunho, folhas livres e as bloqueadas.
     private var placingCells: [GridPoint: BattlePondView.Cell] {
-        let hex = me?.colorHex ?? FrogColor.esmeralda.hex
+        let look = me?.look ?? .standard
         let frogs = snap.meReady ? Set(snap.myFrogs) : engine.draft
         var cells: [GridPoint: BattlePondView.Cell] = [:]
         for point in snap.rules.allPoints {
             if frogs.contains(point) {
-                cells[point] = .init(content: .hiddenFrog(colorHex: hex))
+                cells[point] = .init(content: .hiddenFrog(look))
             } else if !engine.canEditDraft {
                 cells[point] = .init(content: .pad)
             } else if snap.rules.neighbors(of: point).contains(where: frogs.contains) {
@@ -382,7 +387,7 @@ struct BattleArenaView: View {
             Palette.ink.opacity(0.35).ignoresSafeArea()
             VStack(spacing: 14) {
                 if let winner {
-                    FrogView(colorHex: winner.colorHex).frame(width: 90)
+                    FrogView(look: winner.look).frame(width: 90)
                 }
                 Text(won ? "Você venceu!" : "\(winner?.name ?? "") venceu!")
                     .font(AppFont.display(36, relativeTo: .largeTitle))
@@ -421,7 +426,7 @@ struct BattleArenaView: View {
                         .buttonStyle(ToyButtonStyle(kind: .secondary, height: 56, fontSize: 19))
                 }
                 if onRestart == nil {
-                    Text("A revanche começa quando o anfitrião tocar em Jogar de novo.")
+                    NextMatchNote(text: "A revanche começa quando o anfitrião tocar em Jogar de novo.")
                         .font(AppFont.body(14, weight: 600))
                         .foregroundStyle(Palette.inkSoft)
                 }

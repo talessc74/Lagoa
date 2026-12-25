@@ -300,7 +300,7 @@ struct GameEmblemView: View {
     var body: some View {
         switch emblem {
         case .pad(let type): PadSwatch(type: type)
-        case .surprisedFrog: SurprisedFrog(colorHex: FrogColor.ciano.hex).padding(4)
+        case .surprisedFrog: SurprisedFrog(look: FrogLook(colorHex: FrogColor.ciano.hex)).padding(4)
         case .figure(let figure): MemoryFigureView(figure: figure).accessibilityHidden(true)
         case .question: QuestionLeaf()
         case .leafDance: LeafDanceEmblem()

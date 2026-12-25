@@ -107,7 +107,7 @@ final class RaceEngine: Identifiable {
     /// Pista nova e contagem do começo.
     func start(players newPlayers: [PlayerState], difficulty: Difficulty) {
         guard mode != .mirror else { return }
-        let people = newPlayers.map { PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
+        let people = newPlayers.map(\.identity)
         let bots = mode == .practice ? Self.botPlayers(avoiding: people.map(\.colorHex)) : []
         players = people + bots
         bot = RaceBot(difficulty: difficulty)

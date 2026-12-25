@@ -22,6 +22,8 @@ struct RaceArenaView: View {
             TimelineView(.animation(paused: engine.game.isFinished)) { timeline in
                 VStack(spacing: compact ? 6 : 14) {
                     header(clock: engine.clock, compact: compact)
+                        // O quadrinho de emojis abre por cima da raia.
+                        .zIndex(1)
                     track(clock: engine.clock, compact: compact)
                 }
                 .padding(.horizontal, compact ? 10 : 22)
@@ -62,6 +64,7 @@ struct RaceArenaView: View {
     private func header(clock: TimeInterval, compact: Bool) -> some View {
         HStack(alignment: .top, spacing: compact ? 10 : 18) {
             RaceLanesView(game: engine.game, players: engine.players, localPlayerId: localId, clock: clock, compact: compact)
+            EmojiButton(size: compact ? 44 : 56)
             Button {
                 confirmingExit = true
             } label: {
@@ -86,7 +89,7 @@ struct RaceArenaView: View {
             let targets = game.targets(for: localId, at: clock)
             let renderer = RaceTrackRenderer(
                 game: game, racer: racer,
-                colorHex: engine.player(id)?.colorHex ?? FrogColor.esmeralda.hex,
+                look: engine.player(id)?.look ?? .standard,
                 clock: clock, targets: Set(targets), calmMotion: reduceMotion
             )
             GeometryReader { geo in
@@ -101,6 +104,8 @@ struct RaceArenaView: View {
                     ForEach(targets, id: \.self) { spot in
                         accessibleLeaf(spot, layout: layout, clock: clock)
                     }
+                    // Aqui só aparece o sapo desta raia; os rivais falam do canto.
+                    ReactionLayer(corner: .topTrailing) { $0 == id ? renderer.frogAnchor(layout: layout) : nil }
                 }
             }
             .modifier(RaceShake(amount: CGFloat(shakes)))
@@ -293,7 +298,7 @@ struct RaceResultsCard: View {
                         .buttonStyle(ToyButtonStyle(kind: .secondary, height: 56, fontSize: 19))
                 }
                 if onRestart == nil {
-                    Text("A próxima corrida começa quando o anfitrião quiser.")
+                    NextMatchNote(text: "A próxima corrida começa quando o anfitrião quiser.")
                         .font(AppFont.body(14, weight: 600))
                         .foregroundStyle(Palette.inkSoft)
                 }
@@ -312,7 +317,7 @@ struct RaceResultsCard: View {
             Text("\(placement.rank)º")
                 .font(AppFont.display(22))
                 .frame(width: 40, alignment: .leading)
-            FrogView(colorHex: player?.colorHex ?? FrogColor.esmeralda.hex, showsBelly: false).frame(width: 34)
+            FrogView(look: player?.look ?? .standard, showsBelly: false).frame(width: 34)
             Text(isLocal ? "\(player?.name ?? "") (você)" : player?.name ?? "Sapo")
                 .font(AppFont.body(17, weight: 800))
                 .lineLimit(1)
@@ -362,4 +367,5 @@ private struct RaceShake: GeometryEffect {
         onRestart: {},
         onExit: {}
     )
+    .environment(MultipeerManager())
 }

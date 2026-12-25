@@ -38,7 +38,7 @@ struct TagGame {
 
     init(players: [PlayerState], difficulty: Difficulty, duration: Int, firstCroc: Int = 0, seed: UInt64) {
         precondition(players.count >= 2, "O Pega-pega precisa de um jacaré e um sapo")
-        let clean = players.map { PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
+        let clean = players.map(\.identity)
         let rules = TagRules(difficulty: difficulty, duration: duration, playerCount: clean.count)
         let circle = clean.indices.map { clean[($0 + firstCroc) % clean.count].id }
         let order = (0..<rules.turnsPerPlayer).flatMap { _ in circle }

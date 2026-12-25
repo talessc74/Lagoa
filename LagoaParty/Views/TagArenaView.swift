@@ -26,7 +26,8 @@ struct TagArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: isCompact ? 8 : 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: isCompact ? 8 : 0) {
                 VStack(spacing: isCompact ? 6 : 10) {
                     hud
                     pond
@@ -43,6 +44,9 @@ struct TagArenaView: View {
                     }
                 }
             }
+            // Teclado aberto: o placar pode passar da altura que sobra. Presa a ela,
+            // a conversa fica inteira acima do teclado.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .overlay(alignment: .trailing) {
                 if isChatPanelOpen, isCompact, multipeer.isInRoom {
                     ChatSidebarView(onClose: { isChatPanelOpen = false })
@@ -155,7 +159,7 @@ struct TagArenaView: View {
                 if engine.isLocalCroc {
                     CrocFaceView()
                 } else if let me = state.player(engine.localPlayerId) {
-                    FrogView(colorHex: me.colorHex)
+                    FrogView(look: me.look)
                 } else {
                     CrocFaceView()
                 }
@@ -303,7 +307,7 @@ private struct TagScoreCard: View {
         let tint = Color(hex: player.colorHex)
         HStack(spacing: compact ? 5 : 8) {
             Group {
-                if isCroc { CrocFaceView() } else { FrogView(colorHex: player.colorHex, showsBelly: false) }
+                if isCroc { CrocFaceView() } else { FrogView(look: player.look, showsBelly: false) }
             }
             .frame(width: compact ? 30 : 42)
             VStack(alignment: .leading, spacing: compact ? -4 : -1) {

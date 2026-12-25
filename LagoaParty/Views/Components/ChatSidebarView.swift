@@ -3,6 +3,7 @@ import SwiftUI
 /// Painel de chat lateral: feed, quick chat e campo de texto.
 struct ChatSidebarView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     /// No iPhone o painel abre por cima da lagoa e ganha um botão de fechar.
     var onClose: (() -> Void)? = nil
     @State private var draft = ""
@@ -15,7 +16,9 @@ struct ChatSidebarView: View {
             header
             feed
             if multipeer.isChatAllowed {
-                quickChat
+                // No iPhone deitado o teclado toma meia tela: as frases saem
+                // para o topo, com o botão de fechar o teclado, continuar à vista.
+                if !(inputFocused && verticalSizeClass == .compact) { quickChat }
                 inputBar
             } else {
                 Text("A conversa está desligada neste aparelho.")
@@ -39,26 +42,35 @@ struct ChatSidebarView: View {
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            // Em painel estreito fica só a contagem, para nada vazar da borda.
-            ViewThatFits(in: .horizontal) {
-                roster(showsLabel: true)
-                roster(showsLabel: false)
-            }
-            .accessibilityElement(children: .combine)
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .heavy))
-                        .foregroundStyle(Palette.ink)
-                        .frame(width: 44, height: 44)
-                        .background(.white, in: Circle())
-                        .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+            if inputFocused {
+                // Toma o lugar da contagem, que não caberia junto em painel estreito.
+                headerButton("Fechar teclado", icon: "keyboard.chevron.compact.down") { inputFocused = false }
+            } else {
+                // Em painel estreito fica só a contagem, para nada vazar da borda.
+                ViewThatFits(in: .horizontal) {
+                    roster(showsLabel: true)
+                    roster(showsLabel: false)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Fechar conversa")
+                .accessibilityElement(children: .combine)
+            }
+            if let onClose {
+                headerButton("Fechar conversa", icon: "xmark", action: onClose)
             }
         }
         .padding(.horizontal, 4)
+    }
+
+    private func headerButton(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 44, height: 44)
+                .background(.white, in: Circle())
+                .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func roster(showsLabel: Bool) -> some View {
@@ -88,6 +100,9 @@ struct ChatSidebarView: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Tocar ou arrastar nas mensagens também fecha o teclado.
+            .scrollDismissesKeyboard(.immediately)
+            .onTapGesture { inputFocused = false }
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.line, lineWidth: 3))
             .onChange(of: multipeer.messages.count) {
@@ -99,14 +114,7 @@ struct ChatSidebarView: View {
         }
     }
 
-    private var quickChat: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            ForEach(Self.quickReplies, id: \.self) { reply in
-                Button(reply) { multipeer.sendChat(reply) }
-                    .buttonStyle(QuickReplyStyle())
-            }
-        }
-    }
+    private var quickChat: some View { QuickTalkPanel() }
 
     private var inputBar: some View {
         HStack(spacing: 8) {
@@ -143,7 +151,13 @@ struct ChatSidebarView: View {
 
     private var isDraftEmpty: Bool { draft.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    /// Mandou: o teclado fica, para emendar outra mensagem. Campo vazio: fecha.
     private func send() {
+        guard !isDraftEmpty else {
+            draft = ""
+            inputFocused = false
+            return
+        }
         multipeer.sendChat(draft)
         draft = ""
         inputFocused = true
@@ -190,7 +204,7 @@ private struct ChatBubble: View {
                     .font(AppFont.body(13, weight: 800, relativeTo: .caption))
                     .foregroundStyle(Palette.inkMid)
                 Text(message.text)
-                    .font(AppFont.body(15, weight: 600, relativeTo: .callout))
+                    .font(message.reaction == nil ? AppFont.body(15, weight: 600, relativeTo: .callout) : .system(size: 28))
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)

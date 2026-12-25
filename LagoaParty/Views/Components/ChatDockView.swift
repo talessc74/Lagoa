@@ -2,13 +2,17 @@ import SwiftUI
 
 /// Chat do iPhone deitado: uma coluna estreita ao lado da lagoa.
 /// "Conversa" abre o painel completo por cima da lagoa; "Frases" abre as
-/// frases prontas ao lado, para mandar com um toque sem largar o jogo.
+/// frases prontas ao lado. Onde não há coluna de placar, "Emojis" troca os
+/// outros botões pelos seis emojis, sem tapar a lagoa.
 /// Mensagem nova de outro jogador aparece num balão por alguns segundos.
 struct ChatDockView: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Binding var isPanelOpen: Bool
+    /// Falso nas telas em que os emojis já estão na coluna do placar.
+    var showsEmojiButton = true
 
     @State private var showsQuickReplies = false
+    @State private var showsEmojis = false
     @State private var seenCount = 0
     @State private var toast: ChatMessage?
 
@@ -16,16 +20,24 @@ struct ChatDockView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            DockButton(title: "Conversa", icon: "bubble.left.and.bubble.right.fill", badge: unreadCount) {
-                showsQuickReplies = false
-                isPanelOpen = true
-            }
-            .accessibilityLabel(unreadCount > 0 ? "Abrir conversa, \(unreadCount) novas" : "Abrir conversa")
-            if multipeer.isChatAllowed {
-                DockButton(title: "Frases", icon: "hand.wave.fill", isOn: showsQuickReplies) {
-                    showsQuickReplies.toggle()
+            if showsEmojis {
+                emojiButton
+                EmojiColumn { showsEmojis = false }
+            } else {
+                DockButton(title: "Conversa", icon: "bubble.left.and.bubble.right.fill", badge: unreadCount) {
+                    showsQuickReplies = false
+                    showsEmojis = false
+                    isPanelOpen = true
                 }
-                .accessibilityLabel(showsQuickReplies ? "Fechar frases prontas" : "Frases prontas")
+                .accessibilityLabel(unreadCount > 0 ? "Abrir conversa, \(unreadCount) novas" : "Abrir conversa")
+                if multipeer.isChatAllowed {
+                    if showsEmojiButton { emojiButton }
+                    DockButton(title: "Frases", icon: "hand.wave.fill", isOn: showsQuickReplies) {
+                        showsEmojis = false
+                        showsQuickReplies.toggle()
+                    }
+                    .accessibilityLabel(showsQuickReplies ? "Fechar frases prontas" : "Frases prontas")
+                }
             }
             Spacer(minLength: 0)
         }
@@ -46,7 +58,7 @@ struct ChatDockView: View {
         .onChange(of: multipeer.messages.count) {
             if isPanelOpen {
                 markAllSeen()
-            } else if let last = multipeer.messages.last, !last.isSystemEvent, !isMine(last) {
+            } else if let last = multipeer.messages.last, isNews(last) {
                 toast = last
             }
         }
@@ -57,9 +69,22 @@ struct ChatDockView: View {
         }
     }
 
+    private var emojiButton: some View {
+        DockButton(title: "Emojis", icon: "face.smiling", isOn: showsEmojis) {
+            showsQuickReplies = false
+            showsEmojis.toggle()
+        }
+        .accessibilityLabel(showsEmojis ? "Fechar emojis" : "Emojis")
+    }
+
     private var unreadCount: Int {
         guard !isPanelOpen else { return 0 }
-        return multipeer.messages.dropFirst(seenCount).filter { !$0.isSystemEvent && !isMine($0) }.count
+        return multipeer.messages.dropFirst(seenCount).filter(isNews).count
+    }
+
+    /// O emoji já aparece sobre o sapo: não repete no aviso nem conta como nova.
+    private func isNews(_ message: ChatMessage) -> Bool {
+        !message.isSystemEvent && message.reaction == nil && !isMine(message)
     }
 
     private var quickReplies: some View {

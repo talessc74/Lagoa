@@ -11,6 +11,7 @@ struct PickerHomeBar: View {
 
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
+    @AppStorage("frogAccessory") private var frogAccessory: FrogAccessory?
 
     private var height: CGFloat { compact ? 44 : 60 }
 
@@ -40,7 +41,7 @@ struct PickerHomeBar: View {
         let name = playerName.trimmingCharacters(in: .whitespacesAndNewlines)
         return Button(action: onEditFrog) {
             HStack(spacing: 8) {
-                FrogView(colorHex: frogColor.hex).frame(width: compact ? 32 : 46)
+                FrogView(look: FrogLook(colorHex: frogColor.hex, accessory: frogAccessory)).frame(width: compact ? 32 : 46)
                 Text(name.isEmpty ? "Seu sapo" : name)
                     .font(AppFont.body(compact ? 15 : 20, weight: 800))
                     .lineLimit(1)
@@ -57,7 +58,7 @@ struct PickerHomeBar: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name.isEmpty ? "Seu sapo" : "Seu sapo, \(name)")
-        .accessibilityHint("Muda o nome, a cor, o som e a vibração")
+        .accessibilityHint("Muda o nome, a cor, o enfeite, o som e a vibração")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onEditFrog() }
     }

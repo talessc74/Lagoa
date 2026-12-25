@@ -23,6 +23,9 @@ struct TagPondView: View {
                     TagPondRenderer(state: state, localPlayerId: localPlayerId, layout: PondLayout(size: size), calm: calm)
                         .draw(in: &context)
                 }
+                .overlay {
+                    ReactionLayer(topInset: 6) { Self.frogAnchor($0, state: state, layout: PondLayout(size: geo.size)) }
+                }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
                     onFrame()
@@ -58,6 +61,25 @@ struct TagPondView: View {
     private static func pondPoint(_ location: CGPoint, in size: CGSize) -> CGPoint {
         let point = PondLayout(size: size).normalized(location)
         return CGPoint(x: point.x * TagRules.pondSize.width, y: point.y)
+    }
+
+    /// Cabeça do sapo ou do jacaré. Sapo pego fica fora da lagoa.
+    private static func frogAnchor(_ playerId: String, state: TagState, layout: PondLayout) -> FrogAnchor? {
+        func point(_ pond: CGPoint) -> CGPoint {
+            layout.point(CGPoint(x: pond.x / TagRules.pondSize.width, y: pond.y))
+        }
+        if state.isCroc(playerId) {
+            let place = point(state.croc.position)
+            let reach = layout.length(0.075)
+            return FrogAnchor(head: CGPoint(x: place.x, y: place.y - reach), height: reach * 2)
+        }
+        guard let frog = state.frog(playerId), !frog.isCaught else { return nil }
+        let place = point(state.position(of: frog))
+        let size = layout.length(0.12)
+        let lift = CGFloat(sin((state.hopProgress(of: frog) ?? 0) * .pi))
+        return FrogAnchor(
+            head: CGPoint(x: place.x, y: place.y - lift * layout.length(0.09) - size * 0.5), height: size * 0.8
+        )
     }
 
     private var accessibilitySummary: String {
@@ -163,7 +185,7 @@ private struct TagPondRenderer {
         var layer = context
         layer.translateBy(x: place.x - grown / 2, y: bottom - grown * 0.62)
         layer.scaleBy(x: grown / 100, y: grown / 100)
-        FrogDrawing.draw(in: &layer, tint: Color(hex: player.colorHex), showsBelly: true)
+        FrogDrawing.draw(in: &layer, look: player.look, showsBelly: true)
 
         if state.hasBubble(frog) {
             let left = frog.bubbleUntil - clock
