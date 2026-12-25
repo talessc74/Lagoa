@@ -482,7 +482,7 @@ struct LobbyView: View {
     private var roomMode: GameMode { match.room?.game ?? matchMode }
 
     private func playersPanel(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 10 : 20) {
+        VStack(alignment: .leading, spacing: compact ? 7 : 20) {
             HStack(alignment: .firstTextBaseline) {
                 Text(roomTitle)
                     .font(AppFont.display(compact ? 22 : 26, relativeTo: .title2))
@@ -517,7 +517,7 @@ struct LobbyView: View {
             } else if let game = match.room?.game {
                 guestGamePanel(game, compact: compact)
             }
-            NextGamesStrip(compact: compact) { roomPicking = .nextUp }
+            NextGamesStrip(compact: compact, isNarrow: compact) { roomPicking = .nextUp }
 
             Spacer(minLength: 0)
 
@@ -534,14 +534,11 @@ struct LobbyView: View {
                     }
                     .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 52 : 64, fontSize: compact ? 21 : 26))
                     .disabled(!MatchController.canStart(roomMode, playerCount: multipeer.roster.count))
-                    if compact {
-                        Button("Sair da sala") { multipeer.leave() }
-                            .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
-                            .frame(maxWidth: 180)
-                    } else if !multipeer.isOnline {
+                    if !compact, !multipeer.isOnline {
                         Text("Dá para começar sozinho para testar, ou esperar os irmãos.")
                             .font(AppFont.body(14, weight: 600))
                             .foregroundStyle(Palette.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(width: 190, alignment: .leading)
                     }
                 } else if match.canRejoin {
@@ -555,11 +552,19 @@ struct LobbyView: View {
                     Text("Esperando o anfitrião começar a partida…")
                         .font(AppFont.body(17, weight: 700))
                         .foregroundStyle(Palette.inkSoft)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // No iPhone não sobra altura para mais uma linha: sair fica ao lado.
+                if compact {
+                    Button("Sair da sala") { multipeer.leave() }
+                        .buttonStyle(ToyButtonStyle(kind: .secondary, height: 52, fontSize: 17))
+                        .frame(maxWidth: 180)
                 }
             }
 
-            if !(compact && multipeer.role == .host) {
+            if !compact {
                 Button("Sair da sala") { multipeer.leave() }
                     .buttonStyle(ToyButtonStyle(kind: .secondary, height: 48, fontSize: 17))
                     .frame(maxWidth: 220)
@@ -592,7 +597,7 @@ struct LobbyView: View {
         let isLocal = player.id == multipeer.localPlayerId
         // O anfitrião é sempre o primeiro da lista que vem do host.
         let isHostPlayer = multipeer.role == .host ? isLocal : (!isLocal && player.id == multipeer.roster.first?.id)
-        return VStack(spacing: 6) {
+        return VStack(spacing: compact ? 3 : 6) {
             FrogView(look: player.look, showsBelly: false)
                 .frame(width: compact ? 44 : 64)
                 .modifier(FrogSpeech(playerId: player.id))
@@ -619,11 +624,15 @@ struct LobbyView: View {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.system(size: compact ? 22 : 30, weight: .semibold))
                 .foregroundStyle(Color(hex: "#B08866"))
-            Text("Procurando…").font(AppFont.body(15, weight: 800))
+            Text("Procurando…")
+                .font(AppFont.body(compact ? 13 : 15, weight: 800))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text("vaga livre").font(AppFont.body(13, weight: 600)).foregroundStyle(Palette.inkSoft)
         }
         .foregroundStyle(Color(hex: "#8A6446"))
         .padding(.vertical, compact ? 8 : 14)
+        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: compact ? 96 : 130)
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.lineStrong, style: StrokeStyle(lineWidth: 3, dash: [8, 6])))
         .accessibilityElement(children: .combine)

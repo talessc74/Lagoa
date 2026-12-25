@@ -243,7 +243,7 @@ struct LeafDanceArenaView: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text)
+        NextMatchNote(text: text)
             .font(AppFont.body(15, weight: 600))
             .foregroundStyle(Palette.inkSoft)
             .multilineTextAlignment(.center)
