@@ -10,7 +10,7 @@ enum RoomReminder {
     private static let id = "room.reminder"
     /// Tempo para uma saída rápida (ver a hora, trocar a música) não virar aviso.
     private static let delay: TimeInterval = 10
-    private static let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "lembrete")
+    private nonisolated static let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "lembrete")
 
     static func askPermission() async {
         do {
