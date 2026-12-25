@@ -109,7 +109,9 @@ struct HangmanArenaView: View {
                         Spacer(minLength: 0)
                     }
                 }
-                .padding(10)
+                .padding([.horizontal, .bottom], 10)
+                // A sombra da moldura desce 5 pt a mais em cima e escurecia o topo dos cartões.
+                .padding(.top, 14)
             }
 
             if engine.phase == .playing, engine.stage == .reveal, let result = engine.lastResult {
