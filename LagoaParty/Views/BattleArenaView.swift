@@ -29,6 +29,8 @@ struct BattleArenaView: View {
                     .frame(width: geo.size.width * (compact ? 0.34 : 0.33))
                 mainPanel(compact: compact)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Os sapinhos daqui são segredo: quem manda o emoji fala do canto.
+                    .overlay { ReactionLayer { _ in nil } }
             }
             .padding(.horizontal, compact ? 14 : 28)
             .padding(.vertical, compact ? 8 : 20)
@@ -90,6 +92,7 @@ struct BattleArenaView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                EmojiButton()
                 Button {
                     onExit()
                 } label: {
@@ -102,6 +105,8 @@ struct BattleArenaView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Sair da partida")
             }
+            // O quadrinho de emojis abre por cima do placar.
+            .zIndex(1)
 
             scoreRow(player: me, found: snap.found(by: snap.meId), you: !snap.isSpectator, compact: compact)
             scoreRow(player: rival, found: snap.found(by: snap.rivalId), you: false, compact: compact)

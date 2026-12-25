@@ -69,10 +69,10 @@ struct GameArenaView: View {
     private func compactLayout(in size: CGSize) -> some View {
         HStack(spacing: 10) {
             TopHUDView(engine: engine, localPlayerId: localPlayerId, layout: .rail, onExit: onExit)
-                .frame(width: 116)
+                .frame(width: EmojiRail.width(multipeer))
             pond
             if multipeer.isInRoom {
-                ChatDockView(isPanelOpen: $isChatPanelOpen)
+                ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
         .padding(.vertical, 8)

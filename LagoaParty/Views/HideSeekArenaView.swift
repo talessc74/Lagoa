@@ -255,6 +255,14 @@ struct HideSeekPondView: View {
                         .transition(.scale.combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
+
+                // O vaga-lume escondido não está em `frogs`: ele fala do canto, sem mostrar a folha.
+                ReactionLayer(corner: .topLeading, follow: .easeInOut(duration: HideSeekEngine.hopDuration)) { id in
+                    guard let frog = engine.frogs[id] else { return nil }
+                    let spot = position(of: id, frog: frog, layout: layout)
+                    let size = layout.padSize * 0.55
+                    return FrogAnchor(head: CGPoint(x: spot.x, y: spot.y - size * 0.35), height: size * 0.8)
+                }
             }
         }
     }

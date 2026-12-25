@@ -62,10 +62,10 @@ struct QuizArenaView: View {
     private func compactLayout(in size: CGSize) -> some View {
         HStack(spacing: 10) {
             QuizHUDView(engine: engine, isRail: true) { isMenuOpen = true }
-                .frame(width: 116)
+                .frame(width: EmojiRail.width(multipeer))
             pond
             if multipeer.isInRoom {
-                ChatDockView(isPanelOpen: $isChatPanelOpen)
+                ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
         .padding(.vertical, 8)
@@ -285,29 +285,37 @@ private struct QuizHUDView: View {
     let onMenu: () -> Void
 
     var body: some View {
-        let layout = isRail ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Button(action: onMenu) {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Palette.cream.opacity(0.92), in: Circle())
-                    .overlay(Circle().stroke(isRail ? Palette.lineStrong : .white, lineWidth: 3))
+        if isRail {
+            RailWithEmojis { items } footer: { EmptyView() }
+        } else {
+            HStack(spacing: 8) {
+                items
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Menu da partida")
-            Text("\(engine.view.questionNumber) de \(engine.view.questionCount)")
-                .font(AppFont.bodyFixed(15, weight: 800))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .frame(height: isRail ? 28 : 40)
-                .background(Palette.stagePill.opacity(0.88), in: Capsule())
-                .accessibilityLabel("Pergunta \(engine.view.questionNumber) de \(engine.view.questionCount)")
-            ForEach(engine.view.players) { player in
-                card(player)
-            }
-            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var items: some View {
+        Button(action: onMenu) {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 48, height: 48)
+                .background(Palette.cream.opacity(0.92), in: Circle())
+                .overlay(Circle().stroke(isRail ? Palette.lineStrong : .white, lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Menu da partida")
+        Text("\(engine.view.questionNumber) de \(engine.view.questionCount)")
+            .font(AppFont.bodyFixed(15, weight: 800))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: isRail ? 28 : 40)
+            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+            .accessibilityLabel("Pergunta \(engine.view.questionNumber) de \(engine.view.questionCount)")
+        ForEach(engine.view.players) { player in
+            card(player)
         }
     }
 

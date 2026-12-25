@@ -37,6 +37,12 @@ final class MultipeerManager {
     /// Host + 3 clientes.
     static let maxPlayers = 4
     nonisolated static let maxNameLength = 20
+    /// Quanto tempo o balão com o emoji fica sobre o sapo.
+    static let reactionDuration: Duration = .seconds(3)
+    /// Espera entre dois emojis do mesmo jogador.
+    static let reactionCooldown: TimeInterval = 0.5
+    /// O host aceita um pouco menos, porque a rede pode juntar dois envios.
+    static let hostReactionCooldown: TimeInterval = 0.25
 
     // MARK: Estado observado pelas telas
 
@@ -45,6 +51,8 @@ final class MultipeerManager {
     private(set) var connectedPeers: [Peer] = []
     private(set) var discoveredRooms: [Room] = []
     private(set) var messages: [ChatMessage] = []
+    /// Emojis na tela agora, no máximo um por jogador.
+    private(set) var reactions: [ChatMessage] = []
     private(set) var localName = ""
     private(set) var localColorHex = FrogColor.esmeralda.hex
     /// Id deste jogador na partida. Muda a cada abertura do app.
@@ -62,6 +70,8 @@ final class MultipeerManager {
 
     /// Host: id de jogador de cada cliente, vindo do `hello`.
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
+    /// Quando cada jogador mandou o último emoji.
+    @ObservationIgnored private var lastReactionAt: [String: Date] = [:]
 
     /// A sala de agora (ou a última) é pela internet.
     private(set) var isOnline = false
@@ -159,6 +169,7 @@ final class MultipeerManager {
         connectedPeers = []
         discoveredRooms = []
         messages = []
+        clearReactions()
         roster = []
         peerPlayers = [:]
         if wasInRoom { onRoomClosed?() }
@@ -169,6 +180,18 @@ final class MultipeerManager {
         guard !text.isEmpty, isInRoom, isChatAllowed else { return }
         let message = ChatMessage(senderName: localName, senderColorHex: localColorHex, text: text)
         messages.append(message)
+        send(.chat(message), to: connectedPeers)
+    }
+
+    /// Emoji rápido: entra na conversa e aparece sobre o sapo em todos os aparelhos.
+    func sendReaction(_ emoji: QuickEmoji, now: Date = Date()) {
+        guard isInRoom, isChatAllowed,
+              canReact(localPlayerId, after: Self.reactionCooldown, now: now) else { return }
+        let message = ChatMessage(
+            senderName: localName, senderColorHex: localColorHex, text: "",
+            reaction: emoji, senderId: localPlayerId
+        )
+        receive(message)
         send(.chat(message), to: connectedPeers)
     }
 
@@ -263,6 +286,7 @@ final class MultipeerManager {
         status = .failed(reason)
         connectedPeers = []
         peerPlayers = [:]
+        clearReactions()
         roster = []
         if wasInRoom { onRoomClosed?() }
     }
@@ -322,6 +346,29 @@ final class MultipeerManager {
         send(.chat(message), to: connectedPeers)
     }
 
+    /// Põe a mensagem na conversa e, se for um emoji, no balão do sapo.
+    private func receive(_ message: ChatMessage) {
+        messages.append(message)
+        guard message.reaction != nil, let senderId = message.senderId else { return }
+        reactions.removeAll { $0.senderId == senderId }
+        reactions.append(message)
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.reactionDuration)
+            self?.reactions.removeAll { $0.id == message.id }
+        }
+    }
+
+    private func canReact(_ playerId: String, after cooldown: TimeInterval, now: Date) -> Bool {
+        if let last = lastReactionAt[playerId], abs(now.timeIntervalSince(last)) < cooldown { return false }
+        lastReactionAt[playerId] = now
+        return true
+    }
+
+    private func clearReactions() {
+        reactions = []
+        lastReactionAt = [:]
+    }
+
     private func handleData(_ data: Data, from peer: Peer) {
         guard let packet = try? NetworkPacket.decode(data) else { return }
         let localIsHost = role == .host
@@ -331,15 +378,21 @@ final class MultipeerManager {
         case .chat(let incoming):
             if localIsHost {
                 // O host assina a mensagem com o nome real do aparelho e não deixa
-                // cliente se passar por evento do sistema.
+                // cliente se passar por evento do sistema nem pelo sapo de outro.
+                let senderId = incoming.reaction == nil ? nil : playerId(for: peer)
+                if incoming.reaction != nil {
+                    guard let senderId, canReact(senderId, after: Self.hostReactionCooldown, now: Date()) else { return }
+                }
                 let message = ChatMessage(
                     id: incoming.id,
                     senderName: peer.name,
                     senderColorHex: incoming.senderColorHex,
                     text: incoming.text,
-                    timestamp: incoming.timestamp
+                    timestamp: incoming.timestamp,
+                    reaction: incoming.reaction,
+                    senderId: senderId
                 )
-                if isChatAllowed { messages.append(message) }
+                if isChatAllowed { receive(message) }
                 send(.chat(message), to: connectedPeers.filter { $0 != peer })
             } else {
                 let message = ChatMessage(
@@ -348,9 +401,11 @@ final class MultipeerManager {
                     senderColorHex: incoming.senderColorHex,
                     text: incoming.text,
                     isSystemEvent: incoming.isSystemEvent,
-                    timestamp: incoming.timestamp
+                    timestamp: incoming.timestamp,
+                    reaction: incoming.reaction,
+                    senderId: incoming.senderId
                 )
-                if isChatAllowed || message.isSystemEvent { messages.append(message) }
+                if isChatAllowed || message.isSystemEvent { receive(message) }
             }
         case .hello(let playerId, let colorHex):
             registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex)

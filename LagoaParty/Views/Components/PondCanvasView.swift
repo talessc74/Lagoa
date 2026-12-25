@@ -42,6 +42,7 @@ struct PondCanvasView: View {
     var onFrame: () -> Void = {}
     /// Resultado do toque do próprio jogador.
     var onTap: (TapOutcome) -> Void = { _ in }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         GeometryReader { geo in
@@ -56,6 +57,12 @@ struct PondCanvasView: View {
                         time: timeline.date.timeIntervalSinceReferenceDate
                     )
                     .draw(in: &context)
+                }
+                .overlay {
+                    // No iPad o placar cobre o alto da lagoa.
+                    ReactionLayer(topInset: verticalSizeClass == .compact ? 6 : 72) { id in
+                        snapshot.frogAnchor(id, layout: PondLayout(size: geo.size))
+                    }
                 }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
@@ -94,6 +101,7 @@ private struct PondSnapshot: Sendable {
     let effects: [PondEffect]
     let jumpProgress: [String: Double]
     let localReach: CGFloat
+    let localId: String
     let effectLifetime: TimeInterval
     /// Sapos que saíram de uma flor-de-lótus: o arco do pulo é mais alto.
     let elasticJumpers: Set<String>
@@ -104,6 +112,7 @@ private struct PondSnapshot: Sendable {
     init(engine: GameEngine, localPlayerId: String) {
         clock = engine.clock
         phase = engine.phase
+        localId = localPlayerId
         pads = engine.pads
         players = engine.players
         padBirth = engine.padBirth
@@ -123,6 +132,28 @@ private struct PondSnapshot: Sendable {
     }
 
     func player(_ id: String) -> PlayerState? { players.first { $0.id == id } }
+
+    /// Altura do pulo neste quadro, em pontos, e quanto do arco já foi (0 a 1).
+    func jump(of playerId: String, layout: PondLayout) -> (lift: CGFloat, height: CGFloat) {
+        let lift = CGFloat(sin((jumpProgress[playerId] ?? 0) * .pi))
+        let arc: CGFloat = elasticJumpers.contains(playerId) ? 0.14 : 0.09
+        return (lift, lift * layout.length(arc))
+    }
+
+    func frogAnchor(_ playerId: String, layout: PondLayout) -> FrogAnchor? {
+        guard let player = player(playerId) else { return nil }
+        let size = layout.length(PondRenderer.frogSize)
+        var head = layout.point(player.position)
+        if player.isInWater {
+            head.y -= size * 0.13
+        } else {
+            head.y -= size * 0.55 + jump(of: playerId, layout: layout).height
+        }
+        // O seu sapo tem "você" escrito em cima: o balão fica acima da palavra.
+        let labelRoom = playerId == localId && players.count > 1 && !player.isInWater ? size * 0.3 : 0
+        head.y -= labelRoom
+        return FrogAnchor(head: head, height: size + labelRoom)
+    }
 }
 
 private struct PondRenderer {
@@ -131,6 +162,8 @@ private struct PondRenderer {
     let layout: PondLayout
     /// Relógio de parede, só para animações decorativas (algas, vaga-lume).
     let time: TimeInterval
+    /// Largura do sapo, em alturas de lagoa.
+    static let frogSize: CGFloat = 0.085
 
     private var clock: TimeInterval { engine.clock }
 
@@ -389,7 +422,7 @@ private struct PondRenderer {
 
     private func drawFrog(_ player: PlayerState, in context: inout GraphicsContext) {
         let ground = layout.point(player.position)
-        let size = layout.length(0.085)
+        let size = layout.length(Self.frogSize)
         let tint = Color(hex: player.colorHex)
 
         if player.isInWater {
@@ -397,10 +430,7 @@ private struct PondRenderer {
             return
         }
 
-        let progress = engine.jumpProgress[player.id] ?? 0
-        let lift = CGFloat(sin(progress * .pi))
-        let arc: CGFloat = engine.elasticJumpers.contains(player.id) ? 0.14 : 0.09
-        let height = lift * layout.length(arc)
+        let (lift, height) = engine.jump(of: player.id, layout: layout)
         var shake: CGFloat = 0
         if let effect = engine.effects.last(where: { $0.kind == .shake(playerId: player.id) }) {
             let age = clock - effect.start

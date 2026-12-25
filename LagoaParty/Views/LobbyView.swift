@@ -593,6 +593,7 @@ struct LobbyView: View {
         return VStack(spacing: 6) {
             FrogView(colorHex: player.colorHex, showsBelly: false)
                 .frame(width: compact ? 44 : 64)
+                .modifier(FrogSpeech(playerId: player.id))
             Text(isLocal ? "\(player.name) (você)" : player.name)
                 .font(AppFont.body(17, weight: 800))
                 .lineLimit(1)

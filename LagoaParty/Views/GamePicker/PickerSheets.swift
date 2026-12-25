@@ -68,6 +68,7 @@ struct FrogSheet: View {
                 }
                 // Na largura toda, para som e vibração ficarem lado a lado.
                 FeedbackToggles()
+                EmojiFavoritesEditor()
             }
         }
     }
@@ -109,6 +110,15 @@ struct FrogSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Os emojis do acesso rápido, abertos pelo lápis do painel de conversa.
+struct EmojiFavoritesSheet: View {
+    var body: some View {
+        PickerSheet(title: "Meus emojis", subtitle: nil, done: "Pronto") {
+            EmojiFavoritesEditor(showsTitle: false)
+        }
     }
 }
 
