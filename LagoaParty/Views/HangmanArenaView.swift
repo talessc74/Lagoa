@@ -95,7 +95,8 @@ struct HangmanArenaView: View {
                 let isChoosing = engine.phase == .playing && engine.stage == .choosing
                 // iPhone com o teclado aberto: só cabe o formulário, que mostra o relógio.
                 let tight = isChoosing && isLocalChooser && geo.size.height < 240
-                VStack(spacing: compact ? 6 : 14) {
+                // No iPhone a conta é justa: sem folga, a última fileira de letras entrava na moldura.
+                VStack(spacing: compact ? (isChoosing ? 6 : 2) : 14) {
                     if !tight {
                         HangmanHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
                     }
@@ -108,7 +109,9 @@ struct HangmanArenaView: View {
                         Spacer(minLength: 0)
                     }
                 }
-                .padding(10)
+                .padding([.horizontal, .bottom], 10)
+                // A sombra da moldura desce 5 pt a mais em cima e escurecia o topo dos cartões.
+                .padding(.top, 14)
             }
 
             if engine.phase == .playing, engine.stage == .reveal, let result = engine.lastResult {
@@ -446,7 +449,7 @@ private struct HangmanBridgeView: View {
     let compact: Bool
 
     var body: some View {
-        let size: CGFloat = compact ? 36 : 52
+        let size: CGFloat = compact ? 32 : 52
         HStack(spacing: compact ? 4 : 8) {
             ForEach(0..<chances, id: \.self) { index in
                 let sunk = index < misses
@@ -563,13 +566,18 @@ private struct HangmanHUDView: View {
     let localPlayerId: String
     let onExit: () -> Void
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var compact: Bool { verticalSizeClass == .compact }
+    /// iPhone com 3 ou 4 jogadores e o chat ao lado: só cabem nomes curtos e números.
+    private var isTight: Bool { compact && engine.players.count > 2 }
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 6 : 8) {
             Button(action: onExit) {
                 Image(systemName: "pause.fill")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(Palette.ink)
-                    .frame(width: 48, height: 48)
+                    .frame(width: compact ? 44 : 48, height: compact ? 44 : 48)
                     .background(Palette.cream.opacity(0.92), in: Circle())
                     .overlay(Circle().stroke(.white, lineWidth: 3))
             }
@@ -581,11 +589,13 @@ private struct HangmanHUDView: View {
                     player: player,
                     isLocal: player.id == localPlayerId,
                     isChooser: player.id == engine.chooserId,
-                    isTurn: player.id == engine.turnId
+                    isTurn: player.id == engine.turnId,
+                    compact: compact,
+                    isTight: isTight
                 )
             }
             Spacer(minLength: 0)
-            badge("\(engine.round) de \(engine.roundCount)", icon: "textformat.abc")
+            badge(isTight ? "\(engine.round)/\(engine.roundCount)" : "\(engine.round) de \(engine.roundCount)", icon: isTight ? nil : "textformat.abc")
                 .accessibilityLabel("Rodada \(engine.round) de \(engine.roundCount)")
             if showsClock {
                 badge("\(engine.secondsLeft)", icon: "timer")
@@ -603,16 +613,20 @@ private struct HangmanHUDView: View {
         }
     }
 
-    private func badge(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(AppFont.bodyFixed(15, weight: 800))
-            .monospacedDigit()
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+    private func badge(_ text: String, icon: String?) -> some View {
+        HStack(spacing: isTight ? 4 : 6) {
+            if let icon { Image(systemName: icon) }
+            Text(text)
+        }
+        .font(AppFont.bodyFixed(15, weight: 800))
+        .monospacedDigit()
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, isTight ? 8 : 12)
+        .frame(height: 40)
+        .background(Palette.stagePill.opacity(0.88), in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -621,9 +635,11 @@ private struct HangmanScoreCard: View {
     let isLocal: Bool
     let isChooser: Bool
     let isTurn: Bool
+    let compact: Bool
+    let isTight: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 4 : 8) {
             Group {
                 if isChooser {
                     Image(systemName: "pencil")
@@ -633,12 +649,13 @@ private struct HangmanScoreCard: View {
                     FrogView(look: player.look, showsBelly: false)
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: isTight ? 20 : 30, height: 30)
             VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal ? "\(player.name) (você)" : player.name)
+                Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text("\(player.score)")
                     .font(AppFont.displayFixed(20))
                     .monospacedDigit()
@@ -649,8 +666,8 @@ private struct HangmanScoreCard: View {
                     .animation(.snappy, value: player.score)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 52, alignment: .leading)
+        .padding(.horizontal, isTight ? 6 : 10)
+        .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
