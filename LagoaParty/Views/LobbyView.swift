@@ -6,6 +6,7 @@ struct LobbyView: View {
     @Environment(MatchController.self) private var match
     @AppStorage("playerName") private var playerName = ""
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
+    @AppStorage("frogAccessory") private var frogAccessory: FrogAccessory?
     @State private var practiceEngine: GameEngine?
     @State private var practiceBattle: BattleEngine?
     @State private var practiceMemory: MemoryEngine?
@@ -60,7 +61,7 @@ struct LobbyView: View {
                 // A tela do Game Center só abre depois que a do jogo terminou de fechar.
                 try? await Task.sleep(for: .seconds(0.8))
             }
-            multipeer.startOnline(colorHex: frogColor.hex)
+            multipeer.startOnline(colorHex: frogColor.hex, accessory: frogAccessory)
         }
         .fullScreenCover(isPresented: isArenaPresented) {
             ZStack {
@@ -273,7 +274,8 @@ struct LobbyView: View {
         PlayerState(
             id: Self.practicePlayerId,
             name: MultipeerManager.sanitizedName(playerName),
-            colorHex: frogColor.hex
+            colorHex: frogColor.hex,
+            accessory: frogAccessory
         )
     }
 
@@ -342,11 +344,11 @@ struct LobbyView: View {
                 case .play, .chooseForRoom, .addToQueue:
                     startPractice(of: game)
                 case .createRoom:
-                    multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
+                    multipeer.startHosting(name: playerName, colorHex: frogColor.hex, accessory: frogAccessory)
                 }
             },
-            onJoinRoom: { multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex) },
-            onPlayOnline: multipeer.canPlayOnline ? { multipeer.startOnline(colorHex: frogColor.hex) } : nil
+            onJoinRoom: { multipeer.startBrowsing(name: playerName, colorHex: frogColor.hex, accessory: frogAccessory) },
+            onPlayOnline: multipeer.canPlayOnline ? { multipeer.startOnline(colorHex: frogColor.hex, accessory: frogAccessory) } : nil
         )
     }
 
@@ -591,7 +593,7 @@ struct LobbyView: View {
         // O anfitrião é sempre o primeiro da lista que vem do host.
         let isHostPlayer = multipeer.role == .host ? isLocal : (!isLocal && player.id == multipeer.roster.first?.id)
         return VStack(spacing: 6) {
-            FrogView(colorHex: player.colorHex, showsBelly: false)
+            FrogView(look: player.look, showsBelly: false)
                 .frame(width: compact ? 44 : 64)
                 .modifier(FrogSpeech(playerId: player.id))
             Text(isLocal ? "\(player.name) (você)" : player.name)

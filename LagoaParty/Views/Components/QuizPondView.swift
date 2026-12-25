@@ -201,7 +201,7 @@ private struct QuizFrog: View {
     private var fell: Bool { jump?.isCorrect == false }
 
     var body: some View {
-        FrogView(colorHex: player.colorHex)
+        FrogView(look: player.look)
             .frame(width: size)
             .scaleEffect(fell ? 0.8 : 1)
             .opacity(fell ? 0.6 : 1)

@@ -260,7 +260,7 @@ struct MemoryBoardView: View {
                 }
 
                 if let player = engine.currentPlayer {
-                    HoppingFrog(colorHex: player.colorHex, hopSerial: engine.hop?.serial ?? 0, size: layout.padSize * 0.6)
+                    HoppingFrog(look: player.look, hopSerial: engine.hop?.serial ?? 0, size: layout.padSize * 0.6)
                         .position(frogPosition(in: layout))
                         .animation(.easeInOut(duration: MemoryEngine.hopDuration), value: frogPosition(in: layout))
                         .id(player.id)
@@ -411,7 +411,7 @@ struct MemoryPadView: View {
 
 /// Sapinho que dá um pulinho em arco a cada `hopSerial` novo.
 struct HoppingFrog: View {
-    let colorHex: String
+    let look: FrogLook
     let hopSerial: Int
     let size: CGFloat
 
@@ -421,7 +421,7 @@ struct HoppingFrog: View {
     }
 
     var body: some View {
-        FrogView(colorHex: colorHex)
+        FrogView(look: look)
             .frame(width: size)
             .shadow(color: Palette.ink.opacity(0.35), radius: 0, y: 3)
             .keyframeAnimator(initialValue: Pose(), trigger: hopSerial) { content, pose in
@@ -517,7 +517,7 @@ private struct PairsCard: View {
     var body: some View {
         let tint = Color(hex: player.colorHex)
         HStack(spacing: 8) {
-            FrogView(colorHex: player.colorHex, showsBelly: false)
+            FrogView(look: player.look, showsBelly: false)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal ? "\(player.name) (você)" : player.name)

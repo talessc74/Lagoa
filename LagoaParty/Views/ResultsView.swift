@@ -88,7 +88,7 @@ struct ResultsView: View {
                     ForEach(summary.others) { placement in
                         HStack(spacing: 8) {
                             Text("\(placement.rank)º").font(AppFont.display(18))
-                            FrogView(colorHex: placement.player.colorHex, showsBelly: false).frame(width: 30)
+                            FrogView(look: placement.player.look, showsBelly: false).frame(width: 30)
                             Text(placement.player.name).font(AppFont.body(16, weight: 800))
                             Text("\(placement.player.score) \(summary.scoreUnit)").font(AppFont.body(15, weight: 700)).monospacedDigit()
                         }
@@ -372,7 +372,7 @@ private struct PodiumScene: View {
                     .opacity(revealed ? 1 : 0)
                     .animation(.spring(response: 0.4, dampingFraction: 0.5).delay(delay + 0.35), value: revealed)
             }
-            FrogView(colorHex: placement.player.colorHex)
+            FrogView(look: placement.player.look)
                 .frame(width: width * (rank == 1 ? 0.62 : 0.54))
                 .offset(y: revealed || reduceMotion ? 0 : -24)
                 .opacity(revealed ? 1 : 0)
