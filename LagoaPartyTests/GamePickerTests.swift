@@ -89,14 +89,14 @@ struct GamePreviewRulesTests {
         let end = VersusPreview.start(of: 2)
         let green = VersusPreview.score(VersusPreview.greenHops, at: end)
         let blue = VersusPreview.score(VersusPreview.blueHops, at: end)
-        #expect(green == 120)
-        #expect(blue == 20)
+        #expect(green == 103)
+        #expect(blue == 2)
     }
 
     @Test func equipePousaJuntaESomaNoMesmoPlacar() {
         #expect(TeamPreview.greenHops.last?.at == TeamPreview.yellowHops.last?.at)
         #expect(TeamPreview.score(at: 0) == 0)
-        #expect(TeamPreview.score(at: TeamPreview.start(of: 2)) == 140)
+        #expect(TeamPreview.score(at: TeamPreview.start(of: 2)) == 104)
     }
 
     @Test func batalhaSegueAsRegrasDoJogo() {

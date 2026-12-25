@@ -30,7 +30,7 @@ struct GameConfig: Equatable {
     /// Alcance saindo de uma flor-de-lótus (folha elástica).
     var elasticReach: CGFloat = 0.42
     var jumpDuration: TimeInterval = 0.35
-    /// Um pouso até este tempo depois do anterior sobe o combo.
+    /// Um pouso até este tempo depois do anterior sobe o combo (som e destaque, sem pontos).
     var comboWindow: TimeInterval = 3.5
     var maxCombo = 10
     var unstableSinkDelay: TimeInterval = 1.2
@@ -115,9 +115,12 @@ extension GameConfig {
     }
 }
 
+/// O vaga-lume é o objetivo: um só vale mais que dezenas de pulos. O pouso dá
+/// pontinhos que servem para desempatar, e o combo não multiplica nada, para
+/// que pular sem mirar não ganhe de quem vai atrás do vaga-lume.
 enum Scoring {
-    static let landing = 10
-    static let centerBonus = 15
+    static let landing = 1
+    static let centerBonus = 1
     static let firefly = 100
     /// Modo Equipe: dois sapos juntos na flor gigante, para cada um.
     static let assist = 50
@@ -649,7 +652,7 @@ final class GameEngine: Identifiable {
             players[index].combo = combo
             lastLanding[playerId] = clock
 
-            var points = (Scoring.landing + (jump.aimedAtCenter ? Scoring.centerBonus : 0)) * combo
+            var points = Scoring.landing + (jump.aimedAtCenter ? Scoring.centerBonus : 0)
             var label = "+\(points)"
             if jump.aimedAtCenter {
                 label += " centro!"

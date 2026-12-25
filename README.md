@@ -54,8 +54,9 @@ Regras desta etapa:
 
 - Toque numa folha dentro do círculo tracejado para pular. Folha longe demais ou
   **ocupada por outro sapo** não gasta o pulo (o sapo só treme).
-- Pouso vale 10 pontos, +15 se o toque foi no centro da folha, +100 com vaga-lume.
-  Pulos em menos de 3,5 s sobem o combo (x2 até x10), que multiplica os pontos.
+- **O vaga-lume é o objetivo: +100.** Pouso vale 1 ponto, +1 se o toque foi no centro
+  da folha, e serve para desempatar. Pulos em menos de 3,5 s sobem o combo (até x10), que
+  muda o som e vale o destaque Maior combo, mas não os pontos.
   Voltar para a folha de onde acabou de sair não pontua.
 - **Folhas novas surgem durante a partida**; as amarelas rachadas afundam 1,2 s
   depois do pouso (0,9 s na reta final). Quem cai na água perde o combo e volta
