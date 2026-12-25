@@ -252,7 +252,9 @@ struct ChatMessage: Identifiable, Codable, Equatable {
     let timestamp: Date
     /// Emoji rápido: além de entrar na conversa, aparece num balão sobre o sapo.
     let reaction: QuickEmoji?
-    /// Jogador que mandou a reação. Quem preenche é o host.
+    /// Figurinha do jogo, no lugar do texto.
+    let sticker: ChatSticker?
+    /// Jogador que mandou. No que chega pela rede, quem preenche é o host.
     let senderId: String?
 
     init(
@@ -263,16 +265,18 @@ struct ChatMessage: Identifiable, Codable, Equatable {
         isSystemEvent: Bool = false,
         timestamp: Date = Date(),
         reaction: QuickEmoji? = nil,
+        sticker: ChatSticker? = nil,
         senderId: String? = nil
     ) {
         self.id = id
         self.senderName = senderName
         self.senderColorHex = senderColorHex
-        // Uma reação nunca leva texto livre junto.
-        self.text = reaction?.symbol ?? String(text.prefix(Self.maxLength))
+        // Emoji e figurinha nunca levam texto livre junto.
+        self.text = reaction?.symbol ?? sticker?.spokenName ?? String(text.prefix(Self.maxLength))
         self.isSystemEvent = isSystemEvent
         self.timestamp = timestamp
         self.reaction = reaction
+        self.sticker = reaction == nil ? sticker : nil
         self.senderId = senderId
     }
 
@@ -373,6 +377,9 @@ enum NetworkPacket: Codable, Equatable {
     case roomState(RoomState)
     /// Cliente → host: escolher um jogo, mexer na lista ou votar.
     case roomMove(playerId: String, move: RoomMove)
+    /// Conversa: digitando, entregue, visto e reação no balão. O cliente fala do
+    /// próprio jogador; o host confere e repassa a quem interessa.
+    case chatSignal(playerId: String, signal: ChatSignal)
 }
 
 extension NetworkPacket {
@@ -385,6 +392,8 @@ extension NetworkPacket {
     var requiresReliableDelivery: Bool {
         if case .stateUpdate = self { return false }
         if case .tagState = self { return false }
+        // Se um "digitando" se perder, ele some sozinho em segundos.
+        if case .chatSignal(_, .typing) = self { return false }
         return true
     }
 
@@ -393,13 +402,13 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove: return true
+            case .chat, .chatSignal, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove: return true
             case .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .hangmanState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .hangmanState: return true
+        case .chat, .chatSignal, .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .hangmanState: return true
         case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove: return false
         }
     }

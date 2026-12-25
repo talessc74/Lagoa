@@ -13,7 +13,6 @@ struct ChatDockView: View {
 
     @State private var showsQuickReplies = false
     @State private var showsEmojis = false
-    @State private var seenCount = 0
     @State private var toast: ChatMessage?
 
     static let width: CGFloat = 60
@@ -46,27 +45,17 @@ struct ChatDockView: View {
         .overlay(alignment: .topLeading) {
             VStack(alignment: .trailing, spacing: 8) {
                 if showsQuickReplies { quickReplies }
-                if let toast, !isPanelOpen { toastBubble(toast) }
+                if let toast, !isPanelOpen {
+                    ChatToast(message: toast) { isPanelOpen = true }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
             .fixedSize()
             .alignmentGuide(.leading) { $0.width + 8 }
             .animation(.spring(duration: 0.25), value: showsQuickReplies)
             .animation(.easeOut(duration: 0.2), value: toast?.id)
         }
-        .onAppear { seenCount = multipeer.messages.count }
-        .onChange(of: isPanelOpen) { if isPanelOpen { markAllSeen() } }
-        .onChange(of: multipeer.messages.count) {
-            if isPanelOpen {
-                markAllSeen()
-            } else if let last = multipeer.messages.last, isNews(last) {
-                toast = last
-            }
-        }
-        .task(id: toast?.id) {
-            guard toast != nil else { return }
-            try? await Task.sleep(for: .seconds(3.5))
-            if !Task.isCancelled { toast = nil }
-        }
+        .modifier(ChatToastKeeper(toast: $toast))
     }
 
     private var emojiButton: some View {
@@ -77,15 +66,7 @@ struct ChatDockView: View {
         .accessibilityLabel(showsEmojis ? "Fechar emojis" : "Emojis")
     }
 
-    private var unreadCount: Int {
-        guard !isPanelOpen else { return 0 }
-        return multipeer.messages.dropFirst(seenCount).filter(isNews).count
-    }
-
-    /// O emoji já aparece sobre o sapo: não repete no aviso nem conta como nova.
-    private func isNews(_ message: ChatMessage) -> Bool {
-        !message.isSystemEvent && message.reaction == nil && !isMine(message)
-    }
+    private var unreadCount: Int { multipeer.unreadMessages.count }
 
     private var quickReplies: some View {
         VStack(spacing: 8) {
@@ -103,37 +84,6 @@ struct ChatDockView: View {
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Palette.wood, lineWidth: 3))
         .shadow(color: Palette.ink.opacity(0.18), radius: 10, y: 6)
         .transition(.scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
-    }
-
-    private func toastBubble(_ message: ChatMessage) -> some View {
-        Button {
-            isPanelOpen = true
-        } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(message.senderName)
-                    .font(AppFont.bodyFixed(12, weight: 800))
-                    .foregroundStyle(Palette.inkMid)
-                Text(message.text)
-                    .font(AppFont.bodyFixed(15, weight: 700))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: 200, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Palette.cream.opacity(0.96), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: message.senderColorHex), lineWidth: 3))
-            .shadow(color: Palette.ink.opacity(0.18), radius: 8, y: 4)
-        }
-        .buttonStyle(.plain)
-        .transition(.move(edge: .trailing).combined(with: .opacity))
-        .accessibilityLabel("\(message.senderName) disse: \(message.text). Abrir conversa")
-    }
-
-    private func markAllSeen() { seenCount = multipeer.messages.count }
-
-    private func isMine(_ message: ChatMessage) -> Bool {
-        message.senderName == multipeer.localName
     }
 }
 
@@ -159,19 +109,7 @@ private struct DockButton: View {
             .background(isOn ? Palette.ink : .white, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.lineStrong, lineWidth: 2))
             .background(RoundedRectangle(cornerRadius: 16).fill(Palette.line).offset(y: 3))
-            .overlay(alignment: .topTrailing) {
-                if badge > 0 {
-                    Text(badge > 9 ? "9+" : "\(badge)")
-                        .font(AppFont.bodyFixed(12, weight: 800))
-                        .foregroundStyle(.white)
-                        .frame(minWidth: 22, minHeight: 22)
-                        .padding(.horizontal, 2)
-                        .background(Palette.actionStrong, in: Capsule())
-                        .overlay(Capsule().stroke(Palette.cream, lineWidth: 2))
-                        .offset(x: 6, y: -6)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
+            .overlay(alignment: .topTrailing) { UnreadBadge(count: badge) }
             .animation(.spring(duration: 0.25), value: badge)
         }
         .buttonStyle(.plain)

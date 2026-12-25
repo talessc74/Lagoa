@@ -64,6 +64,7 @@ struct RaceArenaView: View {
     private func header(clock: TimeInterval, compact: Bool) -> some View {
         HStack(alignment: .top, spacing: compact ? 10 : 18) {
             RaceLanesView(game: engine.game, players: engine.players, localPlayerId: localId, clock: clock, compact: compact)
+            ChatButton(size: compact ? 44 : 56)
             EmojiButton(size: compact ? 44 : 56)
             Button {
                 confirmingExit = true
