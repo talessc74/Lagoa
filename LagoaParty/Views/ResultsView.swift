@@ -242,6 +242,8 @@ private struct HighlightRow: View {
             .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
         case .goldenDragonfly:
             DragonflyEmblem(kind: .golden).frame(width: compact ? 30 : 38, height: compact ? 30 : 38)
+        case .letterHunter:
+            Image(systemName: "textformat.abc").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         }
     }
 
@@ -257,6 +259,7 @@ private struct HighlightRow: View {
         case .tagCatches: return Color(hex: "#E6F4D7")
         case .tagCoins: return Color(hex: "#FFF0C7")
         case .goldenDragonfly: return Color(hex: "#FFF0C7")
+        case .letterHunter: return Color(hex: "#DFF2DA")
         }
     }
 
@@ -272,6 +275,7 @@ private struct HighlightRow: View {
         case .tagCatches: return Palette.goText
         case .tagCoins: return Color(hex: "#8A5A00")
         case .goldenDragonfly: return Color(hex: "#8A5A00")
+        case .letterHunter: return Palette.goText
         }
     }
 }

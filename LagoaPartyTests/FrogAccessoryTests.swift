@@ -65,6 +65,10 @@ struct FrogAccessoryPacketTests {
         let dragonfly = DragonflyEngine(players: players, settings: MatchSettings(mode: .dragonfly))
         dragonfly.start()
         #expect(dragonfly.players.map(\.accessory) == expected)
+        let hangman = HangmanEngine(players: [], difficulty: .calm)
+        hangman.setPlayers(players)
+        hangman.start()
+        #expect(hangman.players.map(\.accessory) == expected)
     }
 }
 

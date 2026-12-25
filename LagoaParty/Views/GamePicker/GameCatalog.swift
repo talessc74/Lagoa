@@ -60,6 +60,8 @@ enum GameEmblem: Equatable {
     case crocodile
     case hiddenFirefly
     case dragonfly
+    /// Folha com uma letra escondida.
+    case hangman
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -280,6 +282,24 @@ extension GameMode {
                     GameRule(icon: .symbol("star.fill"), title: "Libélula dourada", detail: "É mais rápida e vale +\(DragonflyKind.golden.points)."),
                     GameRule(icon: .symbol("bolt.fill"), title: "Pegas seguidas", detail: "Pegue sem errar: cada uma vale +\(DragonflyScoring.comboStep) a mais. Errou, começa de novo."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem tiver mais pontos quando o tempo acabar."),
+                ]
+            )
+        case .hangman:
+            return GameInfo(
+                title: "Forca da Lagoa",
+                tagline: "Descubra a palavra secreta!",
+                players: 1...4,
+                solo: .againstComputer,
+                emblem: .hangman,
+                scene: HangmanPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("pencil"), title: "Escolha", detail: "Um jogador escreve a palavra secreta no aparelho dele e, se quiser, uma dica."),
+                    GameRule(icon: .symbol("textformat.abc"), title: "Chute letras", detail: "Os outros tocam numa letra, cada um na sua vez."),
+                    GameRule(icon: .symbol("checkmark"), title: "Letra certa", detail: "+\(HangmanScoring.letter) cada vez que ela aparece, e você joga de novo."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Letra errada", detail: "Uma folha da ponte afunda e passa a vez."),
+                    GameRule(icon: .pad(.golden), title: "Descobriu!", detail: "Quem achar a última letra ganha +\(HangmanScoring.solved)."),
+                    GameRule(icon: .symbol("water.waves"), title: "Tchibum!", detail: "As folhas acabaram? Quem escolheu ganha +\(HangmanScoring.escape)."),
+                    GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro escolhe. Sozinho, quem escolhe é o computador."),
                 ]
             )
         }

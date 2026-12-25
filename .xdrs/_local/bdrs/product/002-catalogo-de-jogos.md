@@ -1,6 +1,6 @@
 ---
 name: _local-bdr-policy-002-catalogo-de-jogos
-description: Define os 10 jogos do Lagoa Party, quantos jogam em cada um e o que um jogo novo precisa ter. Use ao criar, mudar ou retirar um jogo, ou ao mexer nas regras.
+description: Define os 11 jogos do Lagoa Party, quantos jogam em cada um e o que um jogo novo precisa ter. Use ao criar, mudar ou retirar um jogo, ou ao mexer nas regras.
 apply-to: Todos os jogos do Lagoa Party
 valid-from: 2026-12-22
 ---
@@ -15,7 +15,7 @@ Question: Quais jogos fazem parte do app, e o que um jogo novo precisa ter para 
 
 ## Decision Outcome
 
-**Dez jogos na mesma lagoa**
+**Onze jogos na mesma lagoa**
 
 Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale para a sala.
 
@@ -33,6 +33,7 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 | Pega-pega do Jacaré | 2 a 4 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
 | Esconde-esconde de Vaga-lume | 1 a 4 | Contra o computador | Achar o vaga-lume pelo brilho |
 | Pesca de Libélulas | 1 a 4 | Sim | Pegar libélulas com a língua |
+| Forca da Lagoa | 1 a 4 | Contra o computador | Descobrir a palavra que outro escolheu, letra por letra |
 
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
@@ -50,6 +51,6 @@ Números finos (pontos, tempos, velocidades) ficam no código e nas regras de ca
 
 ## References
 
-- [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md) - regras detalhadas
+- [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md), [Forca da Lagoa](../../../../Design/ForcaDaLagoa.md) - regras detalhadas
 - [README](../../../../README.md) - regras dos demais jogos e passo a passo para somar um jogo
 - [_local-bdr-policy-003 - Tela inicial](003-tela-inicial.md)

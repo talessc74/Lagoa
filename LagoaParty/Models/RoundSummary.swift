@@ -21,6 +21,7 @@ struct RoundSummary: Equatable {
             case tagCatches
             case tagCoins
             case goldenDragonfly
+            case letterHunter
         }
 
         let kind: Kind
@@ -41,6 +42,7 @@ struct RoundSummary: Equatable {
             case .tagCatches: return "Jacaré mais rápido"
             case .tagCoins: return "Caça-moedas"
             case .goldenDragonfly: return "Libélulas douradas"
+            case .letterHunter: return "Caçador de letras"
             }
         }
 
@@ -61,6 +63,7 @@ struct RoundSummary: Equatable {
             case .quizFirst: return "\(names) · acertou primeiro"
             case .tagCatches: return "\(names) · sapos pegos"
             case .tagCoins: return "\(names) · moedas"
+            case .letterHunter: return "\(names) · letras certas"
             case .bestCombo, .fireflyHunter, .goldenDragonfly: return names
             }
         }
@@ -155,6 +158,20 @@ struct RoundSummary: Equatable {
         ].compactMap { $0 }
     }
 
+    /// Forca da Lagoa. Destaque: quem achou mais letras certas na partida.
+    init(hangmanPlayers players: [PlayerState], hits: [String: Int]) {
+        mode = .hangman
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        let values = ordered.map { ($0, hits[$0.id] ?? 0) }
+        if let best = values.map(\.1).max(), best >= 1 {
+            highlights = [Highlight(kind: .letterHunter, players: values.filter { $0.1 == best }.map(\.0), value: best)]
+        } else {
+            highlights = []
+        }
+    }
+
     /// Frase do painel quando ninguém levou destaque.
     var noHighlightText: String {
         switch mode {
@@ -163,6 +180,7 @@ struct RoundSummary: Equatable {
         case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
         case .hideSeek: return "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
         case .dragonfly: return "Nenhum destaque desta vez. Na próxima, tente pegar duas libélulas seguidas!"
+        case .hangman: return "Ninguém achou letra desta vez. Comece pelas vogais: A, E, O!"
         default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
     }

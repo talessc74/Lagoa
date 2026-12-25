@@ -16,6 +16,7 @@ struct LobbyView: View {
     @State private var practiceTag: TagEngine?
     @State private var practiceHideSeek: HideSeekEngine?
     @State private var practiceDragonfly: DragonflyEngine?
+    @State private var practiceHangman: HangmanEngine?
     /// Escolhendo um jogo na sala (qualquer jogador pode).
     @State private var roomPicking: RoomPicking?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -185,6 +186,17 @@ struct LobbyView: View {
                 onRestart: match.isHost ? { match.startMatch() } : nil,
                 onExit: { match.closeArena() }
             )
+        case .hangman(let engine) where engine === practiceHangman:
+            HangmanArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceHangman = nil
+            }
+        case .hangman(let engine):
+            HangmanArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
         }
     }
 
@@ -199,6 +211,7 @@ struct LobbyView: View {
         case tag(TagEngine)
         case hideSeek(HideSeekEngine)
         case dragonfly(DragonflyEngine)
+        case hangman(HangmanEngine)
 
         var id: UUID {
             switch self {
@@ -211,6 +224,7 @@ struct LobbyView: View {
             case .tag(let engine): return engine.id
             case .hideSeek(let engine): return engine.id
             case .dragonfly(let engine): return engine.id
+            case .hangman(let engine): return engine.id
             }
         }
     }
@@ -228,6 +242,7 @@ struct LobbyView: View {
                 if let practiceTag { return .tag(practiceTag) }
                 if let practiceHideSeek { return .hideSeek(practiceHideSeek) }
                 if let practiceDragonfly { return .dragonfly(practiceDragonfly) }
+                if let practiceHangman { return .hangman(practiceHangman) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
@@ -237,6 +252,7 @@ struct LobbyView: View {
                 if let tag = match.tag { return .tag(tag) }
                 if let hideSeek = match.hideSeek { return .hideSeek(hideSeek) }
                 if let dragonfly = match.dragonfly { return .dragonfly(dragonfly) }
+                if let hangman = match.hangman { return .hangman(hangman) }
                 return nil
             },
             set: { newValue in
@@ -259,6 +275,8 @@ struct LobbyView: View {
                     practiceHideSeek = nil
                 } else if practiceDragonfly != nil {
                     practiceDragonfly = nil
+                } else if practiceHangman != nil {
+                    practiceHangman = nil
                 } else if match.isArenaOpen {
                     match.closeArena()
                 }
@@ -329,6 +347,11 @@ struct LobbyView: View {
         )
     }
 
+    /// Forca sozinho: o computador escolhe as palavras, do tamanho escolhido nos ajustes.
+    private func startHangmanPractice() {
+        practiceHangman = HangmanEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
     // MARK: Escolha do jogo
 
     /// Tela inicial: os jogos com a simulação, e o sapo e as salas na barra de cima.
@@ -382,6 +405,7 @@ struct LobbyView: View {
         case .tag: startTagPractice()
         case .hideSeek: startHideSeekPractice()
         case .dragonfly: startDragonflyPractice()
+        case .hangman: startHangmanPractice()
         }
     }
 
