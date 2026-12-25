@@ -466,7 +466,8 @@ struct LobbyView: View {
 
     private var roomView: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 playersPanel(compact: geo.size.height < 520)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 ChatSidebarView()
