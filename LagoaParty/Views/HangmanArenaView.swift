@@ -16,7 +16,8 @@ struct HangmanArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 pond
                     .padding(12)
                     .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
@@ -121,6 +122,9 @@ struct HangmanArenaView: View {
                     .allowsHitTesting(false)
             }
 
+            // Na Forca os sapos não ficam na lagoa: todos falam do canto.
+            ReactionLayer(topInset: 60, corner: .topLeading) { _ in nil }
+
             if confirmingExit { exitOverlay }
         }
         .animation(.spring(duration: 0.3), value: engine.stage)
@@ -153,7 +157,7 @@ struct HangmanArenaView: View {
             HangmanBridgeView(
                 chances: engine.chances,
                 misses: engine.misses,
-                frogHex: engine.turnPlayer?.colorHex ?? engine.player(localPlayerId)?.colorHex ?? FrogColor.esmeralda.hex,
+                frog: engine.turnPlayer?.look ?? engine.player(localPlayerId)?.look ?? .standard,
                 fell: engine.stage == .reveal && engine.lastResult?.solverId == nil,
                 compact: compact
             )
@@ -385,7 +389,7 @@ private extension Array {
 private struct HangmanBridgeView: View {
     let chances: Int
     let misses: Int
-    let frogHex: String
+    let frog: FrogLook
     /// As folhas acabaram e o sapo caiu na água.
     let fell: Bool
     let compact: Bool
@@ -404,7 +408,7 @@ private struct HangmanBridgeView: View {
                         .scaleEffect(sunk ? 0.3 : 1)
                         .opacity(sunk ? 0 : 1)
                     if index == chances - 1 {
-                        FrogView(colorHex: frogHex)
+                        FrogView(look: frog)
                             .frame(width: size * 0.7)
                             .offset(y: fell ? size * 0.25 : -size * 0.28)
                             .opacity(fell ? 0.5 : 1)
@@ -575,7 +579,7 @@ private struct HangmanScoreCard: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Palette.ink)
                 } else {
-                    FrogView(colorHex: player.colorHex, showsBelly: false)
+                    FrogView(look: player.look, showsBelly: false)
                 }
             }
             .frame(width: 30, height: 30)
