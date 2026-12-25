@@ -5,7 +5,7 @@ enum HideSeekPreview: GamePreviewScene {
     static let steps = [
         GameStep(caption: "O vaga-lume se esconde!", duration: 2.6, still: 1.0),
         GameStep(caption: "Pule e siga o brilho!", duration: 4.6, still: 3.9),
-        GameStep(caption: "Achou primeiro? Ponto seu!", duration: 3.4, still: 1.4),
+        GameStep(caption: "Menos saltos, mais pontos!", duration: 3.4, still: 1.4),
     ]
 
     /// Lagoa de 4 × 3 da simulação, a mesma da Calmaria.
@@ -14,6 +14,7 @@ enum HideSeekPreview: GamePreviewScene {
     static let hidesAt: TimeInterval = 1.9
     static let hops: [(at: TimeInterval, leaf: Int)] = [(2.9, 8), (4.3, 9), (5.7, 6), (7.5, 7)]
     static let foundAt = 7.5 + HopTrack.hopDuration
+    static let points = HideSeekScoring.find(hops: hops.count)
 
     private static let frogHex = FrogColor.ciano.hex
     private static let bank = CGPoint(x: 14, y: 62)
@@ -61,7 +62,7 @@ enum HideSeekPreview: GamePreviewScene {
             brush.firefly(at: fireflyPoint(at: time))
         }
         brush.sparkles(at: center(hiddenLeaf), start: foundAt, now: time, radius: 22)
-        brush.points("+1", above: center(hiddenLeaf), start: foundAt + 0.2, now: time)
+        brush.points("+\(points)", above: center(hiddenLeaf), start: foundAt + 0.2, now: time)
     }
 
     /// Voa até a folha, some e só reaparece quando o sapo acha.
