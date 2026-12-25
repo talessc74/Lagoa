@@ -268,7 +268,7 @@ struct MemoryBoardView: View {
                 }
 
                 // Só o sapinho da vez está no tabuleiro; os outros falam do canto.
-                ReactionLayer(corner: .topLeading, follow: .easeInOut(duration: MemoryEngine.hopDuration)) { id in
+                ReactionLayer(corner: .topTrailing, follow: .easeInOut(duration: MemoryEngine.hopDuration)) { id in
                     guard id == engine.currentPlayerId else { return nil }
                     let spot = frogPosition(in: layout)
                     let size = layout.padSize * 0.6

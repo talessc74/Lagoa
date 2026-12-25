@@ -183,9 +183,13 @@ struct QuickTalkPanel: View {
     var body: some View {
         VStack(spacing: 8) {
             // Painel estreito: a fileira rola de lado em vez de encolher os botões.
-            ViewThatFits(in: .horizontal) {
-                emojis
-                ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+            // O lápis fica fora da rolagem, sempre à vista.
+            HStack(spacing: 4) {
+                ViewThatFits(in: .horizontal) {
+                    emojis
+                    ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+                }
+                editButton
             }
             if verticalSizeClass == .compact {
                 // iPhone deitado: uma fileira só, para a conversa não perder altura.
@@ -205,16 +209,19 @@ struct QuickTalkPanel: View {
     private var emojis: some View {
         HStack(spacing: 4) {
             ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0) }
-            Button {
-                isEditing = true
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Palette.ink)
-            }
-            .buttonStyle(EmojiKeyStyle())
-            .accessibilityLabel("Trocar meus emojis")
         }
+    }
+
+    private var editButton: some View {
+        Button {
+            isEditing = true
+        } label: {
+            Image(systemName: "pencil")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        }
+        .buttonStyle(EmojiKeyStyle())
+        .accessibilityLabel("Trocar meus emojis")
     }
 
     private func phrases(width: CGFloat?) -> some View {
@@ -376,13 +383,15 @@ private struct CornerFrog: View {
 /// Na sala de espera: o balão ao lado do sapo de cada jogador.
 struct FrogSpeech: ViewModifier {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let playerId: String
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
             ZStack {
                 if let message = multipeer.reactions.last(where: { $0.senderId == playerId }) {
-                    EmojiBubble(message: message, side: 38, tail: .leading)
+                    // No iPhone o balão é menor, para não invadir o cartão do vizinho.
+                    EmojiBubble(message: message, side: verticalSizeClass == .compact ? 28 : 38, tail: .leading)
                         .fixedSize()
                         .id(message.id)
                         .transition(.opacity)

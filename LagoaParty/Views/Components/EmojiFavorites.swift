@@ -4,6 +4,8 @@ import SwiftUI
 struct EmojiFavoritesEditor: View {
     @AppStorage(QuickFavorites.storageKey) private var stored = ""
     @State private var slot = 0
+    /// Falso quando a folha já tem o título.
+    var showsTitle = true
 
     private var favorites: [QuickEmoji] { QuickFavorites.list(from: stored) }
 
@@ -11,7 +13,7 @@ struct EmojiFavoritesEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             // O botão fica em cima para não sumir na borda de baixo do iPhone.
             HStack {
-                Text("Meus emojis").font(AppFont.body(15, weight: 800))
+                if showsTitle { Text("Meus emojis").font(AppFont.body(15, weight: 800)) }
                 Spacer(minLength: 0)
                 Button("Voltar ao padrão") {
                     stored = ""

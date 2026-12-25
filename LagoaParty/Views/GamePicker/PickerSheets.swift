@@ -117,7 +117,7 @@ struct FrogSheet: View {
 struct EmojiFavoritesSheet: View {
     var body: some View {
         PickerSheet(title: "Meus emojis", subtitle: nil, done: "Pronto") {
-            EmojiFavoritesEditor()
+            EmojiFavoritesEditor(showsTitle: false)
         }
     }
 }
