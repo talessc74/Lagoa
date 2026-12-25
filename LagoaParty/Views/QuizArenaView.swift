@@ -310,7 +310,7 @@ private struct QuizHUDView: View {
         let jumped = engine.view.step == .answering && engine.view.answered.contains(player.id)
         let isLocal = player.id == engine.localPlayerId
         return HStack(spacing: 6) {
-            FrogView(colorHex: player.colorHex, showsBelly: false)
+            FrogView(look: player.look, showsBelly: false)
                 .frame(width: isRail ? 24 : 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal ? "Você" : player.name)

@@ -155,7 +155,7 @@ struct TagArenaView: View {
                 if engine.isLocalCroc {
                     CrocFaceView()
                 } else if let me = state.player(engine.localPlayerId) {
-                    FrogView(colorHex: me.colorHex)
+                    FrogView(look: me.look)
                 } else {
                     CrocFaceView()
                 }
@@ -303,7 +303,7 @@ private struct TagScoreCard: View {
         let tint = Color(hex: player.colorHex)
         HStack(spacing: compact ? 5 : 8) {
             Group {
-                if isCroc { CrocFaceView() } else { FrogView(colorHex: player.colorHex, showsBelly: false) }
+                if isCroc { CrocFaceView() } else { FrogView(look: player.look, showsBelly: false) }
             }
             .frame(width: compact ? 30 : 42)
             VStack(alignment: .leading, spacing: compact ? -4 : -1) {

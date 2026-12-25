@@ -86,7 +86,7 @@ struct RaceArenaView: View {
             let targets = game.targets(for: localId, at: clock)
             let renderer = RaceTrackRenderer(
                 game: game, racer: racer,
-                colorHex: engine.player(id)?.colorHex ?? FrogColor.esmeralda.hex,
+                look: engine.player(id)?.look ?? .standard,
                 clock: clock, targets: Set(targets), calmMotion: reduceMotion
             )
             GeometryReader { geo in
@@ -312,7 +312,7 @@ struct RaceResultsCard: View {
             Text("\(placement.rank)º")
                 .font(AppFont.display(22))
                 .frame(width: 40, alignment: .leading)
-            FrogView(colorHex: player?.colorHex ?? FrogColor.esmeralda.hex, showsBelly: false).frame(width: 34)
+            FrogView(look: player?.look ?? .standard, showsBelly: false).frame(width: 34)
             Text(isLocal ? "\(player?.name ?? "") (você)" : player?.name ?? "Sapo")
                 .font(AppFont.body(17, weight: 800))
                 .lineLimit(1)

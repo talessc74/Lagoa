@@ -52,6 +52,11 @@ enum Palette {
     static let firefly = Color(hex: "#FFD84A")
     static let fireflyEdge = Color(hex: "#C98A12")
     static let cheek = Color(hex: "#F28B7B")
+    // Enfeites do sapo (tokens accessory.*).
+    static let ribbon = Color(hex: "#F0568C")
+    static let ribbonDark = Color(hex: "#C93A6E")
+    static let tie = Color(hex: "#D8392B")
+    static let tieDark = Color(hex: "#A82519")
     static let timerWarning = Color(hex: "#E0892B")
     static let gold = Color(hex: "#FFC93C")
     static let goldEdge = Color(hex: "#B9850F")
@@ -219,15 +224,25 @@ extension View {
 
 /// Sapinho de frente, desenhado em vetor (caixa de 100 × 90).
 struct FrogView: View {
-    let colorHex: String
-    var showsBelly = true
+    let look: FrogLook
+    let showsBelly: Bool
+
+    init(look: FrogLook, showsBelly: Bool = true) {
+        self.look = look
+        self.showsBelly = showsBelly
+    }
+
+    /// Sapo sem enfeite.
+    init(colorHex: String, showsBelly: Bool = true) {
+        self.init(look: FrogLook(colorHex: colorHex), showsBelly: showsBelly)
+    }
 
     var body: some View {
         Canvas { context, size in
             let scale = min(size.width / 100, size.height / 90)
             context.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 90 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            FrogDrawing.draw(in: &context, tint: Color(hex: colorHex), showsBelly: showsBelly)
+            FrogDrawing.draw(in: &context, look: look, showsBelly: showsBelly)
         }
         .aspectRatio(100 / 90, contentMode: .fit)
         .accessibilityHidden(true)
@@ -235,6 +250,16 @@ struct FrogView: View {
 }
 
 enum FrogDrawing {
+    /// O sapo com o enfeite de quem joga, na mesma caixa.
+    static func draw(in context: inout GraphicsContext, look: FrogLook, showsBelly: Bool) {
+        draw(in: &context, tint: Color(hex: look.colorHex), showsBelly: showsBelly)
+        switch look.accessory {
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 50, y: 14), width: 40, in: context)
+        case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 50, y: 72), width: 36, in: context)
+        case nil: break
+        }
+    }
+
     /// Desenha o sapo na caixa 0…100 × 0…90 do contexto.
     static func draw(in context: inout GraphicsContext, tint: Color, showsBelly: Bool) {
         let outline = Palette.ink.opacity(0.35)

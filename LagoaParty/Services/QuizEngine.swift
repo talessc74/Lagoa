@@ -117,7 +117,7 @@ final class QuizEngine: Identifiable {
 
     func start() {
         guard !isMirror else { return }
-        players = players.map { PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
+        players = players.map(\.identity)
         stats = Dictionary(uniqueKeysWithValues: players.map { ($0.id, QuizStats()) })
         streaks = [:]
         round = drawQuestions(QuizRules(difficulty: difficulty).questionCount)

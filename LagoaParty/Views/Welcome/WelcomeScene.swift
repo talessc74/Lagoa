@@ -32,6 +32,7 @@ struct WelcomeScene {
     /// Tempo desde o toque para entrar (`nil` = ainda não tocou).
     let hop: TimeInterval?
     let frogColor: FrogColor
+    var accessory: FrogAccessory?
 
     private var size: CGSize { layout.size }
     /// Medida que acompanha o tamanho da tela (1 = iPhone deitado).
@@ -271,6 +272,7 @@ struct WelcomeScene {
         WelcomeFrog.draw(
             in: layer,
             tint: Color(hex: frogColor.hex),
+            accessory: accessory,
             wave: sin(time * 5) * 14,
             eyesClosed: Self.isBlinking(at: time)
         )
@@ -338,7 +340,7 @@ enum WelcomeFrog {
     static let width: CGFloat = 610
 
     /// Desenha com o meio dos pés na origem.
-    static func draw(in context: GraphicsContext, tint: Color, wave: Double, eyesClosed: Bool) {
+    static func draw(in context: GraphicsContext, tint: Color, accessory: FrogAccessory?, wave: Double, eyesClosed: Bool) {
         var frog = context
         frog.translateBy(x: -512, y: -790)
 
@@ -364,6 +366,11 @@ enum WelcomeFrog {
         frog.fill(PreviewBrush.ellipse(512, 640, 150, 112), with: .color(Palette.cream.opacity(0.75)))
 
         face(in: frog, eyesClosed: eyesClosed)
+        switch accessory {
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 512, y: 284), width: 236, in: frog)
+        case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 512, y: 668), width: 210, in: frog)
+        case nil: break
+        }
 
         // Pés da frente.
         for x in [CGFloat(420), 604] {

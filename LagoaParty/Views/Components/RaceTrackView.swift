@@ -43,7 +43,7 @@ struct RaceLayout {
 struct RaceTrackRenderer {
     let game: RaceGame
     let racer: Racer
-    let colorHex: String
+    let look: FrogLook
     let clock: TimeInterval
     /// Folhas onde dá para pular agora.
     let targets: Set<RaceSpot>
@@ -169,7 +169,7 @@ struct RaceTrackRenderer {
         layer.scaleBy(x: size / 100, y: size / 100)
         // Na água, só os olhos e a cabeça aparecem.
         if pose.inWater { layer.clip(to: Path(CGRect(x: 0, y: 0, width: 100, height: 62))) }
-        FrogDrawing.draw(in: &layer, tint: Color(hex: colorHex), showsBelly: !pose.inWater)
+        FrogDrawing.draw(in: &layer, look: look, showsBelly: !pose.inWater)
     }
 }
 
@@ -211,7 +211,7 @@ struct RaceLanesView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: compact ? 72 : 110, alignment: .leading)
-                    lane(racer, colorHex: player?.colorHex ?? FrogColor.esmeralda.hex, isLocal: isLocal)
+                    lane(racer, look: player?.look ?? .standard, isLocal: isLocal)
                 }
                 .frame(height: compact ? 20 : 32)
                 .accessibilityElement(children: .ignore)
@@ -226,7 +226,7 @@ struct RaceLanesView: View {
         racer.finishedAt != nil ? "chegou na flor" : "folha \(racer.spot.col) de \(game.course.finish.col - 1)"
     }
 
-    private func lane(_ racer: Racer, colorHex: String, isLocal: Bool) -> some View {
+    private func lane(_ racer: Racer, look: FrogLook, isLocal: Bool) -> some View {
         let course = game.course
         let progress = game.pose(of: racer, at: clock).progress / Double(max(1, course.finish.col))
         return Canvas { context, size in
@@ -244,7 +244,7 @@ struct RaceLanesView: View {
             var layer = context
             layer.translateBy(x: start + (end - start) * CGFloat(progress) - frog / 2, y: h / 2 - frog * 0.5)
             layer.scaleBy(x: frog / 100, y: frog / 100)
-            FrogDrawing.draw(in: &layer, tint: Color(hex: colorHex), showsBelly: false)
+            FrogDrawing.draw(in: &layer, look: look, showsBelly: false)
         }
     }
 }

@@ -44,6 +44,18 @@ Cores dos sapos (jogadores) — diferem também em luminosidade, não só no mat
 | `frog.yellow` | `#F2B429` |
 | `frog.purple` | `#9B5DE5` |
 
+Enfeites do sapo, escolhidos em "Seu sapo" e iguais em todas as cores
+(`AccessoryDrawing`): lacinho rosa na cabeça (Menina) e gravata borboleta vermelha de
+bolinhas embaixo da boca (Menino). Sem escolha, o sapo fica sem enfeite. Na água, com
+só a cabeça de fora, a gravata não aparece.
+
+| Token | Hex | Uso |
+|---|---|---|
+| `accessory.ribbon` | `#F0568C` | Alças do lacinho |
+| `accessory.ribbonDark` | `#C93A6E` | Nó e pontas do lacinho |
+| `accessory.tie` | `#D8392B` | Gravata |
+| `accessory.tieDark` | `#A82519` | Nó da gravata |
+
 Contraste (WCAG): `text.primary` sobre `surface.cream` ≈ 13.4:1. Texto creme
 sobre `action.primary` ≈ 4.1:1: passa só para texto grande (≥ 18 pt bold),
 então botões laranja usam rótulo de 18 pt bold ou mais. Para texto creme menor

@@ -30,6 +30,48 @@ struct PlayerState: Identifiable, Codable, Equatable {
     var position: CGPoint = .zero
     var isJumping: Bool = false
     var isInWater: Bool = false
+    /// Lacinho ou gravata. Opcional para conversar com aparelhos que estão com uma
+    /// versão anterior do app.
+    var accessory: FrogAccessory?
+
+    var look: FrogLook { FrogLook(colorHex: colorHex, accessory: accessory) }
+
+    /// Só quem é o jogador, sem pontos nem posição: para começar uma partida do zero.
+    var identity: PlayerState {
+        PlayerState(id: id, name: name, colorHex: colorHex, accessory: accessory)
+    }
+}
+
+/// Enfeite que o jogador põe no sapo; `nil` é o sapo sem enfeite.
+enum FrogAccessory: String, CaseIterable, Codable, Identifiable {
+    /// Lacinho na cabeça.
+    case bow
+    /// Gravata borboleta.
+    case bowTie
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .bow: return "Menina"
+        case .bowTie: return "Menino"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .bow: return "lacinho"
+        case .bowTie: return "gravatinha"
+        }
+    }
+}
+
+/// A aparência de um sapo: cor e enfeite.
+struct FrogLook: Equatable {
+    static let standard = FrogLook(colorHex: FrogColor.esmeralda.hex)
+
+    var colorHex: String
+    var accessory: FrogAccessory?
 }
 
 /// Cores de sapo que o jogador pode escolher no lobby.
@@ -276,7 +318,7 @@ enum NetworkPacket: Codable, Equatable {
     /// Host → clientes: uma rodada nova vai começar.
     case startGame
     /// Cliente → host, logo ao entrar: quem é este jogador.
-    case hello(playerId: String, colorHex: String)
+    case hello(playerId: String, colorHex: String, accessory: FrogAccessory? = nil)
     /// Host → um cliente: a Batalha dos Sapos do jeito que esse aparelho pode ver.
     case battleState(BattleSnapshot)
     /// Cliente → host: esconder os sapinhos ou pular numa folha.

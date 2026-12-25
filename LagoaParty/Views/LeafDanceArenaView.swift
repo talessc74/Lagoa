@@ -212,7 +212,7 @@ struct LeafDanceArenaView: View {
                         .font(.system(size: isCompact ? 24 : 34, weight: .bold))
                         .foregroundStyle(Palette.gold)
                         .accessibilityHidden(true)
-                    FrogView(colorHex: winner.colorHex).frame(width: isCompact ? 70 : 104)
+                    FrogView(look: winner.look).frame(width: isCompact ? 70 : 104)
                 }
             }
             Text(winner.map { $0.id == localPlayerId ? "Você venceu a dança!" : "\($0.name) venceu a dança!" } ?? "Fim da dança!")
@@ -342,7 +342,7 @@ private struct DancerChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            FrogView(colorHex: player.colorHex, showsBelly: false).frame(width: 32)
+            FrogView(look: player.look, showsBelly: false).frame(width: 32)
             if showsName {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(15, weight: 800))

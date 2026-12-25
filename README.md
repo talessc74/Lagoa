@@ -74,7 +74,7 @@ abertura; quem abre por um convite vai direto para a sala.
 ### Tela de escolha dos jogos
 
 Vem logo depois das boas-vindas: a lista de jogos com uma simulação animada de cada um
-(`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
+(`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, enfeite, som e
 vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
 **Como jogar**. Na sala, o anfitrião abre a mesma tela em **Trocar jogo**.
 

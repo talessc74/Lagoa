@@ -163,7 +163,7 @@ private struct TagPondRenderer {
         var layer = context
         layer.translateBy(x: place.x - grown / 2, y: bottom - grown * 0.62)
         layer.scaleBy(x: grown / 100, y: grown / 100)
-        FrogDrawing.draw(in: &layer, tint: Color(hex: player.colorHex), showsBelly: true)
+        FrogDrawing.draw(in: &layer, look: player.look, showsBelly: true)
 
         if state.hasBubble(frog) {
             let left = frog.bubbleUntil - clock

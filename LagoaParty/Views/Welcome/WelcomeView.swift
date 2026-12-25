@@ -5,6 +5,7 @@ struct WelcomeView: View {
     let onEnter: () -> Void
 
     @AppStorage("frogColor") private var frogColor = FrogColor.esmeralda
+    @AppStorage("frogAccessory") private var frogAccessory: FrogAccessory?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var openedAt = Date()
     /// Quando a pessoa tocou para entrar.
@@ -54,8 +55,9 @@ struct WelcomeView: View {
             let time = reduceMotion ? WelcomeScene.stillTime : timeline.date.timeIntervalSince(openedAt)
             let hop = enteredAt.map { timeline.date.timeIntervalSince($0) }
             let color = frogColor
+            let accessory = frogAccessory
             Canvas { context, size in
-                WelcomeScene(layout: WelcomeLayout(size: size), time: time, hop: hop, frogColor: color).draw(in: context)
+                WelcomeScene(layout: WelcomeLayout(size: size), time: time, hop: hop, frogColor: color, accessory: accessory).draw(in: context)
             }
         }
         .accessibilityHidden(true)

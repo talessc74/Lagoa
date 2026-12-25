@@ -134,7 +134,7 @@ final class HideSeekEngine: Identifiable {
     // MARK: Partida
 
     func setPlayers(_ newPlayers: [PlayerState]) {
-        players = newPlayers.map { PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
+        players = newPlayers.map(\.identity)
     }
 
     func setDifficulty(_ newDifficulty: Difficulty) {
