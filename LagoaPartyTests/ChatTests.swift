@@ -109,6 +109,19 @@ struct ChatRoomTests {
         #expect(lagoon.host.talk.count == 1)
     }
 
+    /// Fora da conversa, a falha vira um aviso só, sem erro técnico, e não empurra o "Tentar de novo".
+    @Test func sinalFracoAvisaUmaVezEmPalavrasSimples() throws {
+        let lagoon = try Lagoon()
+        lagoon.nets[1].isBroken = true
+        let hello = NetworkPacket.hello(playerId: "leo", colorHex: "#000000", accessory: nil)
+        lagoon.leo.send(hello)
+        lagoon.leo.send(hello)
+        #expect(lagoon.leo.messages.map(\.text).filter { $0 == MultipeerManager.lostSignalText }.count == 1)
+        lagoon.leo.sendChat("oi")
+        lagoon.leo.send(hello)
+        #expect(lagoon.leo.messages.last?.text == "oi")
+    }
+
     @Test func mesmaMensagemDuasVezesApareceUmaVez() throws {
         let lagoon = try Lagoon()
         lagoon.leo.sendChat("oi")

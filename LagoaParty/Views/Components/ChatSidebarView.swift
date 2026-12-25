@@ -18,8 +18,8 @@ struct ChatSidebarView: View {
     static let quickReplies = ["Boa!", "Vem cá!", "Cuidado!", "Uau!"]
 
     var body: some View {
-        VStack(spacing: 10) {
-            header
+        VStack(spacing: isTight ? 6 : 10) {
+            if !isTight { header }
             feed.overlay(alignment: .bottom) {
                 // Por cima da lista: com o teclado aberto no iPhone não sobra altura.
                 if multipeer.isSlowedDown {
@@ -27,6 +27,7 @@ struct ChatSidebarView: View {
                         .font(AppFont.body(14, weight: 800))
                         .foregroundStyle(Palette.cream)
                         .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.8)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
                         .background(Palette.actionStrong, in: RoundedRectangle(cornerRadius: 14))
@@ -35,13 +36,11 @@ struct ChatSidebarView: View {
                 }
             }
             if multipeer.isChatAllowed {
-                // No iPhone deitado o teclado toma meia tela: as frases saem
-                // para o topo, com o botão de fechar o teclado, continuar à vista.
                 if showsStickers {
                     StickerTray(colorHex: multipeer.localColorHex) {
                         if multipeer.sendSticker($0) { showsStickers = false }
                     }
-                } else if !(inputFocused && verticalSizeClass == .compact) {
+                } else if !isTight {
                     quickChat
                 }
                 inputBar
@@ -52,7 +51,7 @@ struct ChatSidebarView: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, isTight ? 6 : 12)
         .padding(.trailing, 12)
         .padding(.leading, onClose == nil ? 4 : 12)
         .background(Palette.cream)
@@ -66,6 +65,10 @@ struct ChatSidebarView: View {
         .onChange(of: draft) { multipeer.draftChanged(isEmpty: isDraftEmpty) }
         .onDisappear { multipeer.draftChanged(isEmpty: true) }
     }
+
+    /// No iPhone deitado o teclado toma meia tela: título e frases saem, para as
+    /// mensagens caberem. O botão de fechar o teclado passa para perto do campo.
+    private var isTight: Bool { inputFocused && verticalSizeClass == .compact }
 
     private var isWatching: Bool { isOnScreen && scenePhase == .active }
 
@@ -139,10 +142,10 @@ struct ChatSidebarView: View {
                         }
                     }
                     TypingRow()
-                    Color.clear.frame(height: 1).id(Self.feedEnd)
+                    // A folga de baixo faz parte do fim, para o último balão não encostar na borda.
+                    Color.clear.frame(height: 10).id(Self.feedEnd)
                 }
                 .padding(.horizontal, 10)
-                .padding(.bottom, 10)
                 .animation(.spring(duration: 0.25), value: pickingId)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -152,9 +155,12 @@ struct ChatSidebarView: View {
                 inputFocused = false
                 pickingId = nil
             }
+            .defaultScrollAnchor(.bottom)
+            // Rola por dentro da borda, sem passar por cima dela.
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+            .padding(3)
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.line, lineWidth: 3))
-            .defaultScrollAnchor(.bottom)
             // Mensagem nova, alguém escrevendo ou teclado abrindo: desce até o fim. As linhas
             // de cima têm altura estimada até aparecerem, então confere de novo depois.
             .task(id: FeedMoment(lastId: multipeer.messages.last?.id, isTyping: !multipeer.typingPlayers.isEmpty, isWriting: inputFocused)) {
@@ -178,19 +184,12 @@ struct ChatSidebarView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
-            Button {
-                inputFocused = false
-                showsStickers.toggle()
-            } label: {
-                FrogView(look: multipeer.localPlayer.look, showsBelly: false)
-                    .frame(width: 28)
-                    .frame(width: 44, height: 44)
-                    .background(showsStickers ? Palette.lineStrong : .white, in: Circle())
-                    .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+            if isTight {
+                headerButton("Fechar teclado", icon: "keyboard.chevron.compact.down") { inputFocused = false }
+            } else {
+                stickerButton
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(showsStickers ? "Fechar figurinhas" : "Figurinhas")
-            TextField("Escreva aqui…", text: $draft)
+            TextField("Escreva…", text: $draft)
                 .font(AppFont.body(15, weight: 600))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
@@ -219,6 +218,21 @@ struct ChatSidebarView: View {
             .opacity(isDraftEmpty ? 0.5 : 1)
             .accessibilityLabel("Enviar mensagem")
         }
+    }
+
+    private var stickerButton: some View {
+        Button {
+            inputFocused = false
+            showsStickers.toggle()
+        } label: {
+            FrogView(look: multipeer.localPlayer.look, showsBelly: false)
+                .frame(width: 28)
+                .frame(width: 44, height: 44)
+                .background(showsStickers ? Palette.lineStrong : .white, in: Circle())
+                .overlay(Circle().strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(showsStickers ? "Fechar figurinhas" : "Figurinhas")
     }
 
     private var isDraftEmpty: Bool { draft.trimmingCharacters(in: .whitespaces).isEmpty }

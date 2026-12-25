@@ -82,10 +82,11 @@ extension EnvironmentValues {
     @Entry var openChat: () -> Void = {}
 }
 
-/// Diz à moldura da partida que o jogo usa o botão redondo da conversa.
-struct UsesChatButton: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+/// Diz à moldura da partida que o jogo usa o botão redondo da conversa, e a que
+/// distância do topo o aviso de mensagem nova aparece. `nil`: o jogo não usa.
+struct ChatButtonToastTop: PreferenceKey {
+    static let defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = value ?? nextValue() }
 }
 
 /// Botão redondo da conversa para as telas sem painel (Batalha e Corrida).
@@ -93,6 +94,8 @@ struct ChatButton: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.openChat) private var openChat
     var size: CGFloat = 44
+    /// O aviso fica no canto esquerdo; cada tela diz a altura em que ele não tapa nada de tocar.
+    var toastTop: CGFloat = 8
 
     var body: some View {
         if multipeer.isInRoom {
@@ -109,7 +112,7 @@ struct ChatButton: View {
             .buttonStyle(.plain)
             .animation(.spring(duration: 0.25), value: unread)
             .accessibilityLabel(unread > 0 ? "Abrir conversa, \(unread) novas" : "Abrir conversa")
-            .preference(key: UsesChatButton.self, value: true)
+            .preference(key: ChatButtonToastTop.self, value: toastTop)
         }
     }
 }
@@ -118,15 +121,15 @@ struct ChatButton: View {
 struct ChatOverArena: ViewModifier {
     @Environment(MultipeerManager.self) private var multipeer
     @State private var isOpen = false
-    @State private var usesButton = false
+    @State private var toastTop: CGFloat?
     @State private var toast: ChatMessage?
 
     func body(content: Content) -> some View {
         content
             .environment(\.openChat) { isOpen = true }
-            .onPreferenceChange(UsesChatButton.self) { usesButton = $0 }
+            .onPreferenceChange(ChatButtonToastTop.self) { toastTop = $0 }
             .overlay {
-                if usesButton, multipeer.isInRoom {
+                if let toastTop, multipeer.isInRoom {
                     GeometryReader { geo in
                         ZStack(alignment: .trailing) {
                             if isOpen {
@@ -140,8 +143,9 @@ struct ChatOverArena: ViewModifier {
                                     .transition(.move(edge: .trailing).combined(with: .opacity))
                             } else if let toast {
                                 ChatToast(message: toast) { isOpen = true }
-                                    .padding(.top, 64)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                    .padding(.top, toastTop)
+                                    .padding(.leading, 8)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                     .transition(.move(edge: .top).combined(with: .opacity))
                             }
                         }

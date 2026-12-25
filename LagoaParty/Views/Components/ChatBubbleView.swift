@@ -23,6 +23,11 @@ struct ChatRowView: View {
                     .foregroundStyle(Palette.inkSoft)
                     .padding(.top, 6)
             }
+            // Usa a largura toda da lista, para as cinco reações caberem.
+            if isPicking {
+                ReactionPicker(messageId: message.id, onDone: onPick)
+                    .frame(maxWidth: .infinity, alignment: row.isMine ? .trailing : .leading)
+            }
             if message.isSystemEvent { event } else { speech }
         }
         .padding(.top, row.startsRun ? 8 : 2)
@@ -53,7 +58,6 @@ struct ChatRowView: View {
                         .foregroundStyle(Palette.inkMid)
                         .padding(.leading, 10)
                 }
-                if isPicking { ReactionPicker(messageId: message.id, onDone: onPick) }
                 bubble
                 status
             }
@@ -214,16 +218,12 @@ private struct ReactionPicker: View {
     let onDone: () -> Void
 
     var body: some View {
-        // Em painel estreito a fileira rola de lado, sem encolher os botões.
-        ViewThatFits(in: .horizontal) {
-            keys
-            ScrollView(.horizontal) { keys }.scrollIndicators(.hidden)
-        }
-        .padding(.horizontal, 4)
-        .background(Palette.cream, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.wood, lineWidth: 2))
-        .clipShape(Capsule())
-        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        keys
+            .padding(.horizontal, 4)
+            .background(Palette.cream, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.wood, lineWidth: 2))
+            .clipShape(Capsule())
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 
     private var keys: some View {
@@ -236,7 +236,8 @@ private struct ReactionPicker: View {
                 } label: {
                     Text(reaction.symbol)
                         .font(.system(size: 22))
-                        .frame(width: 44, height: 44)
+                        // Em painel estreito os botões se juntam: as cinco ficam sempre à vista.
+                        .frame(minWidth: 30, maxWidth: 44, minHeight: 44)
                         .background(isOn ? Palette.lineStrong : .clear, in: Circle())
                         .contentShape(Rectangle())
                 }

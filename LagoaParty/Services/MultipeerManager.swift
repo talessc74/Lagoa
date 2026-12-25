@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// A sala de até 4 aparelhos, no modelo host-authoritative: o host guarda a lista de
 /// jogadores e retransmite o chat; os clientes entram, se apresentam (`hello`) e
@@ -430,11 +431,18 @@ final class MultipeerManager {
         }
     }
 
+    private nonisolated static let log = Logger(subsystem: "com.lagoaparty.LagoaParty", category: "sala")
+    static let lostSignalText = "Sinal fraco! Chegue mais perto dos amigos."
+
     /// A conversa mostra a falha no próprio balão; os sinais podem se perder em silêncio.
+    /// O resto vira um aviso só, em palavras de criança: o erro técnico vai para o log.
     private func reportFailure(of packet: NetworkPacket, _ error: Error) {
         switch packet {
         case .chat, .chatSignal: break
-        default: messages.append(.system("Não consegui enviar: \(error.localizedDescription)"))
+        default:
+            Self.log.error("Falha ao enviar pacote: \(error.localizedDescription, privacy: .public)")
+            if let last = messages.last, last.text == Self.lostSignalText || delivery(of: last) == .failed { return }
+            messages.append(.system(Self.lostSignalText))
         }
     }
 

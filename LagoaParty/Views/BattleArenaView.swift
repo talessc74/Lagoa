@@ -86,13 +86,19 @@ struct BattleArenaView: View {
     private func sidePanel(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 14) {
             HStack(spacing: 10) {
-                Text("Batalha dos Sapos")
-                    .font(AppFont.display(compact ? 22 : 28, relativeTo: .title2))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                ChatButton()
+                // Ao lado de três botões, no iPhone só cabe o nome curto.
+                ViewThatFits(in: .horizontal) {
+                    Text("Batalha dos Sapos")
+                    Text("Batalha").minimumScaleFactor(0.7)
+                }
+                .font(AppFont.display(compact ? 22 : 28, relativeTo: .title2))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Batalha dos Sapos")
+                .accessibilityAddTraits(.isHeader)
+                // O aviso cai sobre o placar, longe das folhas de tocar.
+                ChatButton(toastTop: compact ? 58 : 74)
                 EmojiButton()
                 Button {
                     onExit()
