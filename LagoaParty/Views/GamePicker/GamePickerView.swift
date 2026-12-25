@@ -307,6 +307,7 @@ struct GameEmblemView: View {
         case .crocodile: CrocFaceView().padding(4)
         case .hiddenFirefly: HiddenFireflyEmblem()
         case .dragonfly: DragonflyEmblem(kind: .common)
+        case .hangman: HangmanEmblem()
         }
     }
 }

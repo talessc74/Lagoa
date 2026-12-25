@@ -140,6 +140,14 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
 
+### Forca da Lagoa
+
+Um escolhe a palavra no próprio aparelho e os outros chutam as letras, um de cada vez. Letra
+certa vale +2 por vez que aparece e joga de novo; letra errada afunda uma folha da ponte e passa
+a vez. Quem acha a última letra ganha +5; se as folhas acabarem, quem escolheu ganha +5.
+Sozinho, o computador escolhe. Regras em `Design/ForcaDaLagoa.md`; motor em
+`Services/HangmanEngine.swift`. A palavra fica só no host e no aparelho de quem escolheu.
+
 ### Jogar online
 
 Pronto no código e desligado, até existir a conta paga da Apple. O que falta fazer, os

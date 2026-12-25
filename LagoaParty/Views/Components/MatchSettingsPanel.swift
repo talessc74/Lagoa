@@ -33,6 +33,8 @@ struct MatchSettingsPanel: View {
                     menu("Pista", value: RaceRules.title(for: difficulty), options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hideSeek {
                     menu("Lagoa", value: HideSeekBoard.title(for: difficulty), options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hangman {
+                    menu("Chances", value: HangmanRules.title(for: difficulty), options: Difficulty.allCases, title: { HangmanRules.title(for: $0) }, selection: $difficulty)
                 } else {
                     menu("Tempo", value: Self.durationTitle(duration), options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     menu("Ritmo", value: difficulty.title, options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -56,6 +58,8 @@ struct MatchSettingsPanel: View {
                     row("Pista", options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hideSeek {
                     row("Lagoa", options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .hangman {
+                    row("Chances", options: Difficulty.allCases, title: { HangmanRules.title(for: $0) }, selection: $difficulty)
                 } else {
                     row("Tempo", options: MatchSettings.durations, title: { Self.durationTitle($0) }, selection: $duration)
                     row("Ritmo", options: Difficulty.allCases, title: \.title, selection: $difficulty)
@@ -114,6 +118,10 @@ struct MatchSettingsPanel: View {
                 : "Vaga-lume: com 2 ou mais jogadores, um se esconde. Sozinho, quem esconde é o computador."
         case .dragonfly:
             return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
+        case .hangman:
+            return playerCount >= 2
+                ? "Forca: um escolhe a palavra no próprio aparelho e os outros chutam as letras, cada um na sua vez. Todo mundo escolhe uma vez."
+                : "Forca: com 2 ou mais jogadores, um escolhe a palavra. Sozinho, quem escolhe é o computador."
         }
     }
 
