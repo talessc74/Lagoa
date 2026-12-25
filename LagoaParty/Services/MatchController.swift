@@ -38,6 +38,8 @@ final class MatchController {
     private(set) var dragonfly: DragonflyEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
+    /// Jogo da sala, próximos e votação. No cliente fica `nil` até o host contar.
+    private(set) var room: RoomState?
 
     @ObservationIgnored private let multipeer: MultipeerManager
 
@@ -49,6 +51,12 @@ final class MatchController {
     @ObservationIgnored private var lastSentPhase: GamePhase?
     @ObservationIgnored private var lastSentPaused = false
     @ObservationIgnored private var lastSentTagStage: TagStage?
+
+    /// Tempo que falta para a votação acabar.
+    @ObservationIgnored private var voteClock: TimeInterval = 0
+    /// Tempo que falta para o próximo da lista (`nil`: não está contando).
+    @ObservationIgnored private var nextClock: TimeInterval?
+    @ObservationIgnored private var roomTask: Task<Void, Never>?
 
     // Cliente
     @ObservationIgnored private var lastAppliedSequence = -1
@@ -136,6 +144,11 @@ final class MatchController {
     func startMatch(settings newSettings: MatchSettings? = nil) {
         guard isHost, multipeer.isInRoom else { return }
         if let newSettings { settings = newSettings }
+        nextClock = nil
+        updateRoom {
+            $0.vote = nil
+            $0.secondsToNext = nil
+        }
         switch settings.mode {
         case .versus, .team: startPond()
         case .battle: startBattle()
@@ -164,6 +177,8 @@ final class MatchController {
     /// Fecha a arena. No host, a rodada acaba para todos e eles voltam à sala.
     func closeArena() {
         if isHost {
+            // De volta à sala, o próximo da lista já fica escolhido.
+            if isMatchOver, let next = nextInQueue { promote(next) }
             closeGames()
             broadcastLobby()
         } else {
@@ -456,6 +471,15 @@ final class MatchController {
         case .quizJump(let playerId, let question, let leaf):
             guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
             quiz.remoteJump(to: leaf, question: question, by: playerId)
+        case .quizReady(let playerId, let question):
+            guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
+            quiz.markReady(question: question, by: playerId)
+        case .roomState(let state):
+            guard !isHost else { return }
+            room = state
+        case .roomMove(let playerId, let move):
+            guard isHost, multipeer.playerId(for: peer) == playerId else { return }
+            apply(move, by: playerId)
         case .quizState(let snapshot):
             guard !isHost else { return }
             applyQuiz(snapshot)
@@ -727,6 +751,7 @@ final class MatchController {
     /// Host: alguém entrou, saiu ou se apresentou.
     private func rosterChanged() {
         guard isHost else { return }
+        roomRosterChanged()
         if let race {
             race.rosterChanged(multipeer.roster)
             return
@@ -791,6 +816,10 @@ final class MatchController {
 
     private func reset() {
         closeGames()
+        room = nil
+        nextClock = nil
+        roomTask?.cancel()
+        roomTask = nil
         lastSentTagStage = nil
         remoteMatchId = nil
         matchId = 0
@@ -802,6 +831,182 @@ final class MatchController {
         lastAppliedSequence = -1
         dismissedMatchId = nil
         lastSnapshot = nil
+    }
+}
+
+// MARK: - Sala: jogo escolhido, próximos e votação
+
+extension MatchController {
+    static let voteDuration: TimeInterval = 20
+    /// Tempo para ver o pódio antes de o próximo da lista começar.
+    static let nextGameDelay: TimeInterval = 10
+    /// Depois de uma votação, todos já viram o pódio.
+    static let nextGameDelayAfterVote: TimeInterval = 5
+
+    static func canStart(_ mode: GameMode, playerCount: Int) -> Bool {
+        switch mode {
+        case .battle: return BattleEngine.canStart(playerCount: playerCount)
+        case .leafDance: return LeafDanceEngine.canStart(playerCount: playerCount)
+        case .race: return RaceEngine.canStart(playerCount: playerCount)
+        case .tag: return TagEngine.canStart(playerCount: playerCount)
+        case .versus, .team, .memory, .quiz, .hideSeek, .dragonfly: return playerCount >= 1
+        }
+    }
+
+    /// A partida aberta neste aparelho chegou ao fim (o pódio está na tela).
+    var isMatchOver: Bool {
+        engine?.phase == .finished || battle?.snapshot.phase == .finished || memory?.phase == .finished
+            || quiz?.view.phase == .finished || dance?.stage == .finished || race?.game.isFinished == true
+            || tag?.state.phase == .finished || hideSeek?.phase == .finished || dragonfly?.phase == .finished
+    }
+
+    /// Host: abre a sala com este jogo escolhido.
+    func openRoom(with mode: GameMode) {
+        guard isHost else { return }
+        room = RoomState(game: mode)
+        sendRoom()
+        roomTask?.cancel()
+        roomTask = Task { [weak self] in
+            var last = Date.timeIntervalSinceReferenceDate
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !Task.isCancelled else { return }
+                let now = Date.timeIntervalSinceReferenceDate
+                self.advanceRoom(by: min(max(0, now - last), 1))
+                last = now
+            }
+        }
+    }
+
+    /// Pedido de quem usa este aparelho. No cliente vai ao host, que decide.
+    func ask(_ move: RoomMove) {
+        if isHost {
+            apply(move, by: localPlayerId)
+        } else {
+            multipeer.send(.roomMove(playerId: localPlayerId, move: move))
+        }
+    }
+
+    /// Host: relógio da votação e da espera pelo próximo jogo.
+    func advanceRoom(by delta: TimeInterval) {
+        guard isHost, let room else { return }
+        if room.vote != nil {
+            voteClock -= delta
+            if voteClock <= 0 {
+                closeVote()
+            } else {
+                updateRoom { $0.vote?.secondsLeft = Int(voteClock.rounded(.up)) }
+            }
+            return
+        }
+        guard isMatchOver, let next = nextInQueue else {
+            nextClock = nil
+            updateRoom { $0.secondsToNext = nil }
+            return
+        }
+        let left = (nextClock ?? Self.nextGameDelay) - delta
+        nextClock = left
+        if left <= 0 {
+            promote(next)
+            var newSettings = settings
+            newSettings.mode = next
+            startMatch(settings: newSettings)
+        } else {
+            updateRoom { $0.secondsToNext = Int(left.rounded(.up)) }
+        }
+    }
+}
+
+private extension MatchController {
+    /// Muda a sala e, se mudou mesmo, conta para todos.
+    func updateRoom(_ change: (inout RoomState) -> Void) {
+        guard isHost, var state = room else { return }
+        change(&state)
+        guard state != room else { return }
+        room = state
+        sendRoom()
+    }
+
+    func sendRoom() {
+        guard let room else { return }
+        multipeer.send(.roomState(room))
+    }
+
+    /// Quem acabou de chegar precisa saber o que a sala vai jogar; o voto de quem saiu some.
+    func roomRosterChanged() {
+        let present = Set(multipeer.roster.map(\.id))
+        if let vote = room?.vote {
+            room?.vote?.votes = vote.votes.filter { present.contains($0.key) }
+        }
+        sendRoom()
+        closeVoteIfEveryoneVoted()
+    }
+
+    /// O primeiro da lista que dá para jogar com quem está na sala.
+    var nextInQueue: GameMode? {
+        room?.queue.first { Self.canStart($0, playerCount: multipeer.roster.count) }
+    }
+
+    /// Tira da lista e deixa como o jogo da sala.
+    func promote(_ mode: GameMode) {
+        updateRoom {
+            $0.queue.removeAll { $0 == mode }
+            $0.game = mode
+        }
+    }
+
+    func apply(_ move: RoomMove, by playerId: String) {
+        guard isHost, multipeer.isInRoom, let room else { return }
+        let name = multipeer.roster.first { $0.id == playerId }?.name ?? "Alguém"
+        switch move {
+        case .choose(let mode):
+            // Vale para a próxima partida: a que estiver rolando continua.
+            guard mode != room.game else { return }
+            updateRoom { $0.game = mode }
+            multipeer.announce("\(name) escolheu o jogo: \(mode.title)")
+        case .enqueue(let mode):
+            guard !room.queue.contains(mode) else { return }
+            updateRoom { $0.queue.append(mode) }
+            multipeer.announce("\(name) pôs na lista: \(mode.title)")
+        case .dequeue(let mode):
+            guard room.queue.contains(mode) else { return }
+            updateRoom { $0.queue.removeAll { $0 == mode } }
+            multipeer.announce("\(name) tirou da lista: \(mode.title)")
+        case .openVote:
+            // Ninguém interrompe quem está jogando.
+            guard room.vote == nil, !isArenaOpen || isMatchOver else { return }
+            voteClock = Self.voteDuration
+            nextClock = nil
+            updateRoom {
+                $0.secondsToNext = nil
+                $0.vote = RoomVote(secondsLeft: Int(Self.voteDuration))
+            }
+            multipeer.announce("\(name) abriu uma votação")
+        case .vote(let mode):
+            guard room.vote != nil, Self.canStart(mode, playerCount: multipeer.roster.count) else { return }
+            updateRoom { $0.vote?.votes[playerId] = mode }
+            closeVoteIfEveryoneVoted()
+        }
+    }
+
+    func closeVoteIfEveryoneVoted() {
+        guard let vote = room?.vote, multipeer.roster.allSatisfy({ vote.votes[$0.id] != nil }) else { return }
+        closeVote()
+    }
+
+    /// O mais votado vira o próximo; empate, a sorte decide.
+    func closeVote() {
+        guard let vote = room?.vote else { return }
+        let winner = vote.leaders.randomElement()
+        let isInLobby = !isArenaOpen
+        updateRoom {
+            $0.vote = nil
+            guard let winner else { return }
+            $0.queue.removeAll { $0 == winner }
+            if isInLobby { $0.game = winner } else { $0.queue.insert(winner, at: 0) }
+        }
+        if winner != nil, !isInLobby { nextClock = Self.nextGameDelayAfterVote }
+        multipeer.announce(winner.map { "A votação escolheu: \($0.title)" } ?? "Ninguém votou")
     }
 }
 
@@ -863,6 +1068,10 @@ private extension MatchController {
             mirror.onJumpRequest = { [weak self] question, leaf in
                 guard let self else { return }
                 self.multipeer.send(.quizJump(playerId: self.localPlayerId, question: question, leaf: leaf))
+            }
+            mirror.onQuestionShown = { [weak self] question in
+                guard let self else { return }
+                self.multipeer.send(.quizReady(playerId: self.localPlayerId, question: question))
             }
             quiz = mirror
         }

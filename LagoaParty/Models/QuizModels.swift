@@ -143,7 +143,7 @@ struct QuizRules: Equatable {
 }
 
 enum QuizStep: String, Codable {
-    /// Só a pergunta aparece.
+    /// Só a pergunta aparece. O tempo corre depois que ela chega a todos os aparelhos.
     case reading
     /// As folhas estão na lagoa: pode pular.
     case answering
@@ -183,6 +183,9 @@ struct QuizSnapshot: Codable, Equatable {
     /// Vazio durante a leitura.
     var options: [String] = []
     var step: QuizStep = .reading
+    /// A pergunta ainda não apareceu em todos os aparelhos. Opcional para conversar
+    /// com aparelhos que estão com uma versão anterior do app.
+    var isWaiting: Bool?
     /// Segundos que faltavam neste passo quando a foto foi tirada.
     var timeLeft: TimeInterval = 0
     /// Quem já pulou (sem dizer para onde).

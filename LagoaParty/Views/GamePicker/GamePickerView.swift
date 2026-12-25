@@ -7,8 +7,10 @@ struct GamePickerView: View {
     enum Place: Equatable {
         /// Tela inicial: sozinho neste aparelho, sem sala aberta.
         case solo
-        /// Anfitrião escolhendo o jogo da sala.
+        /// Escolhendo o jogo da sala.
         case room(playerCount: Int)
+        /// Somando um jogo à lista de próximos da sala.
+        case nextUp(playerCount: Int)
     }
 
     /// O que o botão grande faz com o jogo escolhido.
@@ -16,6 +18,7 @@ struct GamePickerView: View {
         case play
         case createRoom
         case chooseForRoom
+        case addToQueue
     }
 
     private enum Sheet: Identifiable {
@@ -208,6 +211,7 @@ struct GamePickerView: View {
     static func action(for game: GameMode, in place: Place) -> Action {
         switch place {
         case .room: return .chooseForRoom
+        case .nextUp: return .addToQueue
         case .solo: return game.info.solo == .needsFriends ? .createRoom : .play
         }
     }
@@ -222,7 +226,7 @@ struct GamePickerView: View {
             case .againstComputer: return "Você contra o computador"
             case .needsFriends: return "Chame mais alguém para jogar"
             }
-        case .room(let playerCount):
+        case .room(let playerCount), .nextUp(let playerCount):
             if playerCount < info.players.lowerBound { return "Precisa de \(info.players.lowerBound) sapinhos na sala" }
             if playerCount > info.players.upperBound { return "Só \(info.players.upperBound) jogam por vez" }
             return nil
@@ -234,6 +238,7 @@ struct GamePickerView: View {
         case .play: return "Jogar"
         case .createRoom: return "Criar sala"
         case .chooseForRoom: return "Escolher"
+        case .addToQueue: return "Pôr na lista"
         }
     }
 
@@ -242,6 +247,7 @@ struct GamePickerView: View {
         case .play: return "play.fill"
         case .createRoom: return "person.2.fill"
         case .chooseForRoom: return "checkmark"
+        case .addToQueue: return "plus"
         }
     }
 }

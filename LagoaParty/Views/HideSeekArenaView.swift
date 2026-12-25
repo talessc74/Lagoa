@@ -125,7 +125,10 @@ struct HideSeekArenaView: View {
     @ViewBuilder
     private var footer: some View {
         if let localGlow {
-            GlowMeter(glow: localGlow)
+            HStack(spacing: 8) {
+                GlowMeter(glow: localGlow)
+                HopCounter(hops: engine.hops(of: localPlayerId), prize: engine.prize(for: localPlayerId))
+            }
         } else if let hint {
             Pill(text: hint)
         }
@@ -142,7 +145,7 @@ struct HideSeekArenaView: View {
             guard let hider = engine.hider else { return "O vaga-lume está se escondendo…" }
             return "\(hider.name) está se escondendo. Não vale olhar!"
         case .seeking:
-            return isLocalHider ? "Fique quietinho! Se ninguém achar, o ponto é seu" : "Entre na lagoa por uma folha perto da margem"
+            return isLocalHider ? "Fique quietinho! Se ninguém achar, você ganha +\(HideSeekScoring.escape)" : "Entre por uma folha perto da margem. Menos saltos, mais pontos!"
         case .reveal:
             return nil
         }
@@ -150,10 +153,12 @@ struct HideSeekArenaView: View {
 
     private func resultText(_ result: HideSeekResult) -> String {
         if let finderId = result.finderId {
-            return finderId == localPlayerId ? "Você achou! +1" : "\(name(finderId)) achou! +1"
+            let who = finderId == localPlayerId ? "Você" : name(finderId)
+            guard let hops = result.hops else { return "\(who) achou! +\(result.points)" }
+            return "\(who) achou em \(HopCounter.text(hops))! +\(result.points)"
         }
         guard let hiderId = result.hiderId else { return "O vaga-lume escapou!" }
-        return hiderId == localPlayerId ? "Ninguém te achou! +1" : "\(name(hiderId)) escapou! +1"
+        return hiderId == localPlayerId ? "Ninguém te achou! +\(result.points)" : "\(name(hiderId)) escapou! +\(result.points)"
     }
 
     private func name(_ playerId: String) -> String {
@@ -389,6 +394,27 @@ private struct GlowMeter: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Brilho do vaga-lume")
         .accessibilityValue(glow.title)
+    }
+}
+
+/// Quantos saltos você já deu e quanto vale achar agora.
+private struct HopCounter: View {
+    let hops: Int
+    let prize: Int
+
+    static func text(_ hops: Int) -> String { hops == 1 ? "1 salto" : "\(hops) saltos" }
+
+    var body: some View {
+        Text("\(Self.text(hops)) · vale +\(prize)")
+            .font(AppFont.display(18))
+            .monospacedDigit()
+            .foregroundStyle(Palette.cream)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Palette.ink.opacity(0.85), in: Capsule())
+            .allowsHitTesting(false)
+            .accessibilityLabel("\(Self.text(hops)). Achar agora vale \(prize) \(prize == 1 ? "ponto" : "pontos")")
     }
 }
 

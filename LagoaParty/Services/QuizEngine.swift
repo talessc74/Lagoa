@@ -15,7 +15,7 @@ enum QuizTapOutcome: Equatable {
 
 /// Regras do Quiz do Brejo.
 ///
-/// A pergunta aparece, as folhas sobem e cada sapinho dá um pulo só. Quem
+/// A pergunta aparece em todos os aparelhos, as folhas sobem e cada sapinho dá um pulo só. Quem
 /// acerta primeiro ganha mais pontos; folha errada afunda e o sapinho fica de
 /// fora até a próxima pergunta. A resposta certa aparece quando todos pularam
 /// ou quando o tempo acaba.
@@ -30,6 +30,10 @@ final class QuizEngine: Identifiable {
     static let revealDuration: TimeInterval = 4
     /// Cliente: tempo máximo esperando o host responder a um pedido de pulo.
     static let requestTimeout: TimeInterval = 1
+    /// Host: tempo máximo esperando a pergunta aparecer em todos os aparelhos.
+    static let readyTimeout: TimeInterval = 6
+    /// Espera mais curta que isto passa sem aviso, para a dica não piscar.
+    static let waitingNoticeDelay: TimeInterval = 0.7
 
     let id = UUID()
     let isMirror: Bool
@@ -37,6 +41,8 @@ final class QuizEngine: Identifiable {
 
     /// Cliente: pede ao host o pulo (número da pergunta, folha).
     @ObservationIgnored var onJumpRequest: ((Int, Int) -> Void)?
+    /// Cliente: avisa o host que esta pergunta já está na tela.
+    @ObservationIgnored var onQuestionShown: ((Int) -> Void)?
     /// Host: algo mudou (hora de mandar as fotos).
     @ObservationIgnored var onChange: (() -> Void)?
 
@@ -61,6 +67,14 @@ final class QuizEngine: Identifiable {
     @ObservationIgnored private var jumps: [String: QuizJump] = [:]
     @ObservationIgnored private var landings: [String: TimeInterval] = [:]
     @ObservationIgnored private var correctCount = 0
+    /// Quem já está com a pergunta de agora na tela.
+    @ObservationIgnored private var ready: Set<String> = []
+    /// Quem não respondeu a tempo (fechou o jogo, conexão ruim): não segura os outros
+    /// até dar sinal de novo.
+    @ObservationIgnored private var away: Set<String> = []
+    /// Desde quando espera a pergunta aparecer em todos (`nil`: a leitura já corre).
+    @ObservationIgnored private var waitingSince: TimeInterval?
+    @ObservationIgnored private var showsWaiting = false
     @ObservationIgnored private var streaks: [String: Int] = [:]
     @ObservationIgnored private var stats: [String: QuizStats] = [:]
     @ObservationIgnored private var rng: SeededGenerator
@@ -70,6 +84,8 @@ final class QuizEngine: Identifiable {
     @ObservationIgnored private var lastNow: TimeInterval?
     @ObservationIgnored private var stepEndsAt: TimeInterval = 0
     @ObservationIgnored private var pendingRequestAt: TimeInterval?
+    /// Cliente: última pergunta avisada ao host (partida e número).
+    @ObservationIgnored private var shownQuestion: [Int] = []
 
     init(
         players: [PlayerState],
@@ -120,6 +136,7 @@ final class QuizEngine: Identifiable {
         players = players.map { PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
         stats = Dictionary(uniqueKeysWithValues: players.map { ($0.id, QuizStats()) })
         streaks = [:]
+        away = []
         round = drawQuestions(QuizRules(difficulty: difficulty).questionCount)
         questionIndex = 0
         isPaused = false
@@ -155,7 +172,58 @@ final class QuizEngine: Identifiable {
         jumps = [:]
         landings = [:]
         correctCount = 0
+        ready = [localPlayerId]
+        showsWaiting = false
+        waitingSince = clock
+        if isEveryoneReady {
+            startReading()
+        } else {
+            enter(.reading, lasting: Self.readyTimeout)
+        }
+    }
+
+    // MARK: Todos juntos
+
+    private var isEveryoneReady: Bool {
+        players.allSatisfy { ready.contains($0.id) || away.contains($0.id) }
+    }
+
+    /// O tempo de leitura só corre com a pergunta em todas as telas; assim as
+    /// folhas sobem para todos ao mesmo tempo.
+    private func startReading() {
+        waitingSince = nil
+        showsWaiting = false
         enter(.reading, lasting: QuizRules(difficulty: difficulty).readingTime)
+    }
+
+    private func startReadingIfEveryoneReady() {
+        guard phase == .playing, waitingSince != nil, isEveryoneReady else { return }
+        startReading()
+    }
+
+    /// Host: a pergunta apareceu na tela deste jogador.
+    func markReady(question: Int, by playerId: String) {
+        guard !isMirror, phase == .playing, players.contains(where: { $0.id == playerId }) else { return }
+        away.remove(playerId)
+        guard question == questionIndex + 1 else { return }
+        ready.insert(playerId)
+        startReadingIfEveryoneReady()
+    }
+
+    /// Cliente: avisa uma vez por pergunta. Só o relógio da arena chama, então o
+    /// aviso quer dizer que a pergunta está mesmo na tela.
+    private func reportQuestionShown() {
+        let question = [view.matchId, view.questionNumber]
+        guard view.phase == .playing, view.step == .reading, isPlaying, question != shownQuestion else { return }
+        shownQuestion = question
+        onQuestionShown?(view.questionNumber)
+    }
+
+    /// A espera demorou: conta para todos o que está acontecendo.
+    private func showWaitingIfLong() {
+        guard let since = waitingSince, !showsWaiting, clock - since >= Self.waitingNoticeDelay else { return }
+        showsWaiting = true
+        changed()
     }
 
     private func enter(_ newStep: QuizStep, lasting duration: TimeInterval) {
@@ -171,6 +239,7 @@ final class QuizEngine: Identifiable {
         jumps[playerId] = nil
         landings[playerId] = nil
         changed()
+        startReadingIfEveryoneReady()
         revealIfEveryoneLanded()
     }
 
@@ -231,9 +300,11 @@ final class QuizEngine: Identifiable {
         guard !isPaused else { return }
         clock += delta
         if isMirror {
+            reportQuestionShown()
             if let sent = pendingRequestAt, clock - sent > Self.requestTimeout { pendingRequestAt = nil }
         } else if phase == .playing {
             land()
+            showWaitingIfLong()
             if step == .answering { revealIfEveryoneLanded() }
             if clock >= stepEndsAt { finishStep() }
         }
@@ -260,6 +331,9 @@ final class QuizEngine: Identifiable {
 
     private func finishStep() {
         switch step {
+        case .reading where waitingSince != nil:
+            away.formUnion(players.map(\.id).filter { !ready.contains($0) })
+            startReading()
         case .reading:
             enter(.answering, lasting: QuizRules(difficulty: difficulty).answerTime)
         case .answering:
@@ -323,6 +397,7 @@ final class QuizEngine: Identifiable {
         snapshot.text = round[questionIndex].text
         snapshot.options = step == .reading ? [] : options
         snapshot.step = step
+        snapshot.isWaiting = showsWaiting ? true : nil
         snapshot.timeLeft = max(0, stepEndsAt - clock)
         snapshot.answered = players.map(\.id).filter { jumps[$0] != nil }
         snapshot.correctLeaf = revealed ? correctLeaf : nil
