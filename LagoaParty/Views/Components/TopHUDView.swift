@@ -147,7 +147,8 @@ struct ScoreCard: View {
         .overlay(RoundedRectangle(cornerRadius: compact ? 12 : 16).stroke(tint, lineWidth: isLocal && compact ? 4 : 3))
         .overlay(alignment: .topTrailing) {
             if player.combo >= 2 {
-                Text("x\(player.combo)")
+                // Raio, e não "x": o combo não multiplica os pontos.
+                Text("\(Image(systemName: "bolt.fill"))\(player.combo)")
                     .font(AppFont.bodyFixed(14, weight: 800))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)

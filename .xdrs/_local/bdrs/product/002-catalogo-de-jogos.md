@@ -23,7 +23,7 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 
 | Jogo | Jogadores | Sozinho | Objetivo |
 |---|---|---|---|
-| Disputa | 1 a 4 | Sim | Fazer mais pontos pulando nas folhas |
+| Disputa | 1 a 4 | Sim | Pegar mais vaga-lumes; os pulos só desempatam |
 | Equipe | 2 a 4 | Não | Somar pontos num placar só |
 | Batalha dos Sapos | 2 | Contra o computador | Achar os sapinhos escondidos do outro |
 | Jogo da Memória | 1 a 4 | Sim | Achar mais pares |
@@ -36,7 +36,7 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
-- **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado.
+- **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado. Ele é o objetivo: pular sem mirar não deve render mais do que ir atrás dele.
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
 
 Um jogo novo deve ter:

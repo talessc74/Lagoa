@@ -111,13 +111,13 @@ struct GameInfo {
 
 private extension GameRule {
     static let pond = [
-        GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. +\(Scoring.landing) por pouso e mais \(Scoring.centerBonus) no centro."),
+        GameRule(icon: .pad(.golden), title: "Vaga-lume", detail: "É o que mais vale! Voa e pousa numa folha. Chegue lá antes dele voar: +\(Scoring.firefly)."),
+        GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. +\(Scoring.landing) por pouso e mais \(Scoring.centerBonus) no centro. Serve para desempatar."),
         GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda logo depois que você pisa."),
         GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola: o próximo pulo vai mais longe."),
-        GameRule(icon: .pad(.golden), title: "Vaga-lume", detail: "Voa e pousa numa folha. Chegue lá antes dele voar: +\(Scoring.firefly)."),
     ]
 
-    static let combo = GameRule(icon: .symbol("bolt.fill"), title: "Combo", detail: "Pule de novo bem depressa para multiplicar os pontos, até x10.")
+    static let combo = GameRule(icon: .symbol("bolt.fill"), title: "Combo", detail: "Pulos rápidos em sequência fazem o som subir. Vale destaque no fim, mas não pontos.")
 }
 
 // MARK: - Catálogo
@@ -132,7 +132,7 @@ extension GameMode {
         case .versus:
             return GameInfo(
                 title: "Disputa",
-                tagline: "Pule nas folhas e faça mais pontos!",
+                tagline: "Corra para pegar o vaga-lume!",
                 players: 1...4,
                 solo: .alone,
                 emblem: .pad(.golden),
