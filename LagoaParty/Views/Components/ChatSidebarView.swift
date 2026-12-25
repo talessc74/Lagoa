@@ -140,7 +140,12 @@ struct ChatSidebarView: View {
                 // Sem LazyVStack: ela estima a altura das linhas, e a lista parava antes do fim.
                 VStack(alignment: .leading, spacing: 0) {
                     if rows.count > shownCount {
-                        Button("Ver mensagens antigas") { shownCount += Self.page }
+                        Button("Ver mensagens antigas") {
+                            let reading = rows.suffix(shownCount).first?.id
+                            shownCount += Self.page
+                            // As antigas entram por cima: volta para a mensagem que já estava no topo.
+                            Task { proxy.scrollTo(reading, anchor: .top) }
+                        }
                             .font(AppFont.body(13, weight: 800, relativeTo: .caption))
                             .foregroundStyle(Palette.inkMid)
                             .frame(maxWidth: .infinity, minHeight: 44)
