@@ -536,7 +536,8 @@ private struct PairsCard: View {
         .frame(minWidth: 112, minHeight: 52, alignment: .leading)
         .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
-        .overlay(alignment: .topTrailing) {
+        // Embaixo do cartão: em cima, a moldura da lagoa cortava a etiqueta e ela cobria o nome.
+        .overlay(alignment: .bottomTrailing) {
             if isTurn {
                 Text("vez")
                     .font(AppFont.bodyFixed(13, weight: 800))
@@ -545,7 +546,7 @@ private struct PairsCard: View {
                     .padding(.vertical, 2)
                     .background(Palette.goText, in: Capsule())
                     .overlay(Capsule().stroke(Palette.cream, lineWidth: 2))
-                    .offset(x: 8, y: -10)
+                    .offset(x: 4, y: 14)
                     .transition(.scale.combined(with: .opacity))
             }
         }
