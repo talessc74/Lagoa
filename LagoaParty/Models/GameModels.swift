@@ -205,6 +205,10 @@ struct ChatMessage: Identifiable, Codable, Equatable {
     let text: String
     let isSystemEvent: Bool
     let timestamp: Date
+    /// Emoji rápido: além de entrar na conversa, aparece num balão sobre o sapo.
+    let reaction: QuickEmoji?
+    /// Jogador que mandou a reação. Quem preenche é o host.
+    let senderId: String?
 
     init(
         id: UUID = UUID(),
@@ -212,14 +216,19 @@ struct ChatMessage: Identifiable, Codable, Equatable {
         senderColorHex: String,
         text: String,
         isSystemEvent: Bool = false,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        reaction: QuickEmoji? = nil,
+        senderId: String? = nil
     ) {
         self.id = id
         self.senderName = senderName
         self.senderColorHex = senderColorHex
-        self.text = String(text.prefix(Self.maxLength))
+        // Uma reação nunca leva texto livre junto.
+        self.text = reaction?.symbol ?? String(text.prefix(Self.maxLength))
         self.isSystemEvent = isSystemEvent
         self.timestamp = timestamp
+        self.reaction = reaction
+        self.senderId = senderId
     }
 
     static func system(_ text: String) -> ChatMessage {

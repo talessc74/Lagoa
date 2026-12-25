@@ -1,0 +1,290 @@
+import SwiftUI
+
+// MARK: - Escolher o emoji
+
+/// Um emoji que manda na hora, com um toque.
+private struct EmojiKey: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    let emoji: QuickEmoji
+    var onSend: () -> Void = {}
+
+    var body: some View {
+        Button {
+            multipeer.sendReaction(emoji)
+            onSend()
+        } label: {
+            Text(emoji.symbol).font(.system(size: 26))
+        }
+        .buttonStyle(EmojiKeyStyle())
+        .accessibilityLabel(emoji.spokenName)
+        .accessibilityHint("Aparece em cima do seu sapo para todos")
+    }
+}
+
+private struct EmojiKeyStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: 46, height: 44)
+            .background(configuration.isPressed ? Palette.sand : .white, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
+            .contentShape(Rectangle())
+    }
+}
+
+/// Os seis emojis num quadrinho que abre por cima da lagoa.
+struct EmojiPicker: View {
+    let onSend: () -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(46), spacing: 6), count: 3), spacing: 6) {
+            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+        }
+        .padding(8)
+        .background(Palette.cream.opacity(0.96), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Palette.wood, lineWidth: 3))
+        .shadow(color: Palette.ink.opacity(0.18), radius: 10, y: 6)
+        .fixedSize()
+        .transition(.scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
+    }
+}
+
+/// Botão redondo de emojis para as telas sem chat (Batalha e Corrida).
+/// Só aparece na sala: sozinho não há quem veja.
+struct EmojiButton: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    var size: CGFloat = 44
+    @State private var isOpen = false
+
+    var body: some View {
+        if multipeer.isInRoom, multipeer.isChatAllowed {
+            Button {
+                isOpen.toggle()
+            } label: {
+                Image(systemName: "face.smiling")
+                    .font(.system(size: size * 0.48, weight: .bold))
+                    .foregroundStyle(isOpen ? Palette.cream : Palette.ink)
+                    .frame(width: size, height: size)
+                    .background(isOpen ? Palette.ink : .white, in: Circle())
+                    .overlay(Circle().strokeBorder(Palette.line, lineWidth: 3))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isOpen ? "Fechar emojis" : "Emojis")
+            .overlay(alignment: .topTrailing) {
+                if isOpen {
+                    EmojiPicker { isOpen = false }
+                        .offset(y: size + 8)
+                }
+            }
+            .animation(.spring(duration: 0.25), value: isOpen)
+        }
+    }
+}
+
+/// Atalhos do painel de conversa: emojis em cima, frases prontas embaixo.
+struct QuickTalkPanel: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    var body: some View {
+        VStack(spacing: 8) {
+            // Painel estreito: a fileira rola de lado em vez de encolher os botões.
+            ViewThatFits(in: .horizontal) {
+                emojis
+                ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+            }
+            if verticalSizeClass == .compact {
+                // iPhone deitado: uma fileira só, para a conversa não perder altura.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) { phrases(width: 92) }.padding(.bottom, 3)
+                }
+                .scrollIndicators(.hidden)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                    phrases(width: nil)
+                }
+            }
+        }
+    }
+
+    private var emojis: some View {
+        HStack(spacing: 4) {
+            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0) }
+        }
+    }
+
+    private func phrases(width: CGFloat?) -> some View {
+        ForEach(ChatSidebarView.quickReplies, id: \.self) { reply in
+            Button(reply) { multipeer.sendChat(reply) }
+                .buttonStyle(QuickReplyStyle())
+                .frame(width: width)
+        }
+    }
+}
+
+// MARK: - Balão
+
+/// Balão de fala com o emoji, na cor do sapo.
+struct EmojiBubble: View {
+    let message: ChatMessage
+    let side: CGFloat
+    /// Lado do balão onde fica o biquinho, virado para o sapo.
+    let tail: Edge
+
+    static func tailLength(_ side: CGFloat) -> CGFloat { side * 0.18 }
+
+    var body: some View {
+        let shape = SpeechBubbleShape(tail: tail, length: Self.tailLength(side))
+        Text(message.text)
+            .font(.system(size: side * 0.58))
+            .frame(width: side, height: side)
+            .padding(Edge.Set(tail), Self.tailLength(side))
+            .background {
+                shape.fill(Palette.cream)
+                shape.stroke(Color(hex: message.senderColorHex), style: StrokeStyle(lineWidth: max(2.5, side * 0.06), lineJoin: .round))
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+private struct SpeechBubbleShape: Shape {
+    let tail: Edge
+    let length: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let half = length * 0.9
+        // Começa um pouco dentro do corpo, para a união não deixar emenda.
+        let inside: CGFloat = 4
+        var body = rect
+        var points: [CGPoint]
+        switch tail {
+        case .bottom:
+            body.size.height -= length
+            points = [CGPoint(x: rect.midX - half, y: body.maxY - inside), CGPoint(x: rect.midX + half, y: body.maxY - inside), CGPoint(x: rect.midX, y: rect.maxY)]
+        case .top:
+            body.origin.y += length
+            body.size.height -= length
+            points = [CGPoint(x: rect.midX - half, y: body.minY + inside), CGPoint(x: rect.midX + half, y: body.minY + inside), CGPoint(x: rect.midX, y: rect.minY)]
+        case .leading:
+            body.origin.x += length
+            body.size.width -= length
+            points = [CGPoint(x: body.minX + inside, y: rect.midY - half), CGPoint(x: body.minX + inside, y: rect.midY + half), CGPoint(x: rect.minX, y: rect.midY)]
+        case .trailing:
+            body.size.width -= length
+            points = [CGPoint(x: body.maxX - inside, y: rect.midY - half), CGPoint(x: body.maxX - inside, y: rect.midY + half), CGPoint(x: rect.maxX, y: rect.midY)]
+        }
+        var beak = Path()
+        beak.addLines(points)
+        beak.closeSubpath()
+        return Path(roundedRect: body, cornerRadius: min(body.width, body.height) * 0.36).union(beak)
+    }
+}
+
+// MARK: - Balões sobre os sapos
+
+/// Emojis da vez por cima da lagoa. Quem não tem sapo visível ali (saiu da dança,
+/// está na raia de outro aparelho, só assiste) fala de um canto, com o sapinho ao lado.
+struct ReactionLayer: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Faixa de cima coberta pelo placar.
+    var topInset: CGFloat = 0
+    var corner: Alignment = .bottomLeading
+    /// Animação do pulo, nas lagoas em que o SwiftUI é que move o sapo.
+    var follow: Animation?
+    /// Onde está o sapo deste jogador, se ele aparece nesta tela.
+    let anchor: (String) -> FrogAnchor?
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = BubblePlacement.side(forHeight: geo.size.height)
+            let spots = multipeer.reactions.map { (message: $0, anchor: $0.senderId.flatMap(anchor)) }
+            ZStack {
+                ForEach(spots.filter { $0.anchor != nil }, id: \.message.id) { spot in
+                    if let anchor = spot.anchor {
+                        bubble(spot.message, over: anchor, side: side, in: geo.size)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(spots.filter { $0.anchor == nil }, id: \.message.id) { spot in
+                        CornerFrog(message: spot.message, isLocal: spot.message.senderId == multipeer.localPlayerId, side: side)
+                            .transition(transition)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, topInset + 14)
+                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+            }
+            .animation(.spring(duration: 0.3), value: multipeer.reactions.map(\.id))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: multipeer.reactions.last?.id) { announce() }
+    }
+
+    private var transition: AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
+    }
+
+    private func bubble(_ message: ChatMessage, over anchor: FrogAnchor, side: CGFloat, in size: CGSize) -> some View {
+        let box = CGSize(width: side, height: side + EmojiBubble.tailLength(side))
+        let place = BubblePlacement(anchor: anchor, bubble: box, in: size, topInset: topInset)
+        return EmojiBubble(message: message, side: side, tail: place.isBelow ? .top : .bottom)
+            .transition(transition)
+            .position(place.center)
+            .animation(follow, value: place.center)
+    }
+
+    /// VoiceOver: conta quem mandou e o quê.
+    private func announce() {
+        guard let last = multipeer.reactions.last, last.senderId != multipeer.localPlayerId,
+              let emoji = last.reaction else { return }
+        AccessibilityNotification.Announcement("\(last.senderName): \(emoji.spokenName)").post()
+    }
+}
+
+/// Sapinho com nome e balão, para quem não aparece na lagoa.
+private struct CornerFrog: View {
+    let message: ChatMessage
+    let isLocal: Bool
+    let side: CGFloat
+
+    var body: some View {
+        HStack(spacing: 2) {
+            VStack(spacing: 0) {
+                FrogView(colorHex: message.senderColorHex, showsBelly: false)
+                    .frame(width: side * 0.8)
+                Text(isLocal ? "Você" : message.senderName)
+                    .font(AppFont.bodyFixed(12, weight: 800))
+                    .foregroundStyle(Palette.cream)
+                    .lineLimit(1)
+                    .padding(.horizontal, 6)
+                    .background(Palette.ink.opacity(0.82), in: Capsule())
+                    .frame(maxWidth: side * 1.4)
+            }
+            EmojiBubble(message: message, side: side * 0.9, tail: .leading)
+        }
+        .fixedSize()
+    }
+}
+
+/// Na sala de espera: o balão ao lado do sapo de cada jogador.
+struct FrogSpeech: ViewModifier {
+    @Environment(MultipeerManager.self) private var multipeer
+    let playerId: String
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            ZStack {
+                if let message = multipeer.reactions.last(where: { $0.senderId == playerId }) {
+                    EmojiBubble(message: message, side: 38, tail: .leading)
+                        .fixedSize()
+                        .id(message.id)
+                        .transition(.opacity)
+                }
+            }
+            .alignmentGuide(.trailing) { $0[.leading] }
+            .animation(.easeOut(duration: 0.2), value: multipeer.reactions.map(\.id))
+        }
+    }
+}

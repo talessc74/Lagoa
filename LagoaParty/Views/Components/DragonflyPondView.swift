@@ -102,6 +102,10 @@ struct DragonflyPondView: View {
                 Canvas { context, size in
                     scene.draw(in: context, layout: PondLayout(size: size), time: timeline.date.timeIntervalSinceReferenceDate)
                 }
+                .overlay {
+                    // Os sapos ficam embaixo: quem só assiste fala do lado esquerdo.
+                    ReactionLayer(corner: .leading) { scene.frogAnchor($0, layout: PondLayout(size: geo.size)) }
+                }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
                     feedback.update(with: engine)
@@ -163,6 +167,13 @@ private struct DragonflyScene: Sendable {
         }
         for tongue in tongues { drawTongue(tongue, in: context, layout: layout, time: time) }
         for pop in pops { drawPop(pop, in: context, layout: layout) }
+    }
+
+    func frogAnchor(_ playerId: String, layout: PondLayout) -> FrogAnchor? {
+        guard let player = players.first(where: { $0.id == playerId }) else { return nil }
+        let mouth = layout.point(DragonflyField.mouth(of: player.position))
+        let size = layout.length(Self.frogSize)
+        return FrogAnchor(head: CGPoint(x: mouth.x, y: mouth.y - size * 0.42), height: size)
     }
 
     private func drawFrog(_ player: PlayerState, in context: GraphicsContext, layout: PondLayout) {

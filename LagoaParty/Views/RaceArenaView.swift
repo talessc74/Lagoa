@@ -22,6 +22,8 @@ struct RaceArenaView: View {
             TimelineView(.animation(paused: engine.game.isFinished)) { timeline in
                 VStack(spacing: compact ? 6 : 14) {
                     header(clock: engine.clock, compact: compact)
+                        // O quadrinho de emojis abre por cima da raia.
+                        .zIndex(1)
                     track(clock: engine.clock, compact: compact)
                 }
                 .padding(.horizontal, compact ? 10 : 22)
@@ -62,6 +64,7 @@ struct RaceArenaView: View {
     private func header(clock: TimeInterval, compact: Bool) -> some View {
         HStack(alignment: .top, spacing: compact ? 10 : 18) {
             RaceLanesView(game: engine.game, players: engine.players, localPlayerId: localId, clock: clock, compact: compact)
+            EmojiButton(size: compact ? 44 : 56)
             Button {
                 confirmingExit = true
             } label: {
@@ -101,6 +104,8 @@ struct RaceArenaView: View {
                     ForEach(targets, id: \.self) { spot in
                         accessibleLeaf(spot, layout: layout, clock: clock)
                     }
+                    // Aqui só aparece o sapo desta raia; os rivais falam do canto.
+                    ReactionLayer(corner: .topTrailing) { $0 == id ? renderer.frogAnchor(layout: layout) : nil }
                 }
             }
             .modifier(RaceShake(amount: CGFloat(shakes)))
@@ -362,4 +367,5 @@ private struct RaceShake: GeometryEffect {
         onRestart: {},
         onExit: {}
     )
+    .environment(MultipeerManager())
 }
