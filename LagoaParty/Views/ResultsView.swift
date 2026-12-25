@@ -30,6 +30,8 @@ struct ResultsView: View {
         }
         .background(Palette.cream.ignoresSafeArea())
         .onAppear {
+            // Esta tela cobre o chat: um teclado aberto taparia os botões.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             if reduceMotion {
                 withAnimation(.easeOut(duration: 0.15)) { revealed = true }
             } else {

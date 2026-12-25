@@ -16,7 +16,8 @@ struct MemoryArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 board
                     .padding(12)
                     .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)

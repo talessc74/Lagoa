@@ -26,7 +26,8 @@ struct TagArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: isCompact ? 8 : 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: isCompact ? 8 : 0) {
                 VStack(spacing: isCompact ? 6 : 10) {
                     hud
                     pond
@@ -43,6 +44,9 @@ struct TagArenaView: View {
                     }
                 }
             }
+            // Teclado aberto: o placar pode passar da altura que sobra. Presa a ela,
+            // a conversa fica inteira acima do teclado.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .overlay(alignment: .trailing) {
                 if isChatPanelOpen, isCompact, multipeer.isInRoom {
                     ChatSidebarView(onClose: { isChatPanelOpen = false })
