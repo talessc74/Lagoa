@@ -20,7 +20,20 @@ struct ChatSidebarView: View {
     var body: some View {
         VStack(spacing: 10) {
             header
-            feed
+            feed.overlay(alignment: .bottom) {
+                // Por cima da lista: com o teclado aberto no iPhone não sobra altura.
+                if multipeer.isSlowedDown {
+                    Text("Calma, sapinho! Espera um pouquinho.")
+                        .font(AppFont.body(14, weight: 800))
+                        .foregroundStyle(Palette.cream)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(Palette.actionStrong, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(8)
+                        .transition(.opacity)
+                }
+            }
             if multipeer.isChatAllowed {
                 // No iPhone deitado o teclado toma meia tela: as frases saem
                 // para o topo, com o botão de fechar o teclado, continuar à vista.
@@ -30,13 +43,6 @@ struct ChatSidebarView: View {
                     }
                 } else if !(inputFocused && verticalSizeClass == .compact) {
                     quickChat
-                }
-                if multipeer.isSlowedDown {
-                    Text("Calma, sapinho! Espera um pouquinho.")
-                        .font(AppFont.body(14, weight: 800))
-                        .foregroundStyle(Palette.actionDark)
-                        .multilineTextAlignment(.center)
-                        .transition(.opacity)
                 }
                 inputBar
             } else {
@@ -123,11 +129,13 @@ struct ChatSidebarView: View {
             ScrollView {
                 let rows = ChatLayout.rows(for: multipeer.messages, localPlayerId: multipeer.localPlayerId)
                 let lastMine = rows.last { $0.isMine && $0.message.reaction == nil }?.id
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(rows) { row in
-                        ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
-                            guard multipeer.isChatAllowed else { return }
-                            pickingId = pickingId == row.id ? nil : row.id
+                VStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(rows) { row in
+                            ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
+                                guard multipeer.isChatAllowed else { return }
+                                pickingId = pickingId == row.id ? nil : row.id
+                            }
                         }
                     }
                     TypingRow()
@@ -147,17 +155,24 @@ struct ChatSidebarView: View {
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.line, lineWidth: 3))
             .defaultScrollAnchor(.bottom)
-            .onChange(of: multipeer.messages.last?.id) {
+            // Mensagem nova, alguém escrevendo ou teclado abrindo: desce até o fim. As linhas
+            // de cima têm altura estimada até aparecerem, então confere de novo depois.
+            .task(id: FeedMoment(lastId: multipeer.messages.last?.id, isTyping: !multipeer.typingPlayers.isEmpty, isWriting: inputFocused)) {
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
-            }
-            .onChange(of: multipeer.typingPlayers.isEmpty) { _, nobody in
-                guard !nobody else { return }
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
+                try? await Task.sleep(for: .seconds(0.4))
+                if !Task.isCancelled { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
             }
         }
     }
 
     private static let feedEnd = "fim"
+
+    /// O que faz a lista descer até o fim quando muda.
+    private struct FeedMoment: Equatable {
+        let lastId: UUID?
+        let isTyping: Bool
+        let isWriting: Bool
+    }
 
     private var quickChat: some View { QuickTalkPanel() }
 
