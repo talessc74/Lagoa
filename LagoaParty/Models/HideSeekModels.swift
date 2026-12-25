@@ -39,6 +39,17 @@ struct HideSeekBoard: Equatable {
     }
 }
 
+/// Pontos do Esconde-esconde: achar em menos saltos vale mais.
+enum HideSeekScoring {
+    /// Achou no primeiro salto.
+    static let bestFind = 10
+    /// Ninguém achou: pontos de quem se escondeu.
+    static let escape = 5
+
+    /// Cada salto a mais tira 1 ponto; achar sempre vale pelo menos 1.
+    static func find(hops: Int) -> Int { max(1, bestFind - max(0, hops - 1)) }
+}
+
 /// Dica de quente e frio: o brilho que o sapo vê na folha onde está.
 enum HideSeekGlow: Int, Codable, CaseIterable {
     case cold = 1
@@ -95,7 +106,7 @@ struct HideSeekFrog: Codable, Equatable {
     var leaf: Int?
     /// Folha para onde está pulando agora.
     var hopTo: Int?
-    /// Cresce a cada pulo (a tela anima quando muda).
+    /// Saltos dados na rodada: anima a tela a cada salto e decide os pontos de quem achar.
     var hopSerial = 0
 }
 
@@ -107,6 +118,14 @@ struct HideSeekResult: Codable, Equatable {
     /// `nil`: o tempo acabou e ninguém achou.
     let finderId: String?
     let leaf: Int
+    /// Saltos de quem achou. `nil`: ninguém achou, ou o host tem uma versão antiga.
+    var hops: Int?
+
+    /// Pontos que a rodada deu.
+    var points: Int {
+        guard finderId != nil else { return hiderId == nil ? 0 : HideSeekScoring.escape }
+        return hops.map(HideSeekScoring.find) ?? 1
+    }
 }
 
 /// O que um cliente pede ao host.

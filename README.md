@@ -169,7 +169,9 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 
 - Um jogador escolhe uma folha; os outros pulam ao mesmo tempo, só em folhas vizinhas.
 - O brilho em volta do sapo pisca mais forte e mais rápido perto do vaga-lume.
-- Quem pousa primeiro na folha certa ganha 1 ponto. Se passarem 45 s, o ponto é de quem se escondeu.
+- Quem pousa primeiro na folha certa ganha a rodada. Quanto menos saltos, mais pontos: 10 no
+  primeiro salto e 1 a menos por salto extra, nunca menos de 1.
+- Se passarem 45 s, quem se escondeu ganha 5 pontos. Os valores ficam em `HideSeekScoring`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
 
