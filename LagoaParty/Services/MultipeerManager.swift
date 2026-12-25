@@ -37,6 +37,12 @@ final class MultipeerManager {
     /// Host + 3 clientes.
     static let maxPlayers = 4
     nonisolated static let maxNameLength = 20
+    /// Quanto tempo o balão com o emoji fica sobre o sapo.
+    static let reactionDuration: Duration = .seconds(3)
+    /// Espera entre dois emojis do mesmo jogador.
+    static let reactionCooldown: TimeInterval = 0.5
+    /// O host aceita um pouco menos, porque a rede pode juntar dois envios.
+    static let hostReactionCooldown: TimeInterval = 0.25
 
     // MARK: Estado observado pelas telas
 
@@ -45,8 +51,11 @@ final class MultipeerManager {
     private(set) var connectedPeers: [Peer] = []
     private(set) var discoveredRooms: [Room] = []
     private(set) var messages: [ChatMessage] = []
+    /// Emojis na tela agora, no máximo um por jogador.
+    private(set) var reactions: [ChatMessage] = []
     private(set) var localName = ""
     private(set) var localColorHex = FrogColor.esmeralda.hex
+    private(set) var localAccessory: FrogAccessory?
     /// Id deste jogador na partida. Muda a cada abertura do app.
     let localPlayerId = UUID().uuidString
     /// Quem está na sala, com o jogador local primeiro no host.
@@ -62,6 +71,8 @@ final class MultipeerManager {
 
     /// Host: id de jogador de cada cliente, vindo do `hello`.
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
+    /// Quando cada jogador mandou o último emoji.
+    @ObservationIgnored private var lastReactionAt: [String: Date] = [:]
 
     /// A sala de agora (ou a última) é pela internet.
     private(set) var isOnline = false
@@ -105,9 +116,9 @@ final class MultipeerManager {
 
     // MARK: - Ações
 
-    func startHosting(name: String, colorHex: String) {
+    func startHosting(name: String, colorHex: String, accessory: FrogAccessory? = nil) {
         leave()
-        setIdentity(name: name, colorHex: colorHex)
+        setIdentity(name: name, colorHex: colorHex, accessory: accessory)
         role = .host
         status = .hosting
         nearby.host(name: localName)
@@ -115,9 +126,9 @@ final class MultipeerManager {
         messages.append(.system("Sala criada. Esperando os irmãos entrarem…"))
     }
 
-    func startBrowsing(name: String, colorHex: String) {
+    func startBrowsing(name: String, colorHex: String, accessory: FrogAccessory? = nil) {
         leave()
-        setIdentity(name: name, colorHex: colorHex)
+        setIdentity(name: name, colorHex: colorHex, accessory: accessory)
         role = .client
         status = .browsing
         nearby.browse(name: localName)
@@ -132,7 +143,7 @@ final class MultipeerManager {
 
     /// Internet: convida os amigos (ou entra pelo convite aceito). Quem é o anfitrião
     /// só se sabe quando todos entram; até lá este aparelho conta como cliente.
-    func startOnline(colorHex: String) {
+    func startOnline(colorHex: String, accessory: FrogAccessory? = nil) {
         guard let online else { return }
         let isAnsweringInvite = hasInvite
         // Com convite na mão o transporte já saiu da sala antiga; `stop` apagaria o convite.
@@ -140,6 +151,7 @@ final class MultipeerManager {
         hasInvite = false
         isOnline = true
         localColorHex = colorHex
+        localAccessory = accessory
         role = .client
         status = .gathering
         online.openRoom()
@@ -159,6 +171,7 @@ final class MultipeerManager {
         connectedPeers = []
         discoveredRooms = []
         messages = []
+        clearReactions()
         roster = []
         peerPlayers = [:]
         if wasInRoom { onRoomClosed?() }
@@ -169,6 +182,18 @@ final class MultipeerManager {
         guard !text.isEmpty, isInRoom, isChatAllowed else { return }
         let message = ChatMessage(senderName: localName, senderColorHex: localColorHex, text: text)
         messages.append(message)
+        send(.chat(message), to: connectedPeers)
+    }
+
+    /// Emoji rápido: entra na conversa e aparece sobre o sapo em todos os aparelhos.
+    func sendReaction(_ emoji: QuickEmoji, now: Date = Date()) {
+        guard isInRoom, isChatAllowed,
+              canReact(localPlayerId, after: Self.reactionCooldown, now: now) else { return }
+        let message = ChatMessage(
+            senderName: localName, senderColorHex: localColorHex, text: "",
+            reaction: emoji, senderId: localPlayerId
+        )
+        receive(message)
         send(.chat(message), to: connectedPeers)
     }
 
@@ -199,16 +224,15 @@ final class MultipeerManager {
 
     func updateRoster(from players: [PlayerState]) {
         guard role == .client else { return }
-        roster = players.map {
-            PlayerState(id: $0.id, name: $0.name, colorHex: $0.colorHex)
-        }
+        roster = players.map(\.identity)
     }
 
     // MARK: - Internos
 
-    private func setIdentity(name: String, colorHex: String) {
+    private func setIdentity(name: String, colorHex: String, accessory: FrogAccessory?) {
         localName = Self.sanitizedName(name)
         localColorHex = colorHex
+        localAccessory = accessory
     }
 
     private func handle(_ event: TransportEvent, online fromOnline: Bool) {
@@ -263,6 +287,7 @@ final class MultipeerManager {
         status = .failed(reason)
         connectedPeers = []
         peerPlayers = [:]
+        clearReactions()
         roster = []
         if wasInRoom { onRoomClosed?() }
     }
@@ -284,8 +309,8 @@ final class MultipeerManager {
         if role == .client, peer == hostPeer {
             status = .connected(hostName: peer.name)
             if !isOnline { nearby.pauseBrowsing() }
-            roster = [PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex)]
-            send(.hello(playerId: localPlayerId, colorHex: localColorHex), to: [peer])
+            roster = [localPlayer]
+            send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory), to: [peer])
         }
         if role == .host {
             announce("\(peer.name) entrou na sala")
@@ -322,6 +347,29 @@ final class MultipeerManager {
         send(.chat(message), to: connectedPeers)
     }
 
+    /// Põe a mensagem na conversa e, se for um emoji, no balão do sapo.
+    private func receive(_ message: ChatMessage) {
+        messages.append(message)
+        guard message.reaction != nil, let senderId = message.senderId else { return }
+        reactions.removeAll { $0.senderId == senderId }
+        reactions.append(message)
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.reactionDuration)
+            self?.reactions.removeAll { $0.id == message.id }
+        }
+    }
+
+    private func canReact(_ playerId: String, after cooldown: TimeInterval, now: Date) -> Bool {
+        if let last = lastReactionAt[playerId], abs(now.timeIntervalSince(last)) < cooldown { return false }
+        lastReactionAt[playerId] = now
+        return true
+    }
+
+    private func clearReactions() {
+        reactions = []
+        lastReactionAt = [:]
+    }
+
     private func handleData(_ data: Data, from peer: Peer) {
         guard let packet = try? NetworkPacket.decode(data) else { return }
         let localIsHost = role == .host
@@ -331,15 +379,21 @@ final class MultipeerManager {
         case .chat(let incoming):
             if localIsHost {
                 // O host assina a mensagem com o nome real do aparelho e não deixa
-                // cliente se passar por evento do sistema.
+                // cliente se passar por evento do sistema nem pelo sapo de outro.
+                let senderId = incoming.reaction == nil ? nil : playerId(for: peer)
+                if incoming.reaction != nil {
+                    guard let senderId, canReact(senderId, after: Self.hostReactionCooldown, now: Date()) else { return }
+                }
                 let message = ChatMessage(
                     id: incoming.id,
                     senderName: peer.name,
                     senderColorHex: incoming.senderColorHex,
                     text: incoming.text,
-                    timestamp: incoming.timestamp
+                    timestamp: incoming.timestamp,
+                    reaction: incoming.reaction,
+                    senderId: senderId
                 )
-                if isChatAllowed { messages.append(message) }
+                if isChatAllowed { receive(message) }
                 send(.chat(message), to: connectedPeers.filter { $0 != peer })
             } else {
                 let message = ChatMessage(
@@ -348,12 +402,14 @@ final class MultipeerManager {
                     senderColorHex: incoming.senderColorHex,
                     text: incoming.text,
                     isSystemEvent: incoming.isSystemEvent,
-                    timestamp: incoming.timestamp
+                    timestamp: incoming.timestamp,
+                    reaction: incoming.reaction,
+                    senderId: incoming.senderId
                 )
-                if isChatAllowed || message.isSystemEvent { messages.append(message) }
+                if isChatAllowed || message.isSystemEvent { receive(message) }
             }
-        case .hello(let playerId, let colorHex):
-            registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex)
+        case .hello(let playerId, let colorHex, let accessory):
+            registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex, accessory: accessory)
         case .stateUpdate(let snapshot):
             updateRoster(from: snapshot)
             onGamePacket?(packet, peer)
@@ -388,7 +444,7 @@ final class MultipeerManager {
 
     /// Host: o cliente disse quem é. O nome vem do próprio aparelho conectado
     /// (o mesmo que assina o chat) e a cor precisa ser uma das do jogo.
-    private func registerPlayer(peer: Peer, playerId: String, colorHex: String) {
+    private func registerPlayer(peer: Peer, playerId: String, colorHex: String, accessory: FrogAccessory?) {
         guard role == .host, PlayerID.isValid(playerId) else { return }
         let takenByOther = playerId == localPlayerId
             || peerPlayers.contains { $0.key != peer && $0.value.id == playerId }
@@ -397,16 +453,20 @@ final class MultipeerManager {
         peerPlayers[peer] = PlayerState(
             id: playerId,
             name: Self.sanitizedName(peer.name),
-            colorHex: FrogColor.validatedHex(colorHex)
+            colorHex: FrogColor.validatedHex(colorHex),
+            accessory: accessory
         )
         rebuildHostRoster()
+    }
+
+    private var localPlayer: PlayerState {
+        PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex, accessory: localAccessory)
     }
 
     /// Host: ele mesmo primeiro, depois os clientes na ordem em que entraram.
     private func rebuildHostRoster() {
         guard role == .host else { return }
-        let me = PlayerState(id: localPlayerId, name: localName, colorHex: localColorHex)
-        roster = [me] + connectedPeers.compactMap { peerPlayers[$0] }
+        roster = [localPlayer] + connectedPeers.compactMap { peerPlayers[$0] }
         onRosterChanged?()
     }
 

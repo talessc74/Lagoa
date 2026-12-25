@@ -19,6 +19,9 @@ struct LeafDancePondView: View {
                 Canvas { context, size in
                     scene.draw(in: context, layout: PondLayout(size: size), time: time)
                 }
+                .overlay {
+                    ReactionLayer(topInset: 72) { scene.frogAnchor($0, layout: PondLayout(size: geo.size)) }
+                }
                 .onChange(of: timeline.date) { _, date in
                     engine.tick(now: date.timeIntervalSinceReferenceDate)
                 }
@@ -83,6 +86,17 @@ private struct LeafDanceScene: Sendable {
         let ordered = frogs.sorted { $0.position(at: clock).y < $1.position(at: clock).y }
         for frog in ordered { drawFrog(frog, in: context, layout: layout) }
         if stage == .music { drawNotes(in: context, layout: layout, time: time) }
+    }
+
+    func frogAnchor(_ playerId: String, layout: PondLayout) -> FrogAnchor? {
+        guard let frog = frogs.first(where: { $0.id == playerId }) else { return nil }
+        let spot = layout.point(frog.position(at: clock))
+        let lift = reduceMotion ? 0 : CGFloat(sin((frog.hop?.progress(at: clock) ?? 0) * .pi))
+        let size = layout.length(0.155)
+        // Embaixo do sapo vem o nome: o balão virado para baixo começa depois dele.
+        return FrogAnchor(
+            head: CGPoint(x: spot.x, y: spot.y - size * 0.45 - lift * layout.length(0.12)), height: size * 1.1
+        )
     }
 
     // MARK: Folhas
@@ -158,7 +172,7 @@ private struct LeafDanceScene: Sendable {
         layer.translateBy(x: spot.x, y: spot.y + size * 0.3 - lift * layout.length(0.12))
         layer.scaleBy(x: size / 100 / squash, y: size / 100 * squash)
         layer.translateBy(x: -50, y: -88)
-        FrogDrawing.draw(in: &layer, tint: tint, showsBelly: true)
+        FrogDrawing.draw(in: &layer, look: player.look, showsBelly: true)
         if frog.isOut {
             // Boca em "O", como na Batalha.
             layer.fill(PreviewBrush.ellipse(50, 56, 17, 9), with: .color(tint))

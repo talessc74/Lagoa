@@ -22,7 +22,8 @@ struct QuizArenaView: View {
             if isCompact {
                 compactLayout(in: geo.size)
             } else {
-                HStack(spacing: 0) {
+                // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+                HStack(alignment: .top, spacing: 0) {
                     pond
                         .padding(12)
                         .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
@@ -61,14 +62,17 @@ struct QuizArenaView: View {
     private func compactLayout(in size: CGSize) -> some View {
         HStack(spacing: 10) {
             QuizHUDView(engine: engine, isRail: true) { isMenuOpen = true }
-                .frame(width: 116)
+                .frame(width: EmojiRail.width(multipeer))
             pond
             if multipeer.isInRoom {
-                ChatDockView(isPanelOpen: $isChatPanelOpen)
+                ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
+        // Teclado aberto: o placar pode passar da altura que sobra. Presa a ela,
+        // a conversa fica inteira acima do teclado.
+        .frame(width: size.width, height: size.height, alignment: .top)
         .overlay(alignment: .trailing) {
             if isChatPanelOpen, multipeer.isInRoom {
                 ChatSidebarView(onClose: { isChatPanelOpen = false })
@@ -281,29 +285,37 @@ private struct QuizHUDView: View {
     let onMenu: () -> Void
 
     var body: some View {
-        let layout = isRail ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Button(action: onMenu) {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Palette.cream.opacity(0.92), in: Circle())
-                    .overlay(Circle().stroke(isRail ? Palette.lineStrong : .white, lineWidth: 3))
+        if isRail {
+            RailWithEmojis { items } footer: { EmptyView() }
+        } else {
+            HStack(spacing: 8) {
+                items
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Menu da partida")
-            Text("\(engine.view.questionNumber) de \(engine.view.questionCount)")
-                .font(AppFont.bodyFixed(15, weight: 800))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .frame(height: isRail ? 28 : 40)
-                .background(Palette.stagePill.opacity(0.88), in: Capsule())
-                .accessibilityLabel("Pergunta \(engine.view.questionNumber) de \(engine.view.questionCount)")
-            ForEach(engine.view.players) { player in
-                card(player)
-            }
-            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var items: some View {
+        Button(action: onMenu) {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: 48, height: 48)
+                .background(Palette.cream.opacity(0.92), in: Circle())
+                .overlay(Circle().stroke(isRail ? Palette.lineStrong : .white, lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Menu da partida")
+        Text("\(engine.view.questionNumber) de \(engine.view.questionCount)")
+            .font(AppFont.bodyFixed(15, weight: 800))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: isRail ? 28 : 40)
+            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+            .accessibilityLabel("Pergunta \(engine.view.questionNumber) de \(engine.view.questionCount)")
+        ForEach(engine.view.players) { player in
+            card(player)
         }
     }
 
@@ -311,7 +323,7 @@ private struct QuizHUDView: View {
         let jumped = engine.view.step == .answering && engine.view.answered.contains(player.id)
         let isLocal = player.id == engine.localPlayerId
         return HStack(spacing: 6) {
-            FrogView(colorHex: player.colorHex, showsBelly: false)
+            FrogView(look: player.look, showsBelly: false)
                 .frame(width: isRail ? 24 : 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal ? "Você" : player.name)

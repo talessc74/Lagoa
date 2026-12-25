@@ -21,13 +21,13 @@ struct TopHUDView: View {
 
     /// Coluna do iPhone: pausa e tempo em cima, placares no meio, fase embaixo.
     private var rail: some View {
-        VStack(spacing: 6) {
+        RailWithEmojis(canDropFooter: engine.config.mode != .team) {
             HStack(spacing: 6) {
                 pauseButton(size: 44)
                 TimerBadge(seconds: engine.secondsRemaining, compact: true)
             }
             ForEach(engine.players) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, compact: true) }
-            Spacer(minLength: 0)
+        } footer: {
             if engine.config.mode == .team {
                 teamPill(compact: true)
             } else {

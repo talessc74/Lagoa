@@ -24,7 +24,8 @@ struct LeafDanceArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 board.padding(isCompact ? 8 : 12)
                 if multipeer.isInRoom {
                     if isCompact {
@@ -34,6 +35,9 @@ struct LeafDanceArenaView: View {
                     }
                 }
             }
+            // Teclado aberto: o placar pode passar da altura que sobra. Presa a ela,
+            // a conversa fica inteira acima do teclado.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .overlay(alignment: .trailing) {
                 if isChatPanelOpen, isCompact, multipeer.isInRoom { chatPanel(width: min(320, geo.size.width * 0.44)) }
             }
@@ -212,7 +216,7 @@ struct LeafDanceArenaView: View {
                         .font(.system(size: isCompact ? 24 : 34, weight: .bold))
                         .foregroundStyle(Palette.gold)
                         .accessibilityHidden(true)
-                    FrogView(colorHex: winner.colorHex).frame(width: isCompact ? 70 : 104)
+                    FrogView(look: winner.look).frame(width: isCompact ? 70 : 104)
                 }
             }
             Text(winner.map { $0.id == localPlayerId ? "Você venceu a dança!" : "\($0.name) venceu a dança!" } ?? "Fim da dança!")
@@ -342,7 +346,7 @@ private struct DancerChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            FrogView(colorHex: player.colorHex, showsBelly: false).frame(width: 32)
+            FrogView(look: player.look, showsBelly: false).frame(width: 32)
             if showsName {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(15, weight: 800))
