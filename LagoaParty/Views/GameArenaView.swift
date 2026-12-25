@@ -33,7 +33,8 @@ struct GameArenaView: View {
             if isCompact {
                 compactLayout(in: geo.size)
             } else {
-                HStack(spacing: 0) {
+                // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+                HStack(alignment: .top, spacing: 0) {
                     pond
                         .padding(12)
                         .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
@@ -68,14 +69,17 @@ struct GameArenaView: View {
     private func compactLayout(in size: CGSize) -> some View {
         HStack(spacing: 10) {
             TopHUDView(engine: engine, localPlayerId: localPlayerId, layout: .rail, onExit: onExit)
-                .frame(width: 116)
+                .frame(width: EmojiRail.width(multipeer))
             pond
             if multipeer.isInRoom {
-                ChatDockView(isPanelOpen: $isChatPanelOpen)
+                ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
+        // Teclado aberto: o placar pode passar da altura que sobra. Presa a ela,
+        // a conversa fica inteira acima do teclado.
+        .frame(width: size.width, height: size.height, alignment: .top)
         .overlay(alignment: .trailing) {
             if isChatPanelOpen, multipeer.isInRoom {
                 ChatSidebarView(onClose: { isChatPanelOpen = false })

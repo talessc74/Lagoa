@@ -75,7 +75,7 @@ abertura; quem abre por um convite vai direto para a sala.
 ### Tela de escolha dos jogos
 
 Vem logo depois das boas-vindas: a lista de jogos com uma simulação animada de cada um
-(`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
+(`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, enfeite, som e
 vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
 **Como jogar**. Na sala, qualquer jogador abre a mesma tela em **Trocar jogo**; o jogo escolhido
 aparece para todos, e quem começa a partida é o anfitrião.
@@ -126,8 +126,12 @@ continuam valendo.
 ### Emojis rápidos
 
 Na sala, seis emojis (😂 😮 😢 👍 👏 ❤️) aparecem num balão sobre o sapo de quem mandou, por
-3 segundos, em todos os aparelhos. Funcionam com o chat fechado: botão **Emojis** na coluna do
-iPhone e no alto da Batalha e da Corrida; no painel de conversa, a fileira de cima. Quem não
+3 segundos, em todos os aparelhos. Funcionam com o chat fechado: no iPhone ficam embaixo dos
+nomes, na coluna do placar (Disputa, Equipe, Quiz e Libélulas); no Pega-pega e na Dança, o botão
+**Emojis** abre os seis na própria coluna do chat; na Batalha e na Corrida, um botão no alto; no
+painel de conversa, a fileira de cima.
+Os seis são escolhidos por cada pessoa num catálogo de 30, em **Seu sapo** ou no lápis do painel
+de conversa; sem escolha, valem 😂 😮 😢 👍 👏 ❤️. Quem não
 tem sapo visível na tela (só assiste, saiu da dança, é o vaga-lume) fala de um canto. O emoji
 viaja como mensagem do chat com `reaction`, então segue as mesmas regras e a mesma restrição
 do aparelho. A lista fica em `Models/QuickEmoji.swift`; os balões, em `Views/Components/EmojiTalk.swift`.
@@ -174,6 +178,14 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 - Se passarem 45 s, quem se escondeu ganha 5 pontos. Os valores ficam em `HideSeekScoring`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
+
+### Forca da Lagoa
+
+Um escolhe a palavra no próprio aparelho e os outros chutam as letras, um de cada vez. Letra
+certa vale +2 por vez que aparece e joga de novo; letra errada afunda uma folha da ponte e passa
+a vez. Quem acha a última letra ganha +5; se as folhas acabarem, quem escolheu ganha +5.
+Sozinho, o computador escolhe. Regras em `Design/ForcaDaLagoa.md`; motor em
+`Services/HangmanEngine.swift`. A palavra fica só no host e no aparelho de quem escolheu.
 
 ### Jogar online
 

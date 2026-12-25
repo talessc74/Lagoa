@@ -162,6 +162,32 @@ struct QuickEmojiTests {
         #expect(other.messages.last?.reaction == .laugh)
     }
 
+    // MARK: Favoritos
+
+    @Test func semEscolhaValeOPadrao() {
+        #expect(QuickFavorites.list(from: "") == QuickFavorites.standard)
+        #expect(Set(QuickFavorites.standard).count == 6)
+    }
+
+    @Test func favoritosGuardadosVoltamIguais() {
+        let list: [QuickEmoji] = [.frog, .fire, .heart, .party, .croc, .wave]
+        #expect(QuickFavorites.list(from: QuickFavorites.stored(list)) == list)
+    }
+
+    /// Texto estragado, repetido ou comprido ainda dá seis emojis diferentes.
+    @Test func textoEstragadoAindaDaSeis() {
+        #expect(QuickFavorites.list(from: "frog,frog,xyz") == [.frog, .laugh, .wow, .sad, .like, .clap])
+        let all = QuickFavorites.stored(QuickEmoji.allCases)
+        #expect(QuickFavorites.list(from: all) == QuickFavorites.standard)
+    }
+
+    @Test func trocarUmFavorito() {
+        let list = QuickFavorites.standard
+        #expect(QuickFavorites.placing(.frog, at: 0, in: list) == [.frog, .wow, .sad, .like, .clap, .heart])
+        #expect(QuickFavorites.placing(.heart, at: 0, in: list) == [.heart, .wow, .sad, .like, .clap, .laugh])
+        #expect(QuickFavorites.placing(.frog, at: 9, in: list) == list)
+    }
+
     // MARK: Lugar do balão
 
     private let pond = CGSize(width: 800, height: 600)

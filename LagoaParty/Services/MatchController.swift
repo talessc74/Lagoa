@@ -36,6 +36,8 @@ final class MatchController {
     private(set) var hideSeek: HideSeekEngine?
     /// Pesca de Libélulas em rede aberta neste aparelho (no lugar da lagoa).
     private(set) var dragonfly: DragonflyEngine?
+    /// Forca da Lagoa em rede aberta neste aparelho (no lugar da lagoa).
+    private(set) var hangman: HangmanEngine?
     /// Cliente: há uma rodada rolando no host (mesmo que a arena esteja fechada aqui).
     private(set) var remoteMatchId: Int?
     /// Jogo da sala, próximos e votação. No cliente fica `nil` até o host contar.
@@ -73,6 +75,7 @@ final class MatchController {
     @ObservationIgnored private var lastTagSnapshot: TagSnapshot?
     @ObservationIgnored private var lastHideSeekSnapshot: HideSeekSnapshot?
     @ObservationIgnored private var lastDragonflySnapshot: DragonflySnapshot?
+    @ObservationIgnored private var lastHangmanSnapshot: HangmanSnapshot?
 
     init(multipeer: MultipeerManager) {
         self.multipeer = multipeer
@@ -90,7 +93,7 @@ final class MatchController {
     /// Há uma partida em rede aberta neste aparelho, de qualquer jogo.
     var isArenaOpen: Bool {
         engine != nil || battle != nil || memory != nil || quiz != nil || dance != nil
-            || race != nil || tag != nil || hideSeek != nil || dragonfly != nil
+            || race != nil || tag != nil || hideSeek != nil || dragonfly != nil || hangman != nil
     }
 
     /// Um jogo por vez: fecha todos, menos o de `mode` (sem `mode`, fecha todos).
@@ -133,6 +136,10 @@ final class MatchController {
             dragonfly = nil
             lastDragonflySnapshot = nil
         }
+        if mode != .hangman {
+            hangman = nil
+            lastHangmanSnapshot = nil
+        }
     }
 
     // MARK: - Host
@@ -159,6 +166,7 @@ final class MatchController {
         case .tag: startTag()
         case .hideSeek: startHideSeek()
         case .dragonfly: startDragonfly()
+        case .hangman: startHangman()
         }
     }
 
@@ -200,6 +208,7 @@ final class MatchController {
         tag = nil
         hideSeek = nil
         dragonfly = nil
+        hangman = nil
     }
 
     // MARK: - Batalha dos Sapos (host)
@@ -376,6 +385,35 @@ final class MatchController {
         }
     }
 
+    // MARK: - Forca da Lagoa (host)
+
+    private func startHangman() {
+        closeGames(except: .hangman)
+        let hangman = self.hangman ?? makeHostHangman()
+        hangman.setPlayers(multipeer.roster)
+        hangman.setDifficulty(settings.difficulty)
+        matchId += 1
+        self.hangman = hangman
+        multipeer.send(.startGame)
+        hangman.start()
+    }
+
+    private func makeHostHangman() -> HangmanEngine {
+        let hangman = HangmanEngine(players: multipeer.roster, difficulty: settings.difficulty)
+        hangman.onChange = { [weak self] in self?.broadcastHangman() }
+        return hangman
+    }
+
+    /// Cada aparelho recebe a própria foto: a palavra só vai para quem escolheu.
+    private func broadcastHangman() {
+        guard isHost, let hangman else { return }
+        sequence += 1
+        for player in multipeer.roster where player.id != localPlayerId {
+            let view = hangman.snapshot(for: player.id, matchId: matchId, sequence: sequence)
+            multipeer.send(.hangmanState(view), toPlayer: player.id)
+        }
+    }
+
     // MARK: - Pesca de Libélulas (host)
 
     private func startDragonfly() {
@@ -437,6 +475,8 @@ final class MatchController {
             showHideSeek(hideSeekSnapshot)
         } else if let dragonflySnapshot = lastDragonflySnapshot, dragonflySnapshot.matchId == remoteMatchId {
             showDragonfly(dragonflySnapshot)
+        } else if let hangmanSnapshot = lastHangmanSnapshot, hangmanSnapshot.matchId == remoteMatchId {
+            showHangman(hangmanSnapshot)
         } else if let snapshot = lastSnapshot {
             show(snapshot)
         }
@@ -513,6 +553,12 @@ final class MatchController {
         case .dragonflyState(let snapshot):
             guard !isHost else { return }
             applyDragonfly(snapshot)
+        case .hangmanMove(let playerId, let move):
+            guard isHost, let hangman, multipeer.playerId(for: peer) == playerId else { return }
+            hangman.remote(move, from: playerId)
+        case .hangmanState(let snapshot):
+            guard !isHost else { return }
+            applyHangman(snapshot)
         case .chat, .chatSignal, .hello:
             break
         }
@@ -653,6 +699,28 @@ final class MatchController {
             hideSeek = mirror
         }
         hideSeek?.apply(snapshot, for: localPlayerId)
+    }
+
+    private func applyHangman(_ snapshot: HangmanSnapshot) {
+        guard snapshot.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = snapshot.sequence
+        lastHangmanSnapshot = snapshot
+        closeGames(except: .hangman)
+        remoteMatchId = snapshot.matchId
+        guard snapshot.matchId != dismissedMatchId else { return }
+        showHangman(snapshot)
+    }
+
+    private func showHangman(_ snapshot: HangmanSnapshot) {
+        if hangman == nil {
+            let mirror = HangmanEngine(players: [], isMirror: true)
+            mirror.onMove = { [weak self] move in
+                guard let self else { return }
+                self.multipeer.send(.hangmanMove(playerId: self.localPlayerId, move: move))
+            }
+            hangman = mirror
+        }
+        hangman?.apply(snapshot, for: localPlayerId)
     }
 
     private func applyDragonfly(_ snapshot: DragonflySnapshot) {
@@ -802,6 +870,15 @@ final class MatchController {
             broadcastDragonfly(reliable: true)
             return
         }
+        if let hangman {
+            let present = Set(multipeer.roster.map(\.id))
+            for player in hangman.players where !present.contains(player.id) {
+                hangman.removePlayer(player.id)
+            }
+            // Quem acabou de chegar assiste até a próxima partida.
+            broadcastHangman()
+            return
+        }
         guard let engine, engine.phase != .lobby else {
             broadcastLobby()
             return
@@ -849,7 +926,7 @@ extension MatchController {
         case .leafDance: return LeafDanceEngine.canStart(playerCount: playerCount)
         case .race: return RaceEngine.canStart(playerCount: playerCount)
         case .tag: return TagEngine.canStart(playerCount: playerCount)
-        case .versus, .team, .memory, .quiz, .hideSeek, .dragonfly: return playerCount >= 1
+        case .versus, .team, .memory, .quiz, .hideSeek, .dragonfly, .hangman: return playerCount >= 1
         }
     }
 
@@ -858,6 +935,7 @@ extension MatchController {
         engine?.phase == .finished || battle?.snapshot.phase == .finished || memory?.phase == .finished
             || quiz?.view.phase == .finished || dance?.stage == .finished || race?.game.isFinished == true
             || tag?.state.phase == .finished || hideSeek?.phase == .finished || dragonfly?.phase == .finished
+            || hangman?.phase == .finished
     }
 
     /// Host: abre a sala com este jogo escolhido.

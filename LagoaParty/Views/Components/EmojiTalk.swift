@@ -24,7 +24,7 @@ private struct EmojiKey: View {
 private struct EmojiKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: 46, height: 44)
+            .frame(width: 44, height: 44)
             .background(configuration.isPressed ? Palette.sand : .white, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
             .contentShape(Rectangle())
@@ -34,10 +34,11 @@ private struct EmojiKeyStyle: ButtonStyle {
 /// Os seis emojis num quadrinho que abre por cima da lagoa.
 struct EmojiPicker: View {
     let onSend: () -> Void
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(46), spacing: 6), count: 3), spacing: 6) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0, onSend: onSend) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
         }
         .padding(8)
         .background(Palette.cream.opacity(0.96), in: RoundedRectangle(cornerRadius: 18))
@@ -45,6 +46,98 @@ struct EmojiPicker: View {
         .shadow(color: Palette.ink.opacity(0.18), radius: 10, y: 6)
         .fixedSize()
         .transition(.scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
+    }
+}
+
+// MARK: - Na barra lateral
+
+/// Coluna de placar do iPhone com os emojis embaixo dos nomes, fora da lagoa.
+/// Os seis ficam sempre à vista; se a coluna não tiver altura (4 jogadores em
+/// alguns jogos), viram um botão que abre os seis por cima dos nomes.
+struct RailWithEmojis<Content: View, Footer: View>: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    /// O rodapé é só enfeite e pode sair para os emojis caberem.
+    var canDropFooter = false
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
+    @State private var isOpen = false
+
+    var body: some View {
+        if EmojiRail.isShown(multipeer) {
+            ViewThatFits(in: .vertical) {
+                column(footer: true) { EmojiGrid() }
+                if canDropFooter { column(footer: false) { EmojiGrid() } }
+                column(footer: true) { toggle }
+            }
+        } else {
+            column(footer: true) { EmptyView() }
+        }
+    }
+
+    private func column(footer showsFooter: Bool, @ViewBuilder emojis: () -> some View) -> some View {
+        VStack(spacing: 6) {
+            content
+            emojis()
+            Spacer(minLength: 0)
+            if showsFooter { footer }
+        }
+    }
+
+    private var toggle: some View {
+        Button {
+            isOpen.toggle()
+        } label: {
+            Label("Emojis", systemImage: "face.smiling")
+                .font(AppFont.bodyFixed(14, weight: 800))
+                .foregroundStyle(isOpen ? Palette.cream : Palette.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(isOpen ? Palette.ink : .white, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) {
+            if isOpen {
+                EmojiGrid { isOpen = false }
+                    .padding(.vertical, 4)
+                    .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: Palette.ink.opacity(0.18), radius: 8)
+                    .fixedSize()
+                    .offset(y: -50)
+            }
+        }
+    }
+}
+
+enum EmojiRail {
+    @MainActor
+    static func isShown(_ multipeer: MultipeerManager) -> Bool { multipeer.isInRoom && multipeer.isChatAllowed }
+
+    /// Na sala a coluna alarga um pouco, para caber três emojis de 44 pt.
+    @MainActor
+    static func width(_ multipeer: MultipeerManager) -> CGFloat { isShown(multipeer) ? 140 : 116 }
+}
+
+private struct EmojiGrid: View {
+    var onSend: () -> Void = {}
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 4), count: 3), spacing: 4) {
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
+        }
+        .frame(width: 140)
+    }
+}
+
+/// Os seis emojis em pé, dentro da coluna estreita do chat (Pega-pega e Dança).
+struct EmojiColumn: View {
+    let onSend: () -> Void
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0, onSend: onSend) }
+        }
     }
 }
 
@@ -84,13 +177,19 @@ struct EmojiButton: View {
 struct QuickTalkPanel: View {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(QuickFavorites.storageKey) private var stored = ""
+    @State private var isEditing = false
 
     var body: some View {
         VStack(spacing: 8) {
             // Painel estreito: a fileira rola de lado em vez de encolher os botões.
-            ViewThatFits(in: .horizontal) {
-                emojis
-                ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+            // O lápis fica fora da rolagem, sempre à vista.
+            HStack(spacing: 4) {
+                ViewThatFits(in: .horizontal) {
+                    emojis
+                    ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+                }
+                editButton
             }
             if verticalSizeClass == .compact {
                 // iPhone deitado: uma fileira só, para a conversa não perder altura.
@@ -104,12 +203,25 @@ struct QuickTalkPanel: View {
                 }
             }
         }
+        .sheet(isPresented: $isEditing) { EmojiFavoritesSheet() }
     }
 
     private var emojis: some View {
         HStack(spacing: 4) {
-            ForEach(QuickEmoji.allCases) { EmojiKey(emoji: $0) }
+            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0) }
         }
+    }
+
+    private var editButton: some View {
+        Button {
+            isEditing = true
+        } label: {
+            Image(systemName: "pencil")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        }
+        .buttonStyle(EmojiKeyStyle())
+        .accessibilityLabel("Trocar meus emojis")
     }
 
     private func phrases(width: CGFloat?) -> some View {
@@ -271,13 +383,15 @@ private struct CornerFrog: View {
 /// Na sala de espera: o balão ao lado do sapo de cada jogador.
 struct FrogSpeech: ViewModifier {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let playerId: String
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
             ZStack {
                 if let message = multipeer.reactions.last(where: { $0.senderId == playerId }) {
-                    EmojiBubble(message: message, side: 38, tail: .leading)
+                    // No iPhone o balão é menor, para não invadir o cartão do vizinho.
+                    EmojiBubble(message: message, side: verticalSizeClass == .compact ? 28 : 38, tail: .leading)
                         .fixedSize()
                         .id(message.id)
                         .transition(.opacity)

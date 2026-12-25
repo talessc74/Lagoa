@@ -172,7 +172,7 @@ private struct LeafDanceScene: Sendable {
         layer.translateBy(x: spot.x, y: spot.y + size * 0.3 - lift * layout.length(0.12))
         layer.scaleBy(x: size / 100 / squash, y: size / 100 * squash)
         layer.translateBy(x: -50, y: -88)
-        FrogDrawing.draw(in: &layer, tint: tint, showsBelly: true)
+        FrogDrawing.draw(in: &layer, look: player.look, showsBelly: true)
         if frog.isOut {
             // Boca em "O", como na Batalha.
             layer.fill(PreviewBrush.ellipse(50, 56, 17, 9), with: .color(tint))

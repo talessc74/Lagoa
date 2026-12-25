@@ -88,7 +88,7 @@ struct ResultsView: View {
                     ForEach(summary.others) { placement in
                         HStack(spacing: 8) {
                             Text("\(placement.rank)º").font(AppFont.display(18))
-                            FrogView(colorHex: placement.player.colorHex, showsBelly: false).frame(width: 30)
+                            FrogView(look: placement.player.look, showsBelly: false).frame(width: 30)
                             Text(placement.player.name).font(AppFont.body(16, weight: 800))
                             Text("\(placement.player.score) \(summary.scoreUnit)").font(AppFont.body(15, weight: 700)).monospacedDigit()
                         }
@@ -159,7 +159,7 @@ struct ResultsView: View {
                 Button("Voltar ao lobby", action: onBackToLobby)
                     .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 46 : 54, fontSize: compact ? 18 : 20))
             }
-            Text(playAgainNote)
+            NextMatchNote(text: playAgainNote)
                 .font(AppFont.body(14, weight: 600, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSoft)
                 .multilineTextAlignment(.center)
@@ -242,6 +242,8 @@ private struct HighlightRow: View {
             .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
         case .goldenDragonfly:
             DragonflyEmblem(kind: .golden).frame(width: compact ? 30 : 38, height: compact ? 30 : 38)
+        case .letterHunter:
+            Image(systemName: "textformat.abc").font(.system(size: compact ? 18 : 23, weight: .bold)).foregroundStyle(Palette.goText)
         }
     }
 
@@ -257,6 +259,7 @@ private struct HighlightRow: View {
         case .tagCatches: return Color(hex: "#E6F4D7")
         case .tagCoins: return Color(hex: "#FFF0C7")
         case .goldenDragonfly: return Color(hex: "#FFF0C7")
+        case .letterHunter: return Color(hex: "#DFF2DA")
         }
     }
 
@@ -272,6 +275,7 @@ private struct HighlightRow: View {
         case .tagCatches: return Palette.goText
         case .tagCoins: return Color(hex: "#8A5A00")
         case .goldenDragonfly: return Color(hex: "#8A5A00")
+        case .letterHunter: return Palette.goText
         }
     }
 }
@@ -372,7 +376,7 @@ private struct PodiumScene: View {
                     .opacity(revealed ? 1 : 0)
                     .animation(.spring(response: 0.4, dampingFraction: 0.5).delay(delay + 0.35), value: revealed)
             }
-            FrogView(colorHex: placement.player.colorHex)
+            FrogView(look: placement.player.look)
                 .frame(width: width * (rank == 1 ? 0.62 : 0.54))
                 .offset(y: revealed || reduceMotion ? 0 : -24)
                 .opacity(revealed ? 1 : 0)

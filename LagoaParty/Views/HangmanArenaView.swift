@@ -1,0 +1,623 @@
+import SwiftUI
+
+/// Forca da Lagoa: a palavra em tracinhos, a ponte de folhas (as chances) e o
+/// teclado. Quem escolhe escreve a palavra no próprio aparelho; os outros chutam
+/// letras, um de cada vez. Mesma moldura do Esconde-esconde, com o chat à direita
+/// quando há sala.
+struct HangmanArenaView: View {
+    @Environment(MultipeerManager.self) private var multipeer
+    let engine: HangmanEngine
+    let localPlayerId: String
+    /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
+    var onRestart: (() -> Void)? = nil
+    let onExit: () -> Void
+
+    @State private var confirmingExit = false
+
+    var body: some View {
+        GeometryReader { geo in
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
+                pond
+                    .padding(12)
+                    .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
+                if multipeer.isInRoom {
+                    ChatSidebarView()
+                        .frame(width: geo.size.width * 0.27)
+                }
+            }
+        }
+        .background(Palette.cream.ignoresSafeArea())
+        .overlay {
+            if engine.phase == .finished {
+                results.transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: engine.phase)
+        .task {
+            if !engine.isMirror, engine.phase != .playing { engine.start() }
+            Haptics.prepare()
+            SoundManager.shared.setAmbient(engine.phase == .playing)
+            SoundManager.shared.play(.start)
+            while !Task.isCancelled {
+                engine.tick(now: Date.timeIntervalSinceReferenceDate)
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+        .onDisappear { SoundManager.shared.setAmbient(false) }
+        .onChange(of: engine.guessed.count) { old, new in
+            guard new > old, let last = engine.guessed.last, let hit = engine.wasHit(last) else { return }
+            if hit {
+                SoundManager.shared.play(.land(combo: 4))
+                Haptics.play(.land(combo: 4))
+            } else {
+                SoundManager.shared.play(.splash)
+                Haptics.play(.splash)
+            }
+            AccessibilityNotification.Announcement(hit ? "Tem \(last)!" : "Não tem \(last). Uma folha afundou").post()
+        }
+        .onChange(of: engine.stage) { _, stage in
+            if stage == .guessing { SoundManager.shared.play(.twinkle) }
+        }
+        .onChange(of: engine.turnId) { _, turnId in
+            guard turnId == localPlayerId, engine.guessers.count > 1 else { return }
+            SoundManager.shared.play(.stageChime)
+            AccessibilityNotification.Announcement("Sua vez de chutar uma letra").post()
+        }
+        .onChange(of: engine.lastResult?.serial) { _, _ in
+            guard let result = engine.lastResult else { return }
+            let mine = (result.solverId ?? result.chooserId) == localPlayerId
+            SoundManager.shared.play(result.solverId == nil ? .splash : .firefly)
+            if mine { Haptics.play(.perfect) }
+            AccessibilityNotification.Announcement(resultText(result)).post()
+        }
+        .onChange(of: engine.phase) { _, phase in
+            SoundManager.shared.setAmbient(phase == .playing)
+            guard phase == .finished else { return }
+            SoundManager.shared.play(.fanfare)
+            let best = engine.players.map(\.score).max() ?? 0
+            Haptics.play(best > 0 && engine.player(localPlayerId)?.score == best ? .win : .finish)
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+    }
+
+    private var isLocalChooser: Bool { engine.chooserId == localPlayerId }
+    private var isLocalTurn: Bool { engine.turnId == localPlayerId }
+
+    // MARK: Lagoa
+
+    private var pond: some View {
+        ZStack {
+            DayWater()
+            GeometryReader { geo in
+                let compact = geo.size.height < 420
+                VStack(spacing: compact ? 6 : 14) {
+                    HangmanHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    if engine.phase == .playing, engine.stage == .choosing {
+                        choosing(compact: compact)
+                        Spacer(minLength: 0)
+                    } else {
+                        Spacer(minLength: 0)
+                        board(width: geo.size.width - 20, compact: compact)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(10)
+            }
+
+            if engine.phase == .playing, engine.stage == .reveal, let result = engine.lastResult {
+                Text(resultText(result))
+                    .font(AppFont.display(28))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, 10)
+                    .background(result.solverId == nil ? Palette.actionStrong : Palette.goShadow, in: Capsule())
+                    .overlay(Capsule().stroke(Palette.cream, lineWidth: 4))
+                    .padding(.top, 76)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+
+            // Na Forca os sapos não ficam na lagoa: todos falam do canto.
+            ReactionLayer(topInset: 60, corner: .topLeading) { _ in nil }
+
+            if confirmingExit { exitOverlay }
+        }
+        .animation(.spring(duration: 0.3), value: engine.stage)
+        .clipShape(RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.wood, lineWidth: 12))
+        .shadow(color: Palette.woodDark, radius: 0, y: 5)
+    }
+
+    @ViewBuilder
+    private func choosing(compact: Bool) -> some View {
+        if isLocalChooser {
+            HangmanWordForm(engine: engine, localPlayerId: localPlayerId, compact: compact)
+        } else if engine.player(localPlayerId) == nil {
+            Pill(text: "Você está assistindo. Entra na próxima partida!")
+        } else if let chooser = engine.chooser {
+            Pill(text: "\(chooser.name) está escolhendo a palavra. Não vale olhar!")
+        } else {
+            Pill(text: "O computador está escolhendo uma palavra…")
+        }
+    }
+
+    private func board(width: CGFloat, compact: Bool) -> some View {
+        VStack(spacing: compact ? 6 : 14) {
+            HangmanSlotsView(
+                pattern: engine.pattern,
+                word: engine.stage == .reveal ? nil : engine.word(for: localPlayerId),
+                width: width,
+                compact: compact
+            )
+            HangmanBridgeView(
+                chances: engine.chances,
+                misses: engine.misses,
+                frog: engine.turnPlayer?.look ?? engine.player(localPlayerId)?.look ?? .standard,
+                fell: engine.stage == .reveal && engine.lastResult?.solverId == nil,
+                compact: compact
+            )
+            HStack(spacing: 8) {
+                if let hint = engine.hint {
+                    Label("Dica: \(hint)", systemImage: "lightbulb.fill")
+                        .font(AppFont.body(15, weight: 800))
+                        .foregroundStyle(Palette.cream)
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Palette.ink.opacity(0.82), in: Capsule())
+                        .accessibilityLabel("Dica: \(hint)")
+                }
+                if let hint = turnHint {
+                    Pill(text: hint)
+                }
+            }
+            HangmanKeyboardView(engine: engine, localPlayerId: localPlayerId, compact: compact)
+                .frame(maxWidth: min(width, 720))
+        }
+    }
+
+    private var turnHint: String? {
+        guard engine.phase == .playing, engine.stage == .guessing else { return nil }
+        guard engine.player(localPlayerId) != nil else { return "Você está assistindo. Entra na próxima partida!" }
+        if isLocalChooser {
+            return "Fique quietinho! Se as folhas acabarem, você ganha +\(HangmanScoring.escape)"
+        }
+        if isLocalTurn {
+            return engine.guessers.count > 1 ? "Sua vez! Toque numa letra" : "Toque numa letra"
+        }
+        guard let turn = engine.turnPlayer else { return nil }
+        return "Vez de \(turn.name)"
+    }
+
+    private func resultText(_ result: HangmanResult) -> String {
+        if let solverId = result.solverId {
+            let who = solverId == localPlayerId ? "Você" : name(solverId)
+            return "\(who) descobriu: \(result.word)!"
+        }
+        guard let chooserId = result.chooserId else { return "Tchibum! Era \(result.word)" }
+        let who = chooserId == localPlayerId ? "Você" : name(chooserId)
+        return "Tchibum! Era \(result.word). \(who) +\(HangmanScoring.escape)"
+    }
+
+    private func name(_ playerId: String) -> String {
+        engine.player(playerId)?.name ?? "Alguém"
+    }
+
+    private var exitOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.35)
+            VStack(spacing: 16) {
+                Text("Sair da partida?")
+                    .font(AppFont.display(32))
+                    .foregroundStyle(Palette.ink)
+                FeedbackToggles()
+                Button("Continuar jogando") { confirmingExit = false }
+                    .buttonStyle(ToyButtonStyle(kind: .primary))
+                Button("Sair da partida", action: onExit)
+                    .buttonStyle(ToyButtonStyle(kind: .secondary))
+            }
+            .frame(maxWidth: 380)
+            .padding(28)
+            .background(Palette.cream, in: RoundedRectangle(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(Palette.wood, lineWidth: 4))
+        }
+        .transition(.opacity)
+    }
+
+    // MARK: Fim
+
+    private var results: some View {
+        let playAgain: (() -> Void)? = engine.isMirror ? nil : {
+            if let onRestart { onRestart() } else { engine.start() }
+        }
+        let count = engine.players.count
+        let note: String
+        if engine.isMirror {
+            note = "Esperando o anfitrião começar outra partida…"
+        } else if count > 1 {
+            note = "Na próxima, outro jogador começa escolhendo."
+        } else {
+            note = "O computador escolhe outras palavras."
+        }
+        return ResultsView(
+            summary: RoundSummary(hangmanPlayers: engine.players, hits: engine.hits),
+            subtitle: "Forca · \(count > 1 ? "\(count) jogadores" : "treino") · \(HangmanRules.title(for: engine.difficulty))",
+            localPlayerId: localPlayerId,
+            onPlayAgain: playAgain,
+            playAgainNote: note,
+            onBackToLobby: onExit
+        )
+    }
+}
+
+// MARK: - Escolher a palavra
+
+/// Só no aparelho de quem escolhe: a palavra secreta, a dica e o "Sortear".
+private struct HangmanWordForm: View {
+    let engine: HangmanEngine
+    let localPlayerId: String
+    let compact: Bool
+
+    @State private var word = ""
+    @State private var hint = ""
+    @State private var showsError = false
+    @FocusState private var focused: Bool
+
+    private var isValid: Bool { HangmanWord.sanitized(word) != nil }
+
+    var body: some View {
+        VStack(spacing: compact ? 8 : 12) {
+            Text("Você escolhe! Não deixe ninguém ver.")
+                .font(AppFont.display(compact ? 20 : 26))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            HStack(spacing: 10) {
+                field("Palavra secreta", text: $word)
+                    .focused($focused)
+                    .onSubmit(send)
+                field("Dica (se quiser)", text: $hint)
+                    .frame(maxWidth: 220)
+            }
+            if showsError {
+                Text("Use de \(HangmanWord.minLetters) a \(HangmanWord.maxLength) letras, sem números.")
+                    .font(AppFont.body(14, weight: 800))
+                    .foregroundStyle(Palette.actionDark)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    engine.chooseRandom(by: localPlayerId)
+                } label: {
+                    Label("Sortear", systemImage: "dice.fill")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 44 : 52))
+                .accessibilityHint("O jogo escolhe uma palavra e uma dica")
+                Button(action: send) {
+                    Label("Pronto", systemImage: "checkmark")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .go, height: compact ? 44 : 52))
+                .disabled(!isValid)
+            }
+        }
+        .frame(maxWidth: 560)
+        .toyCard(radius: 24, padding: compact ? 12 : 20)
+        .onAppear { focused = true }
+        .onChange(of: word) { _, _ in showsError = false }
+    }
+
+    private func field(_ title: String, text: Binding<String>) -> some View {
+        TextField(title, text: text)
+            .font(AppFont.display(compact ? 20 : 24))
+            .foregroundStyle(Palette.ink)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .padding(.horizontal, 14)
+            .frame(height: compact ? 44 : 52)
+            .background(Palette.sand, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
+    }
+
+    private func send() {
+        if engine.choose(word: word, hint: hint, by: localPlayerId) == .invalidWord {
+            showsError = true
+            SoundManager.shared.play(.blocked)
+            Haptics.play(.blocked)
+        }
+    }
+}
+
+// MARK: - Palavra, ponte e teclado
+
+/// Os tracinhos da palavra. Quem escolheu vê as letras que faltam, apagadinhas.
+private struct HangmanSlotsView: View {
+    let pattern: [String?]
+    /// A palavra inteira (só para quem escolheu).
+    let word: String?
+    let width: CGFloat
+    let compact: Bool
+
+    var body: some View {
+        let count = max(1, pattern.count)
+        let tile = min(compact ? 40 : 54, (width - CGFloat(count - 1) * 6) / CGFloat(count))
+        let letters = word.map { $0.map { String($0) } }
+        HStack(spacing: 6) {
+            ForEach(Array(pattern.enumerated()), id: \.offset) { index, slot in
+                let isLetter = slot.map { $0.first.flatMap(HangmanWord.key(of:)) != nil } ?? true
+                if !isLetter {
+                    Text(slot ?? "")
+                        .font(AppFont.displayFixed(tile * 0.7))
+                        .foregroundStyle(Palette.cream)
+                        .frame(width: tile * 0.6)
+                } else {
+                    VStack(spacing: 2) {
+                        Text(slot ?? letters?[safe: index] ?? " ")
+                            .font(AppFont.displayFixed(tile * 0.72))
+                            .foregroundStyle(slot == nil ? Palette.cream.opacity(0.4) : Palette.cream)
+                            .contentTransition(.numericText())
+                            .animation(.spring(duration: 0.3), value: slot)
+                            .frame(height: tile * 0.9)
+                        Capsule()
+                            .fill(Palette.cream)
+                            .frame(width: tile * 0.85, height: 4)
+                    }
+                    .frame(width: tile)
+                }
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Palavra")
+        .accessibilityValue(spoken)
+    }
+
+    private var spoken: String {
+        pattern.map { $0 ?? "tracinho" }.joined(separator: ", ")
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+/// As chances: uma folha por letra errada que ainda cabe. O sapo espera na última.
+private struct HangmanBridgeView: View {
+    let chances: Int
+    let misses: Int
+    let frog: FrogLook
+    /// As folhas acabaram e o sapo caiu na água.
+    let fell: Bool
+    let compact: Bool
+
+    var body: some View {
+        let size: CGFloat = compact ? 36 : 52
+        HStack(spacing: compact ? 4 : 8) {
+            ForEach(0..<chances, id: \.self) { index in
+                let sunk = index < misses
+                ZStack {
+                    Circle()
+                        .strokeBorder(Palette.cream.opacity(sunk ? 0.55 : 0), lineWidth: 2)
+                        .scaleEffect(sunk ? 1 : 0.4)
+                    PadSwatch(type: .normal)
+                        .rotationEffect(.degrees(Double((index * 47) % 360)))
+                        .scaleEffect(sunk ? 0.3 : 1)
+                        .opacity(sunk ? 0 : 1)
+                    if index == chances - 1 {
+                        FrogView(look: frog)
+                            .frame(width: size * 0.7)
+                            .offset(y: fell ? size * 0.25 : -size * 0.28)
+                            .opacity(fell ? 0.5 : 1)
+                    }
+                }
+                .frame(width: size, height: size)
+                .animation(.easeIn(duration: 0.45), value: sunk)
+            }
+        }
+        .animation(.spring(duration: 0.4), value: fell)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Folhas da ponte")
+        .accessibilityValue("\(max(0, chances - misses)) de \(chances)")
+    }
+}
+
+/// Teclado de A a Z, em 3 fileiras para cada tecla ter pelo menos 44 pt:
+/// verde se a letra estava na palavra, cinza se não.
+private struct HangmanKeyboardView: View {
+    let engine: HangmanEngine
+    let localPlayerId: String
+    let compact: Bool
+
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: compact ? 4 : 6), count: 9)
+        LazyVGrid(columns: columns, spacing: compact ? 4 : 6) {
+            ForEach(HangmanWord.alphabet, id: \.self) { key in
+                keyButton(key)
+            }
+        }
+    }
+
+    private func keyButton(_ key: String) -> some View {
+        let state = engine.wasHit(key)
+        let refusal = engine.refusal(guess: key, by: localPlayerId)
+        let fill: Color = state.map { $0 ? Palette.go : Palette.lineStrong } ?? Palette.cream
+        return Button {
+            if engine.guess(key, by: localPlayerId) == .repeated {
+                SoundManager.shared.play(.blocked)
+                Haptics.play(.blocked)
+            }
+        } label: {
+            Text(key)
+                .font(AppFont.displayFixed(compact ? 18 : 24))
+                .foregroundStyle(state == true ? Color.white : Palette.ink.opacity(state == false ? 0.45 : 1))
+                .frame(maxWidth: .infinity, minHeight: compact ? 44 : 52)
+                .background(fill, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.wood, lineWidth: 2))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(PadPressStyle())
+        // Letra repetida continua tocável, para o toque responder.
+        .disabled(refusal == .notNow)
+        .opacity(refusal == .notNow && state == nil ? 0.6 : 1)
+        .accessibilityLabel("Letra \(key)")
+        .accessibilityValue(state.map { $0 ? "tem na palavra" : "não tem" } ?? "")
+    }
+}
+
+// MARK: - Água e emblema
+
+/// Água da lagoa de dia, como nas outras arenas.
+private struct DayWater: View {
+    var body: some View {
+        RadialGradient(
+            colors: [Palette.waterLight, Palette.water, Palette.waterDeep],
+            center: UnitPoint(x: 0.5, y: 0.35),
+            startRadius: 0,
+            endRadius: 700
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+/// Figura do jogo na lista: folha com uma palavra pela metade.
+struct HangmanEmblem: View {
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle().fill(Palette.water)
+                PadSwatch(type: .normal)
+                    .frame(width: side * 0.86, height: side * 0.86)
+                Text("A_A")
+                    .font(AppFont.displayFixed(side * 0.3))
+                    .foregroundStyle(Palette.ink)
+                    .offset(y: side * 0.02)
+            }
+            .frame(width: side, height: side)
+            .clipShape(Circle())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Placar
+
+private struct HangmanHUDView: View {
+    let engine: HangmanEngine
+    let localPlayerId: String
+    let onExit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onExit) {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 48, height: 48)
+                    .background(Palette.cream.opacity(0.92), in: Circle())
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Menu da partida")
+
+            ForEach(engine.players) { player in
+                HangmanScoreCard(
+                    player: player,
+                    isLocal: player.id == localPlayerId,
+                    isChooser: player.id == engine.chooserId,
+                    isTurn: player.id == engine.turnId
+                )
+            }
+            Spacer(minLength: 0)
+            badge("\(engine.round) de \(engine.roundCount)", icon: "textformat.abc")
+                .accessibilityLabel("Rodada \(engine.round) de \(engine.roundCount)")
+            if showsClock {
+                badge("\(engine.secondsLeft)", icon: "timer")
+                    .accessibilityLabel("Faltam \(engine.secondsLeft) segundos")
+            }
+        }
+    }
+
+    private var showsClock: Bool {
+        guard engine.phase == .playing else { return false }
+        switch engine.stage {
+        case .choosing: return engine.chooserId != nil
+        case .guessing: return engine.hasTurnClock
+        case .reveal: return false
+        }
+    }
+
+    private func badge(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(AppFont.bodyFixed(15, weight: 800))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+    }
+}
+
+private struct HangmanScoreCard: View {
+    let player: PlayerState
+    let isLocal: Bool
+    let isChooser: Bool
+    let isTurn: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if isChooser {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                } else {
+                    FrogView(look: player.look, showsBelly: false)
+                }
+            }
+            .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(isLocal ? "\(player.name) (você)" : player.name)
+                    .font(AppFont.bodyFixed(13, weight: 800))
+                    .foregroundStyle(Palette.ink.opacity(0.8))
+                    .lineLimit(1)
+                Text("\(player.score)")
+                    .font(AppFont.displayFixed(20))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: player.score)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 52, alignment: .leading)
+        .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(isTurn ? Palette.gold : Color(hex: player.colorHex), lineWidth: isTurn ? 5 : 3)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(player.name), \(player.score) \(player.score == 1 ? "ponto" : "pontos")"
+                + (isChooser ? ", escolheu a palavra" : "") + (isTurn ? ", é a vez dele" : "")
+        )
+    }
+}
+
+#Preview(traits: .landscapeLeft) {
+    HangmanArenaView(
+        engine: HangmanEngine(players: [PlayerState(id: "local", name: "Lucas", colorHex: FrogColor.esmeralda.hex)]),
+        localPlayerId: "local",
+        onExit: {}
+    )
+    .environment(MultipeerManager())
+}

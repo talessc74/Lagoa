@@ -30,6 +30,48 @@ struct PlayerState: Identifiable, Codable, Equatable {
     var position: CGPoint = .zero
     var isJumping: Bool = false
     var isInWater: Bool = false
+    /// Lacinho ou gravata. Opcional para conversar com aparelhos que estão com uma
+    /// versão anterior do app.
+    var accessory: FrogAccessory?
+
+    var look: FrogLook { FrogLook(colorHex: colorHex, accessory: accessory) }
+
+    /// Só quem é o jogador, sem pontos nem posição: para começar uma partida do zero.
+    var identity: PlayerState {
+        PlayerState(id: id, name: name, colorHex: colorHex, accessory: accessory)
+    }
+}
+
+/// Enfeite que o jogador põe no sapo; `nil` é o sapo sem enfeite.
+enum FrogAccessory: String, CaseIterable, Codable, Identifiable {
+    /// Lacinho na cabeça.
+    case bow
+    /// Gravata borboleta.
+    case bowTie
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .bow: return "Menina"
+        case .bowTie: return "Menino"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .bow: return "lacinho"
+        case .bowTie: return "gravatinha"
+        }
+    }
+}
+
+/// A aparência de um sapo: cor e enfeite.
+struct FrogLook: Equatable {
+    static let standard = FrogLook(colorHex: FrogColor.esmeralda.hex)
+
+    var colorHex: String
+    var accessory: FrogAccessory?
 }
 
 /// Cores de sapo que o jogador pode escolher no lobby.
@@ -87,6 +129,7 @@ enum PadType: String, Codable {
 /// Pega-pega: um jogador é o jacaré, os outros são sapos; os papéis giram.
 /// Vaga-lume: esconde-esconde, um se esconde e os outros procuram pelo brilho.
 /// Libélulas: Pesca de Libélulas, todos lançando a língua ao mesmo tempo.
+/// Forca: Forca da Lagoa, um escolhe a palavra e os outros chutam as letras.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
@@ -98,6 +141,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
     case tag
     case hideSeek
     case dragonfly
+    case hangman
 
     var id: String { rawValue }
 
@@ -113,6 +157,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .tag: return "Pega-pega"
         case .hideSeek: return "Vaga-lume"
         case .dragonfly: return "Libélulas"
+        case .hangman: return "Forca"
         }
     }
 }
@@ -289,7 +334,7 @@ enum NetworkPacket: Codable, Equatable {
     /// Host → clientes: uma rodada nova vai começar.
     case startGame
     /// Cliente → host, logo ao entrar: quem é este jogador.
-    case hello(playerId: String, colorHex: String)
+    case hello(playerId: String, colorHex: String, accessory: FrogAccessory? = nil)
     /// Host → um cliente: a Batalha dos Sapos do jeito que esse aparelho pode ver.
     case battleState(BattleSnapshot)
     /// Cliente → host: esconder os sapinhos ou pular numa folha.
@@ -324,6 +369,10 @@ enum NetworkPacket: Codable, Equatable {
     case dragonflyState(DragonflySnapshot)
     /// Cliente → host: "meu sapinho quer lançar a língua até aqui".
     case dragonflyTongue(playerId: String, target: CGPoint)
+    /// Host → um cliente: a Forca do jeito que esse aparelho pode ver.
+    case hangmanState(HangmanSnapshot)
+    /// Cliente → host: escolher a palavra ou chutar uma letra.
+    case hangmanMove(playerId: String, move: HangmanMove)
     /// Host → clientes: o jogo da sala, a lista de próximos e a votação.
     case roomState(RoomState)
     /// Cliente → host: escolher um jogo, mexer na lista ou votar.
@@ -353,14 +402,14 @@ extension NetworkPacket {
     func isAccepted(localIsHost: Bool, senderIsHost: Bool) -> Bool {
         if localIsHost {
             switch self {
-            case .chat, .chatSignal, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return true
-            case .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return false
+            case .chat, .chatSignal, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove: return true
+            case .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .hangmanState: return false
             }
         }
         guard senderIsHost else { return false }
         switch self {
-        case .chat, .chatSignal, .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue: return false
+        case .chat, .chatSignal, .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .hangmanState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove: return false
         }
     }
 

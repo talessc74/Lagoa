@@ -101,6 +101,7 @@ private struct PondSnapshot: Sendable {
     let effects: [PondEffect]
     let jumpProgress: [String: Double]
     let localReach: CGFloat
+    let localId: String
     let effectLifetime: TimeInterval
     /// Sapos que saíram de uma flor-de-lótus: o arco do pulo é mais alto.
     let elasticJumpers: Set<String>
@@ -111,6 +112,7 @@ private struct PondSnapshot: Sendable {
     init(engine: GameEngine, localPlayerId: String) {
         clock = engine.clock
         phase = engine.phase
+        localId = localPlayerId
         pads = engine.pads
         players = engine.players
         padBirth = engine.padBirth
@@ -147,7 +149,10 @@ private struct PondSnapshot: Sendable {
         } else {
             head.y -= size * 0.55 + jump(of: playerId, layout: layout).height
         }
-        return FrogAnchor(head: head, height: size)
+        // O seu sapo tem "você" escrito em cima: o balão fica acima da palavra.
+        let labelRoom = playerId == localId && players.count > 1 && !player.isInWater ? size * 0.3 : 0
+        head.y -= labelRoom
+        return FrogAnchor(head: head, height: size + labelRoom)
     }
 }
 
@@ -421,7 +426,7 @@ private struct PondRenderer {
         let tint = Color(hex: player.colorHex)
 
         if player.isInWater {
-            drawSubmergedFrog(at: ground, size: size, tint: tint, in: &context)
+            drawSubmergedFrog(at: ground, size: size, look: player.look, in: &context)
             return
         }
 
@@ -467,19 +472,30 @@ private struct PondRenderer {
             frog.fill(circle(CGPoint(x: x, y: size * 0.05), size * 0.05), with: .color(Palette.cheek.opacity(0.7)))
         }
 
+        switch player.accessory {
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: -size * 0.42, y: -size * 0.54), width: size * 0.3, in: frog)
+        case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 0, y: size * 0.2), width: size * 0.36, in: frog)
+        case nil: break
+        }
+
         if player.id == localPlayerId, engine.players.count > 1 {
             frog.draw(Text("você").font(AppFont.displayFixed(max(11, size * 0.22))).foregroundColor(.white),
                       at: CGPoint(x: 0, y: -size * 0.68))
         }
     }
 
-    private func drawSubmergedFrog(at point: CGPoint, size: CGFloat, tint: Color, in context: inout GraphicsContext) {
+    private func drawSubmergedFrog(at point: CGPoint, size: CGFloat, look: FrogLook, in context: inout GraphicsContext) {
+        let tint = Color(hex: look.colorHex)
         let bob = CGFloat(sin(time * 6)) * size * 0.03
         for x in [-size * 0.18, size * 0.18] {
             let eye = CGPoint(x: point.x + x, y: point.y + bob)
             context.fill(circle(eye, size * 0.13), with: .color(tint))
             context.fill(circle(eye, size * 0.07), with: .color(.white))
             context.fill(circle(CGPoint(x: eye.x, y: eye.y + size * 0.01), size * 0.035), with: .color(Palette.ink))
+        }
+        // Só a cabeça fica fora da água: o lacinho aparece, a gravata não.
+        if look.accessory == .bow {
+            AccessoryDrawing.draw(.bow, at: CGPoint(x: point.x - size * 0.3, y: point.y + bob - size * 0.16), width: size * 0.24, in: context)
         }
     }
 

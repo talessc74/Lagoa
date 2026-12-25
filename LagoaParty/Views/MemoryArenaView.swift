@@ -16,7 +16,8 @@ struct MemoryArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 board
                     .padding(12)
                     .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
@@ -259,7 +260,7 @@ struct MemoryBoardView: View {
                 }
 
                 if let player = engine.currentPlayer {
-                    HoppingFrog(colorHex: player.colorHex, hopSerial: engine.hop?.serial ?? 0, size: layout.padSize * 0.6)
+                    HoppingFrog(look: player.look, hopSerial: engine.hop?.serial ?? 0, size: layout.padSize * 0.6)
                         .position(frogPosition(in: layout))
                         .animation(.easeInOut(duration: MemoryEngine.hopDuration), value: frogPosition(in: layout))
                         .id(player.id)
@@ -268,7 +269,7 @@ struct MemoryBoardView: View {
                 }
 
                 // Só o sapinho da vez está no tabuleiro; os outros falam do canto.
-                ReactionLayer(corner: .topLeading, follow: .easeInOut(duration: MemoryEngine.hopDuration)) { id in
+                ReactionLayer(corner: .topTrailing, follow: .easeInOut(duration: MemoryEngine.hopDuration)) { id in
                     guard id == engine.currentPlayerId else { return nil }
                     let spot = frogPosition(in: layout)
                     let size = layout.padSize * 0.6
@@ -410,7 +411,7 @@ struct MemoryPadView: View {
 
 /// Sapinho que dá um pulinho em arco a cada `hopSerial` novo.
 struct HoppingFrog: View {
-    let colorHex: String
+    let look: FrogLook
     let hopSerial: Int
     let size: CGFloat
 
@@ -420,7 +421,7 @@ struct HoppingFrog: View {
     }
 
     var body: some View {
-        FrogView(colorHex: colorHex)
+        FrogView(look: look)
             .frame(width: size)
             .shadow(color: Palette.ink.opacity(0.35), radius: 0, y: 3)
             .keyframeAnimator(initialValue: Pose(), trigger: hopSerial) { content, pose in
@@ -516,7 +517,7 @@ private struct PairsCard: View {
     var body: some View {
         let tint = Color(hex: player.colorHex)
         HStack(spacing: 8) {
-            FrogView(colorHex: player.colorHex, showsBelly: false)
+            FrogView(look: player.look, showsBelly: false)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal ? "\(player.name) (você)" : player.name)

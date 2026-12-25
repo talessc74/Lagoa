@@ -15,7 +15,8 @@ struct HideSeekArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
+            HStack(alignment: .top, spacing: 0) {
                 pond
                     .padding(12)
                     .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
@@ -240,7 +241,7 @@ struct HideSeekPondView: View {
                 ForEach(engine.players) { player in
                     if let frog = engine.frogs[player.id] {
                         let spot = position(of: player.id, frog: frog, layout: layout)
-                        HoppingFrog(colorHex: player.colorHex, hopSerial: frog.hopSerial, size: layout.padSize * 0.55)
+                        HoppingFrog(look: player.look, hopSerial: frog.hopSerial, size: layout.padSize * 0.55)
                             .position(spot)
                             .animation(.easeInOut(duration: HideSeekEngine.hopDuration), value: spot)
                             .allowsHitTesting(false)
@@ -557,7 +558,7 @@ private struct HideSeekScoreCard: View {
                 if isHider {
                     FireflyView()
                 } else {
-                    FrogView(colorHex: player.colorHex, showsBelly: false)
+                    FrogView(look: player.look, showsBelly: false)
                 }
             }
             .frame(width: 30, height: 30)

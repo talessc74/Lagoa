@@ -42,7 +42,7 @@ struct ChatRowView: View {
     private var speech: some View {
         HStack(alignment: .bottom, spacing: 4) {
             if !row.isMine {
-                FrogView(colorHex: message.senderColorHex, showsBelly: false)
+                FrogView(look: multipeer.look(of: message), showsBelly: false)
                     .frame(width: Self.avatar)
                     .opacity(row.endsRun ? 1 : 0)
             }
@@ -125,7 +125,7 @@ struct ChatRowView: View {
                     caption("Visto")
                     ForEach(viewers, id: \.self) { id in
                         if let player = multipeer.roster.first(where: { $0.id == id }) {
-                            FrogView(colorHex: player.colorHex, showsBelly: false).frame(width: 18)
+                            FrogView(look: player.look, showsBelly: false).frame(width: 18)
                         }
                     }
                 }
@@ -257,7 +257,7 @@ struct TypingRow: View {
         let players = multipeer.roster.filter { multipeer.typingPlayers.contains($0.id) }
         if !players.isEmpty {
             HStack(alignment: .bottom, spacing: 4) {
-                ForEach(players) { FrogView(colorHex: $0.colorHex, showsBelly: false).frame(width: 26) }
+                ForEach(players) { FrogView(look: $0.look, showsBelly: false).frame(width: 26) }
                 dots
                     .padding(.horizontal, 14)
                     .frame(height: 34)

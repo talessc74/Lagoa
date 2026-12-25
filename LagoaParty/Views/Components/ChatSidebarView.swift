@@ -167,7 +167,7 @@ struct ChatSidebarView: View {
                 inputFocused = false
                 showsStickers.toggle()
             } label: {
-                FrogView(colorHex: multipeer.localColorHex, showsBelly: false)
+                FrogView(look: multipeer.localPlayer.look, showsBelly: false)
                     .frame(width: 28)
                     .frame(width: 44, height: 44)
                     .background(showsStickers ? Palette.lineStrong : .white, in: Circle())

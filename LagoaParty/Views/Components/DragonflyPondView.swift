@@ -187,7 +187,7 @@ private struct DragonflyScene: Sendable {
         // A boca do desenho fica em (50, 56) na caixa do sapo.
         frog.translateBy(x: mouth.x - size * 0.5, y: mouth.y - size * 0.56)
         frog.scaleBy(x: size / 100, y: size / 100)
-        FrogDrawing.draw(in: &frog, tint: Color(hex: player.colorHex), showsBelly: true)
+        FrogDrawing.draw(in: &frog, look: player.look, showsBelly: true)
         if tongues.contains(where: { $0.playerId == player.id }) {
             frog.fill(Path(ellipseIn: CGRect(x: 38, y: 47, width: 24, height: 18)), with: .color(Palette.ink))
         }

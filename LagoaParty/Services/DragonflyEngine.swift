@@ -106,10 +106,9 @@ final class DragonflyEngine: Identifiable {
     func start() {
         guard !isMirror else { return }
         players = players.enumerated().map { index, player in
-            PlayerState(
-                id: player.id, name: player.name, colorHex: player.colorHex,
-                position: DragonflyField.seat(index, of: players.count)
-            )
+            var seated = player.identity
+            seated.position = DragonflyField.seat(index, of: players.count)
+            return seated
         }
         stats = Dictionary(uniqueKeysWithValues: players.map { ($0.id, DragonflyStats()) })
         dragonflies = []

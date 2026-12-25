@@ -5,6 +5,8 @@ import SwiftUI
 struct NextGamesStrip: View {
     @Environment(MatchController.self) private var match
     let compact: Bool
+    /// Na sala do iPhone o chat ocupa parte da largura: com jogos na lista, os botões ficam só com o ícone.
+    var isNarrow = false
     let onAdd: () -> Void
 
     var body: some View {
@@ -16,8 +18,9 @@ struct NextGamesStrip: View {
                     .monospacedDigit()
                     .fixedSize()
                 games(room)
-                button("Somar jogo", icon: "plus", action: onAdd)
-                button("Votação", icon: "hand.raised.fill") { match.ask(.openVote) }
+                let iconOnly = isNarrow && !room.queue.isEmpty
+                button("Somar jogo", icon: "plus", iconOnly: iconOnly, action: onAdd)
+                button("Votação", icon: "hand.raised.fill", iconOnly: iconOnly) { match.ask(.openVote) }
                     // Fechou a partida e os outros ainda jogam: a votação espera.
                     .disabled(match.canRejoin)
                     .opacity(match.canRejoin ? 0.45 : 1)
@@ -40,32 +43,51 @@ struct NextGamesStrip: View {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(room.queue) { game in
-                        chip(game)
+            // Com nome, se couber; senão, só o desenho; em último caso, a lista rola.
+            ViewThatFits(in: .horizontal) {
+                chips(room.queue, showsName: true)
+                chips(room.queue, showsName: false)
+                ScrollView(.horizontal) {
+                    chips(room.queue, showsName: false).padding(.trailing, 24)
+                }
+                .scrollIndicators(.hidden)
+                // A borda some aos poucos: é o sinal de que há mais jogos para o lado.
+                .mask {
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 24)
                     }
                 }
             }
-            .scrollIndicators(.hidden)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private func chips(_ games: [GameMode], showsName: Bool) -> some View {
+        HStack(spacing: 8) {
+            ForEach(games) { game in
+                chip(game, showsName: showsName)
+            }
+        }
+    }
+
     /// Tocar tira o jogo da lista.
-    private func chip(_ game: GameMode) -> some View {
+    private func chip(_ game: GameMode, showsName: Bool) -> some View {
         Button {
             match.ask(.dequeue(game))
         } label: {
             HStack(spacing: 6) {
                 GameEmblemView(emblem: game.info.emblem).frame(width: 28, height: 28)
-                Text(game.title).font(AppFont.body(15, weight: 800)).lineLimit(1)
+                if showsName {
+                    Text(game.title).font(AppFont.body(15, weight: 800)).lineLimit(1).fixedSize()
+                }
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .heavy))
                     .foregroundStyle(Palette.inkSoft)
             }
             .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, showsName ? 12 : 8)
             .frame(minHeight: 44)
             .background(.white, in: Capsule())
             .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 3))
@@ -76,20 +98,38 @@ struct NextGamesStrip: View {
         .accessibilityHint("Tira da lista de próximos")
     }
 
-    private func button(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func button(_ title: String, icon: String, iconOnly: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(AppFont.body(compact ? 14 : 16, weight: 800))
-                .lineLimit(1)
-                .foregroundStyle(Palette.actionDark)
-                .padding(.horizontal, compact ? 10 : 14)
-                .frame(minHeight: 44)
-                .background(.white, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.action, lineWidth: 3))
-                .contentShape(Capsule())
+            Group {
+                if iconOnly {
+                    Image(systemName: icon)
+                } else {
+                    Label(title, systemImage: icon)
+                }
+            }
+            .font(AppFont.body(compact ? 14 : 16, weight: 800))
+            .lineLimit(1)
+            .foregroundStyle(Palette.actionDark)
+            .padding(.horizontal, compact ? 10 : 14)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(.white, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.action, lineWidth: 3))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .accessibilityLabel(title)
+    }
+}
+
+/// Recado do fim de partida. Com a contagem da lista correndo, ninguém espera o anfitrião.
+struct NextMatchNote: View {
+    /// Opcional: no treino e nas prévias pode não haver sala.
+    @Environment(MatchController.self) private var match: MatchController?
+    let text: String
+
+    var body: some View {
+        Text(match?.room?.secondsToNext == nil ? text : "O próximo jogo da lista já vai começar!")
     }
 }
 

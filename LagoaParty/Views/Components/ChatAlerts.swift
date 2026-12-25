@@ -2,13 +2,14 @@ import SwiftUI
 
 /// Aviso de mensagem nova, para quem está com a conversa fechada.
 struct ChatToast: View {
+    @Environment(MultipeerManager.self) private var multipeer
     let message: ChatMessage
     let onOpen: () -> Void
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
-                FrogView(colorHex: message.senderColorHex, showsBelly: false).frame(width: 30)
+                FrogView(look: multipeer.look(of: message), showsBelly: false).frame(width: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(message.senderName)
                         .font(AppFont.bodyFixed(12, weight: 800))

@@ -13,10 +13,10 @@ struct BattlePondView: View {
             case target
             /// Folha onde não dá para esconder (encostada num sapinho).
             case blocked
-            case hiddenFrog(colorHex: String)
-            case result(ShotResult, frogHex: String?)
+            case hiddenFrog(FrogLook)
+            case result(ShotResult, frog: FrogLook)
             /// Fim da partida: sapinho que ninguém achou.
-            case revealedFrog(colorHex: String)
+            case revealedFrog(FrogLook)
         }
 
         var content: Content
@@ -136,9 +136,9 @@ private struct BattleCellView: View {
                 PadSwatch(type: .normal)
                     .padding(size * 0.08)
                     .opacity(0.4)
-            case .hiddenFrog(let hex):
+            case .hiddenFrog(let look):
                 PadSwatch(type: .normal).padding(size * 0.08)
-                FrogView(colorHex: hex, showsBelly: false).padding(size * 0.16)
+                FrogView(look: look, showsBelly: false).padding(size * 0.16)
             case .result(.splash, _):
                 SplashMark()
                     .padding(size * 0.12)
@@ -149,15 +149,15 @@ private struct BattleCellView: View {
                     .padding(size * 0.08)
                     .rotationEffect(.degrees(wobble ? 0 : -14))
                     .overlay(RippleMark().padding(size * 0.04))
-            case .result(.frog, let hex):
+            case .result(.frog, let look):
                 PadSwatch(type: .golden).padding(size * 0.06)
-                SurprisedFrog(colorHex: hex ?? FrogColor.esmeralda.hex)
+                SurprisedFrog(look: look)
                     .padding(size * 0.12)
                     .scaleEffect(pop ? 1 : 0.2)
                     .offset(y: pop ? 0 : size * 0.2)
-            case .revealedFrog(let hex):
+            case .revealedFrog(let look):
                 PadSwatch(type: .normal).padding(size * 0.08).opacity(0.7)
-                FrogView(colorHex: hex, showsBelly: false).padding(size * 0.18).opacity(0.75)
+                FrogView(look: look, showsBelly: false).padding(size * 0.18).opacity(0.75)
             }
         }
         .onAppear { settle(animated: cell.isFresh) }
@@ -220,16 +220,16 @@ private struct RippleMark: View {
 
 /// Sapinho achado: olhos arregalados, boca em "O" e um "!" em cima.
 struct SurprisedFrog: View {
-    let colorHex: String
+    let look: FrogLook
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack {
-                FrogView(colorHex: colorHex, showsBelly: false)
+                FrogView(look: look, showsBelly: false)
                 // Boca em "O" por cima do sorriso.
                 Ellipse()
-                    .fill(Color(hex: colorHex))
+                    .fill(Color(hex: look.colorHex))
                     .frame(width: w * 0.34, height: w * 0.16)
                     .offset(y: w * 0.11)
                 Ellipse()
