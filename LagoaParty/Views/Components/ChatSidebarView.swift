@@ -153,6 +153,12 @@ struct ChatSidebarView: View {
                     }
                     ForEach(rows.suffix(shownCount)) { row in
                         ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
+                            // Com o teclado aberto, o toque no balão só fecha o teclado.
+                            if inputFocused {
+                                inputFocused = false
+                                pickingId = nil
+                                return
+                            }
                             guard multipeer.isChatAllowed else { return }
                             pickingId = pickingId == row.id ? nil : row.id
                         }
