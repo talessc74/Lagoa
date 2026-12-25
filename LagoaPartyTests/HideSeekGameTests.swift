@@ -82,10 +82,59 @@ struct HideSeekGameTests {
         #expect(game.searched == [4, 5, 6])
         hop(game, 7, by: "b")
         #expect(game.stage == .reveal)
-        #expect(game.player("b")?.score == 1 && game.player("a")?.score == 0)
+        #expect(game.player("b")?.score == 7 && game.player("a")?.score == 0)
+        #expect(game.lastResult?.hops == 4 && game.lastResult?.points == 7)
         #expect(game.finds == ["b": 1])
         #expect(game.lastResult?.finderId == "b" && game.lastResult?.leaf == 7)
         #expect(game.hiddenLeaf(for: "b") == 7)
+    }
+
+    // MARK: Pontos por saltos
+
+    @Test func menosSaltosValemMais() {
+        #expect((1...12).map(HideSeekScoring.find) == [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1])
+    }
+
+    /// Mesmo esconderijo: quem vai direto ganha mais do que quem fica dando voltas.
+    @Test func caminhoDiretoGanhaMaisQueDarVoltas() {
+        func score(_ path: [Int]) -> Int? {
+            let game = engine()
+            game.tap(5, by: "a")
+            for leaf in path { hop(game, leaf, by: "b") }
+            return game.player("b")?.score
+        }
+        #expect(score([4, 5]) == 9)
+        #expect(score([0, 4, 8, 4, 0, 5]) == 5)
+    }
+
+    @Test func premioNaTelaEOQueARodadaDa() {
+        let game = engine()
+        game.tap(5, by: "a")
+        #expect(game.hops(of: "b") == 0 && game.prize(for: "b") == 10)
+        hop(game, 4, by: "b")
+        #expect(game.hops(of: "b") == 1 && game.prize(for: "b") == 9)
+        // No ar, o salto já conta e o prêmio não muda até pousar.
+        game.tap(5, by: "b")
+        #expect(game.hops(of: "b") == 2 && game.prize(for: "b") == 9)
+        game.advance(by: HideSeekEngine.hopDuration + 0.01)
+        #expect(game.player("b")?.score == 9)
+    }
+
+    @Test func saltosRecomecamNaRodadaSeguinteEToqueRecusadoNaoConta() {
+        let game = engine(["a", "b", "c"])
+        game.tap(4, by: "a")
+        #expect(game.tap(7, by: "b") == .tooFar)
+        #expect(game.hops(of: "b") == 0)
+        hop(game, 0, 4, by: "b")
+        finishReveal(game)
+        #expect(game.hiderId == "b" && game.hops(of: "c") == 0 && game.prize(for: "a") == 10)
+    }
+
+    /// Host com a versão anterior do app não manda os saltos e dava 1 ponto.
+    @Test func resultadoDeVersaoAntigaAindaAbre() throws {
+        let old = Data(#"{"serial":1,"hiderId":"a","finderId":"b","leaf":5}"#.utf8)
+        let result = try JSONDecoder().decode(HideSeekResult.self, from: old)
+        #expect(result.hops == nil && result.points == 1)
     }
 
     @Test func quemPousaPrimeiroGanhaMesmoNoMesmoQuadro() {
@@ -106,8 +155,9 @@ struct HideSeekGameTests {
         game.tap(7, by: "a")
         game.advance(by: HideSeekEngine.seekTime + 0.1)
         #expect(game.stage == .reveal)
-        #expect(game.player("a")?.score == 1)
-        #expect(game.lastResult?.finderId == nil)
+        #expect(game.player("a")?.score == HideSeekScoring.escape)
+        #expect(game.lastResult?.finderId == nil && game.lastResult?.hops == nil)
+        #expect(game.lastResult?.points == HideSeekScoring.escape)
         #expect(game.finds.isEmpty)
     }
 
@@ -130,7 +180,7 @@ struct HideSeekGameTests {
         }
         #expect(hiders == ["a", "b", "c"])
         #expect(game.phase == .finished)
-        #expect(game.players.map(\.score) == [1, 1, 1])
+        #expect(game.players.map(\.score) == [5, 5, 5])
         game.start()
         #expect(game.hiderId == "b")
         #expect(game.players.allSatisfy { $0.score == 0 })
@@ -323,5 +373,6 @@ struct HideSeekGameTests {
         #expect(glows == [2, 3, 4])
         #expect(HideSeekPreview.foundAt >= HideSeekPreview.start(of: 2))
         #expect(HideSeekPreview.foundAt < HideSeekPreview.duration)
+        #expect(HideSeekPreview.points == 7)
     }
 }

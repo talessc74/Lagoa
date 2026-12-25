@@ -21,8 +21,8 @@ enum HideSeekTapOutcome: Equatable {
 ///
 /// Um jogador é o vaga-lume e escolhe uma folha. Os sapos pulam ao mesmo tempo,
 /// de folha em folha, e cada um vê um brilho mais forte quanto mais perto está.
-/// Quem pousar primeiro na folha certa ganha 1 ponto; se o tempo acabar, o ponto
-/// é do vaga-lume. Depois, a vez de se esconder passa para o próximo.
+/// Quem pousar primeiro na folha certa ganha a rodada, com mais pontos quanto menos
+/// saltos deu; se o tempo acabar, quem pontua é o vaga-lume. Depois, a vez de se esconder passa para o próximo.
 /// Com um jogador só, quem esconde é o computador.
 ///
 /// Roda em modo autoridade (host ou treino) ou espelho (cliente). O espelho de
@@ -115,6 +115,15 @@ final class HideSeekEngine: Identifiable {
         return HideSeekGlow(distance: board.distance(from: leaf, to: secretLeaf))
     }
 
+    /// Saltos que este sapo já deu na rodada, contando o que está no ar.
+    func hops(of playerId: String) -> Int { frogs[playerId]?.hopSerial ?? 0 }
+
+    /// Pontos se este sapo achar o vaga-lume no salto que está no ar ou no próximo.
+    func prize(for playerId: String) -> Int {
+        let isHopping = frogs[playerId]?.hopTo != nil
+        return HideSeekScoring.find(hops: hops(of: playerId) + (isHopping ? 0 : 1))
+    }
+
     /// Por que este jogador não pode tocar nesta folha agora (`nil`: pode).
     func refusal(_ leaf: Int, by playerId: String) -> HideSeekTapOutcome? {
         guard phase == .playing, board.contains(leaf) else { return .notNow }
@@ -199,12 +208,16 @@ final class HideSeekEngine: Identifiable {
 
     private func endRound(finderId: String?) {
         guard let secretLeaf else { return }
+        nextSerial += 1
+        let result = HideSeekResult(
+            serial: nextSerial, hiderId: hiderId, finderId: finderId, leaf: secretLeaf,
+            hops: finderId.map(hops)
+        )
         if let winner = finderId ?? hiderId, let index = players.firstIndex(where: { $0.id == winner }) {
-            players[index].score += 1
+            players[index].score += result.points
         }
         if let finderId { finds[finderId, default: 0] += 1 }
-        nextSerial += 1
-        lastResult = HideSeekResult(serial: nextSerial, hiderId: hiderId, finderId: finderId, leaf: secretLeaf)
+        lastResult = result
         previousLeaf = secretLeaf
         hopEnds = [:]
         for id in frogs.keys { frogs[id]?.hopTo = nil }
