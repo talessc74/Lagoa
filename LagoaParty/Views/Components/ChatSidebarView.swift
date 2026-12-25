@@ -13,7 +13,12 @@ struct ChatSidebarView: View {
     @State private var showsStickers = false
     /// Balão com a escolha de reação aberta.
     @State private var pickingId: UUID?
+    /// Quantas mensagens a lista mostra. As mais antigas entram pelo botão do topo.
+    @State private var shownCount = Self.page
+    @State private var feedHeight: CGFloat = 0
     @FocusState private var inputFocused: Bool
+
+    private static let page = 60
 
     static let quickReplies = ["Boa!", "Vem cá!", "Cuidado!", "Uau!"]
 
@@ -132,13 +137,19 @@ struct ChatSidebarView: View {
             ScrollView {
                 let rows = ChatLayout.rows(for: multipeer.messages, localPlayerId: multipeer.localPlayerId)
                 let lastMine = rows.last { $0.isMine && $0.message.reaction == nil }?.id
+                // Sem LazyVStack: ela estima a altura das linhas, e a lista parava antes do fim.
                 VStack(alignment: .leading, spacing: 0) {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(rows) { row in
-                            ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
-                                guard multipeer.isChatAllowed else { return }
-                                pickingId = pickingId == row.id ? nil : row.id
-                            }
+                    if rows.count > shownCount {
+                        Button("Ver mensagens antigas") { shownCount += Self.page }
+                            .font(AppFont.body(13, weight: 800, relativeTo: .caption))
+                            .foregroundStyle(Palette.inkMid)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .buttonStyle(.plain)
+                    }
+                    ForEach(rows.suffix(shownCount)) { row in
+                        ChatRowView(row: row, showsDelivery: row.id == lastMine, isPicking: row.id == pickingId) {
+                            guard multipeer.isChatAllowed else { return }
+                            pickingId = pickingId == row.id ? nil : row.id
                         }
                     }
                     TypingRow()
@@ -161,9 +172,10 @@ struct ChatSidebarView: View {
             .padding(3)
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.line, lineWidth: 3))
-            // Mensagem nova, alguém escrevendo ou teclado abrindo: desce até o fim. As linhas
-            // de cima têm altura estimada até aparecerem, então confere de novo depois.
-            .task(id: FeedMoment(lastId: multipeer.messages.last?.id, isTyping: !multipeer.typingPlayers.isEmpty, isWriting: inputFocused)) {
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { feedHeight = $0 }
+            // Mensagem nova, alguém escrevendo ou lista mudando de altura (o teclado abre aos
+            // poucos): desce até o fim, e confere de novo quando a animação acaba.
+            .task(id: FeedMoment(lastId: multipeer.messages.last?.id, isTyping: !multipeer.typingPlayers.isEmpty, height: feedHeight)) {
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
                 try? await Task.sleep(for: .seconds(0.4))
                 if !Task.isCancelled { proxy.scrollTo(Self.feedEnd, anchor: .bottom) }
@@ -177,7 +189,7 @@ struct ChatSidebarView: View {
     private struct FeedMoment: Equatable {
         let lastId: UUID?
         let isTyping: Bool
-        let isWriting: Bool
+        let height: CGFloat
     }
 
     private var quickChat: some View { QuickTalkPanel() }
@@ -189,7 +201,7 @@ struct ChatSidebarView: View {
             } else {
                 stickerButton
             }
-            TextField("Escreva…", text: $draft)
+            TextField("Escreva", text: $draft)
                 .font(AppFont.body(15, weight: 600))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 12)
