@@ -339,7 +339,7 @@ struct LobbyView: View {
             onAction: { action, game in
                 matchMode = game
                 switch action {
-                case .play, .chooseForRoom:
+                case .play, .chooseForRoom, .addToQueue:
                     startPractice(of: game)
                 case .createRoom:
                     multipeer.startHosting(name: playerName, colorHex: frogColor.hex)
