@@ -182,14 +182,22 @@ struct QuickTalkPanel: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            // Painel estreito: a fileira rola de lado em vez de encolher os botões.
-            // O lápis fica fora da rolagem, sempre à vista.
-            HStack(spacing: 4) {
-                ViewThatFits(in: .horizontal) {
-                    emojis
-                    ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+            if verticalSizeClass == .compact {
+                // iPhone deitado: uma fileira só, que rola de lado se não couber.
+                // O lápis fica fora da rolagem, sempre à vista.
+                HStack(spacing: 4) {
+                    ViewThatFits(in: .horizontal) {
+                        emojis
+                        ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+                    }
+                    editButton
                 }
-                editButton
+            } else {
+                // iPad: há altura, então quebra em duas linhas e nenhum emoji fica cortado.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+                    ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0) }
+                    editButton
+                }
             }
             if verticalSizeClass == .compact {
                 // iPhone deitado: uma fileira só, para a conversa não perder altura.
@@ -311,7 +319,9 @@ struct ReactionLayer: View {
             let side = BubblePlacement.side(forHeight: geo.size.height)
             let spots = multipeer.reactions.map { (message: $0, anchor: $0.senderId.flatMap(anchor)) }
             ZStack {
-                ForEach(spots.filter { $0.anchor != nil }, id: \.message.id) { spot in
+                // Um balão por sapo: trocar de emoji muda o desenho no mesmo lugar,
+                // sem o antigo e o novo aparecerem sobrepostos.
+                ForEach(spots.filter { $0.anchor != nil }, id: \.message.senderId) { spot in
                     if let anchor = spot.anchor {
                         bubble(spot.message, over: anchor, side: side, in: geo.size)
                     }
