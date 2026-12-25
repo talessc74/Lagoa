@@ -443,7 +443,7 @@ private struct PondRenderer {
         }
 
         switch player.accessory {
-        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 0, y: -size * 0.46), width: size * 0.4, in: frog)
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: -size * 0.33, y: -size * 0.45), width: size * 0.4, in: frog)
         case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 0, y: size * 0.2), width: size * 0.36, in: frog)
         case nil: break
         }
@@ -465,7 +465,7 @@ private struct PondRenderer {
         }
         // Só a cabeça fica fora da água: o lacinho aparece, a gravata não.
         if look.accessory == .bow {
-            AccessoryDrawing.draw(.bow, at: CGPoint(x: point.x, y: point.y + bob - size * 0.14), width: size * 0.32, in: context)
+            AccessoryDrawing.draw(.bow, at: CGPoint(x: point.x - size * 0.23, y: point.y + bob - size * 0.1), width: size * 0.32, in: context)
         }
     }
 

@@ -254,7 +254,7 @@ enum FrogDrawing {
     static func draw(in context: inout GraphicsContext, look: FrogLook, showsBelly: Bool) {
         draw(in: &context, tint: Color(hex: look.colorHex), showsBelly: showsBelly)
         switch look.accessory {
-        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 50, y: 14), width: 40, in: context)
+        case .bow: AccessoryDrawing.draw(.bow, at: CGPoint(x: 22, y: 19), width: 38, in: context)
         case .bowTie: AccessoryDrawing.draw(.bowTie, at: CGPoint(x: 50, y: 72), width: 36, in: context)
         case nil: break
         }
