@@ -28,13 +28,13 @@ enum VersusPreview: GamePreviewScene {
     }
 
     static let greenHops = [
-        ScoredHop(at: 0.7, pad: 1, points: 10),
-        ScoredHop(at: 2.1, pad: 2, points: 10),
-        ScoredHop(at: 4.7, pad: fireflyPad, points: 100),
+        ScoredHop(at: 0.7, pad: 1, points: Scoring.landing),
+        ScoredHop(at: 2.1, pad: 2, points: Scoring.landing),
+        ScoredHop(at: 4.7, pad: fireflyPad, points: Scoring.landing + Scoring.firefly),
     ]
     static let blueHops = [
-        ScoredHop(at: 1.4, pad: 5, points: 10),
-        ScoredHop(at: 5.3, pad: 1, points: 10),
+        ScoredHop(at: 1.4, pad: 5, points: Scoring.landing),
+        ScoredHop(at: 5.3, pad: 1, points: Scoring.landing),
     ]
 
     static func score(_ hops: [ScoredHop], at time: TimeInterval) -> Int {
@@ -113,8 +113,8 @@ enum TeamPreview: GamePreviewScene {
         HopTrack.Hop(at: 1.7, to: pads[3]),
         HopTrack.Hop(at: 4.5, to: CGPoint(x: 90, y: 68)),
     ]
-    /// Pouso comum vale 10; na flor gigante com dupla, 10 + 50 para cada um.
-    private static let hopPoints = [10, 60]
+    /// Pouso comum; na flor gigante com dupla, o pouso mais a assistência para cada um.
+    private static let hopPoints = [Scoring.landing, Scoring.landing + Scoring.assist]
 
     static func score(at time: TimeInterval) -> Int {
         [greenHops, yellowHops].reduce(0) { total, hops in
