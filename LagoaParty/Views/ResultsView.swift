@@ -20,7 +20,7 @@ struct ResultsView: View {
                 header(compact: compact)
                 HStack(alignment: .top, spacing: compact ? 16 : 28) {
                     podiumCard(compact: compact)
-                        .frame(width: geo.size.width * 0.55)
+                        .frame(width: geo.size.width * (compact ? 0.5 : 0.55))
                     sidePanel(compact: compact)
                 }
                 .frame(maxHeight: .infinity)
@@ -40,16 +40,42 @@ struct ResultsView: View {
         }
     }
 
+    /// No iPhone deitado os botões ficam aqui, no topo: embaixo dos destaques
+    /// não sobra altura e eles saíam da tela.
+    @ViewBuilder
     private func header(compact: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 18) {
-            Text("Fim de partida!")
-                .font(AppFont.display(compact ? 32 : 48, relativeTo: .largeTitle))
-                .foregroundStyle(Palette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(subtitle)
-                .font(AppFont.body(compact ? 15 : 17, weight: 700))
-                .foregroundStyle(Palette.inkSoft)
+        if compact {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: -4) {
+                    title(size: 32)
+                    subtitleText(size: 15)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+                actions(compact: true)
+                    .frame(maxWidth: onPlayAgain == nil ? 300 : 440)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                title(size: 48)
+                subtitleText(size: 17)
+            }
         }
+    }
+
+    private func title(size: CGFloat) -> some View {
+        Text("Fim de partida!")
+            .font(AppFont.display(size, relativeTo: .largeTitle))
+            .foregroundStyle(Palette.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func subtitleText(size: CGFloat) -> some View {
+        Text(subtitle)
+            .font(AppFont.body(size, weight: 700))
+            .foregroundStyle(Palette.inkSoft)
     }
 
     // MARK: Pódio
@@ -81,13 +107,26 @@ struct ResultsView: View {
 
     // MARK: Destaques e ações
 
+    /// Os destaques rolam quando não cabem; os botões ficam sempre à vista.
     private func sidePanel(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 14) {
+        VStack(alignment: .leading, spacing: 14) {
+            ScrollView {
+                highlights(compact: compact)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            if !compact {
+                actions(compact: false)
+            }
+        }
+    }
+
+    private func highlights(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             if summary.mode == .team {
                 TeamBanner(score: summary.teamScore, compact: compact)
             }
             Text("Destaques da rodada")
-                .font(AppFont.display(compact ? 20 : 26, relativeTo: .title2))
+                .font(AppFont.display(compact ? 18 : 26, relativeTo: .title2))
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
 
@@ -102,10 +141,8 @@ struct ResultsView: View {
                     .offset(x: revealed || reduceMotion ? 0 : 30)
                     .animation(.easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.9 + Double(index) * 0.12), value: revealed)
             }
-
-            Spacer(minLength: 4)
-            actions(compact: compact)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -117,18 +154,20 @@ struct ResultsView: View {
                     Button(action: onPlayAgain) {
                         Label("Jogar novamente", systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(ToyButtonStyle(kind: .primary, height: compact ? 52 : 64, fontSize: compact ? 20 : 25))
+                    .buttonStyle(ToyButtonStyle(kind: .primary, height: compact ? 46 : 64, fontSize: compact ? 18 : 25))
                 }
                 Button("Voltar ao lobby", action: onBackToLobby)
-                    .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 52 : 54, fontSize: 20))
+                    .buttonStyle(ToyButtonStyle(kind: .secondary, height: compact ? 46 : 54, fontSize: compact ? 18 : 20))
             }
             Text(playAgainNote)
                 .font(AppFont.body(14, weight: 600, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSoft)
                 .multilineTextAlignment(.center)
+                .lineLimit(compact ? 1 : nil)
+                .minimumScaleFactor(compact ? 0.8 : 1)
                 .frame(maxWidth: .infinity)
         }
-        .padding(.bottom, 6)
+        .padding(.bottom, compact ? 0 : 6)
     }
 }
 
@@ -139,10 +178,13 @@ private struct HighlightRow: View {
     var body: some View {
         HStack(spacing: 14) {
             icon
-                .frame(width: compact ? 40 : 52, height: compact ? 40 : 52)
+                .frame(width: compact ? 36 : 52, height: compact ? 36 : 52)
                 .background(iconBackground, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(highlight.title).font(AppFont.body(17, weight: 800))
+            VStack(alignment: .leading, spacing: compact ? 0 : 2) {
+                Text(highlight.title)
+                    .font(AppFont.body(compact ? 16 : 17, weight: 800))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(highlight.detail)
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
@@ -151,13 +193,15 @@ private struct HighlightRow: View {
             }
             Spacer(minLength: 4)
             Text(highlight.valueText)
-                .font(AppFont.display(28))
+                .font(AppFont.display(compact ? 24 : 28))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(valueColor)
                 .monospacedDigit()
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 16)
-        .padding(.vertical, compact ? 8 : 14)
+        .padding(.vertical, compact ? 4 : 14)
         .background(.white, in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Palette.line, lineWidth: 3))
         .accessibilityElement(children: .combine)
@@ -242,24 +286,30 @@ private struct TeamBanner: View {
             Image(systemName: "person.3.fill")
                 .font(.system(size: compact ? 18 : 22, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
+                .frame(width: compact ? 36 : 48, height: compact ? 36 : 48)
                 .background(Palette.go, in: Circle())
             VStack(alignment: .leading, spacing: 0) {
                 Text("Placar da equipe")
-                    .font(AppFont.body(15, weight: 800))
+                    .font(AppFont.body(compact ? 16 : 15, weight: 800))
                     .foregroundStyle(Palette.goText)
-                Text("Juntos, vocês fizeram")
-                    .font(AppFont.body(14, weight: 600))
-                    .foregroundStyle(Palette.inkMid)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if !compact {
+                    Text("Juntos, vocês fizeram")
+                        .font(AppFont.body(14, weight: 600))
+                        .foregroundStyle(Palette.inkMid)
+                }
             }
             Spacer(minLength: 4)
             Text("\(score) pts")
-                .font(AppFont.display(compact ? 26 : 32))
+                .font(AppFont.display(compact ? 24 : 32))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Palette.ink)
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, compact ? 8 : 12)
+        .padding(.vertical, compact ? 4 : 12)
         .background(Color(hex: "#EAF6E4"), in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Palette.go.opacity(0.45), lineWidth: 3))
         .accessibilityElement(children: .combine)

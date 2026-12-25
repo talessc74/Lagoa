@@ -68,33 +68,8 @@ struct MatchSettingsPanel: View {
         }
     }
 
-    /// Mostra o jogo atual e abre a tela de escolha.
     private var gameButton: some View {
-        Button(action: onChooseGame) {
-            HStack(spacing: compact ? 6 : 14) {
-                GameEmblemView(emblem: mode.info.emblem)
-                    .frame(width: compact ? 28 : 48, height: compact ? 28 : 48)
-                Text(compact ? mode.title : mode.info.title)
-                    .font(AppFont.display(compact ? 16 : 22, relativeTo: .headline))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                if !compact {
-                    Text("Trocar jogo").font(AppFont.body(17, weight: 800)).foregroundStyle(Palette.actionDark)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: compact ? 12 : 17, weight: .heavy))
-                    .foregroundStyle(Palette.actionDark)
-            }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, compact ? 10 : 16)
-            .frame(maxWidth: .infinity, minHeight: compact ? 44 : 64)
-            .background(.white, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.action, lineWidth: 3))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Jogo: \(mode.info.title)")
-        .accessibilityHint("Abre a tela de escolha dos jogos")
+        RoomGameButton(mode: mode, compact: compact, action: onChooseGame)
     }
 
     static func durationTitle(_ seconds: Int) -> String { "\(seconds / 60) min" }
@@ -191,6 +166,41 @@ struct MatchSettingsPanel: View {
             .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 3))
         }
         .accessibilityLabel("\(label): \(value)")
+    }
+}
+
+/// Mostra o jogo da sala e abre a tela de escolha. Aparece para todos os jogadores.
+struct RoomGameButton: View {
+    let mode: GameMode
+    let compact: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: compact ? 6 : 14) {
+                GameEmblemView(emblem: mode.info.emblem)
+                    .frame(width: compact ? 28 : 48, height: compact ? 28 : 48)
+                Text(compact ? mode.title : mode.info.title)
+                    .font(AppFont.display(compact ? 16 : 22, relativeTo: .headline))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                if !compact {
+                    Text("Trocar jogo").font(AppFont.body(17, weight: 800)).foregroundStyle(Palette.actionDark)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: compact ? 12 : 17, weight: .heavy))
+                    .foregroundStyle(Palette.actionDark)
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, compact ? 10 : 16)
+            .frame(maxWidth: .infinity, minHeight: compact ? 44 : 64)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.action, lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Jogo: \(mode.info.title)")
+        .accessibilityHint("Abre a tela de escolha dos jogos")
     }
 }
 

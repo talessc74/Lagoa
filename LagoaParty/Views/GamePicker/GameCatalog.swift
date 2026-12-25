@@ -111,13 +111,13 @@ struct GameInfo {
 
 private extension GameRule {
     static let pond = [
-        GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. +\(Scoring.landing) por pouso e mais \(Scoring.centerBonus) no centro."),
+        GameRule(icon: .pad(.golden), title: "Vaga-lume", detail: "É o que mais vale! Voa e pousa numa folha. Chegue lá antes dele voar: +\(Scoring.firefly)."),
+        GameRule(icon: .pad(.normal), title: "Folha comum", detail: "Firme. +\(Scoring.landing) por pouso e mais \(Scoring.centerBonus) no centro. Serve para desempatar."),
         GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda logo depois que você pisa."),
         GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola: o próximo pulo vai mais longe."),
-        GameRule(icon: .pad(.golden), title: "Vaga-lume", detail: "Voa e pousa numa folha. Chegue lá antes dele voar: +\(Scoring.firefly)."),
     ]
 
-    static let combo = GameRule(icon: .symbol("bolt.fill"), title: "Combo", detail: "Pule de novo bem depressa para multiplicar os pontos, até x10.")
+    static let combo = GameRule(icon: .symbol("bolt.fill"), title: "Combo", detail: "Pulos rápidos em sequência fazem o som subir. Vale destaque no fim, mas não pontos.")
 }
 
 // MARK: - Catálogo
@@ -132,7 +132,7 @@ extension GameMode {
         case .versus:
             return GameInfo(
                 title: "Disputa",
-                tagline: "Pule nas folhas e faça mais pontos!",
+                tagline: "Corra para pegar o vaga-lume!",
                 players: 1...4,
                 solo: .alone,
                 emblem: .pad(.golden),
@@ -260,8 +260,9 @@ extension GameMode {
                     GameRule(icon: .symbol("eye.slash.fill"), title: "Esconda", detail: "O vaga-lume escolhe uma folha. Os outros não olham a tela dele!"),
                     GameRule(icon: .pad(.normal), title: "Procure", detail: "Todos pulam ao mesmo tempo, sempre numa folha vizinha."),
                     GameRule(icon: .symbol("flame.fill"), title: "Quente e frio", detail: "Quanto mais perto, mais forte e mais rápido o brilho pisca."),
-                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "Quem pousar primeiro na folha certa ganha 1 ponto."),
-                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O ponto é do vaga-lume."),
+                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "O primeiro a pousar na folha certa ganha a rodada."),
+                    GameRule(icon: .symbol("star.fill"), title: "Menos saltos", detail: "Achar no 1º salto vale \(HideSeekScoring.bestFind). Cada salto a mais tira 1 ponto, até sobrar 1."),
+                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O vaga-lume ganha \(HideSeekScoring.escape) pontos."),
                     GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro jogador se esconde. Sozinho, quem esconde é o computador."),
                 ]
             )

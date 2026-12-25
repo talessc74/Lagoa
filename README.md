@@ -54,8 +54,9 @@ Regras desta etapa:
 
 - Toque numa folha dentro do círculo tracejado para pular. Folha longe demais ou
   **ocupada por outro sapo** não gasta o pulo (o sapo só treme).
-- Pouso vale 10 pontos, +15 se o toque foi no centro da folha, +100 com vaga-lume.
-  Pulos em menos de 3,5 s sobem o combo (x2 até x10), que multiplica os pontos.
+- **O vaga-lume é o objetivo: +100.** Pouso vale 1 ponto, +1 se o toque foi no centro
+  da folha, e serve para desempatar. Pulos em menos de 3,5 s sobem o combo (até x10), que
+  muda o som e vale o destaque Maior combo, mas não os pontos.
   Voltar para a folha de onde acabou de sair não pontua.
 - **Folhas novas surgem durante a partida**; as amarelas rachadas afundam 1,2 s
   depois do pouso (0,9 s na reta final). Quem cai na água perde o combo e volta
@@ -76,7 +77,13 @@ abertura; quem abre por um convite vai direto para a sala.
 Vem logo depois das boas-vindas: a lista de jogos com uma simulação animada de cada um
 (`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
 vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
-**Como jogar**. Na sala, o anfitrião abre a mesma tela em **Trocar jogo**.
+**Como jogar**. Na sala, qualquer jogador abre a mesma tela em **Trocar jogo**; o jogo escolhido
+aparece para todos, e quem começa a partida é o anfitrião.
+
+**Próximos** é a lista de jogos da sala. Aparece na sala e embaixo do pódio, e qualquer jogador
+soma ou tira jogos. Acabou uma partida, o primeiro da lista começa sozinho em 10 segundos.
+**Votação** abre uma tela para todos por 20 segundos: o mais votado vira o próximo, e empate é
+sorteado. As regras ficam no `MatchController`, em "Sala: jogo escolhido, próximos e votação".
 
 Para pôr um jogo novo:
 
@@ -97,6 +104,10 @@ acerta primeiro ganha 40 pontos, depois 30, 20 e 10. Folha errada afunda. O ritm
 na sala muda as perguntas: Calmaria (3 folhas, 20 s), Brisa (4 folhas, 15 s) e Correnteza
 (4 folhas, 10 s). O host manda para cada aparelho só o que ele pode ver: a resposta certa e
 a folha dos outros aparecem juntas, no fim da pergunta.
+
+As folhas só sobem depois que a pergunta apareceu em todos os aparelhos: cada um avisa o host
+(`quizReady`), e só então o tempo de leitura corre. Quem não avisa em 6 segundos deixa de
+segurar os outros até dar sinal de novo.
 
 As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, copie uma linha:
 
@@ -123,7 +134,9 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 
 - Um jogador escolhe uma folha; os outros pulam ao mesmo tempo, só em folhas vizinhas.
 - O brilho em volta do sapo pisca mais forte e mais rápido perto do vaga-lume.
-- Quem pousa primeiro na folha certa ganha 1 ponto. Se passarem 45 s, o ponto é de quem se escondeu.
+- Quem pousa primeiro na folha certa ganha a rodada. Quanto menos saltos, mais pontos: 10 no
+  primeiro salto e 1 a menos por salto extra, nunca menos de 1.
+- Se passarem 45 s, quem se escondeu ganha 5 pontos. Os valores ficam em `HideSeekScoring`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
 
