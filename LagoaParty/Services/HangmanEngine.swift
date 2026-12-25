@@ -13,7 +13,7 @@ enum HangmanTapOutcome: Equatable {
     case requested
     /// Palavra que não serve (curta, longa ou com sinal que não é letra).
     case invalidWord
-    /// Essa letra já foi tocada nesta rodada.
+    /// Este jogador já tocou nessa letra nesta rodada.
     case repeated
     /// Esperando o host responder.
     case busy
@@ -24,13 +24,15 @@ enum HangmanTapOutcome: Equatable {
 /// Regras da Forca da Lagoa.
 ///
 /// Um jogador escolhe a palavra secreta no aparelho dele. Os outros chutam letras,
-/// um de cada vez. Letra certa vale pontos e joga de novo; letra errada afunda uma
-/// folha da ponte e passa a vez. Quem descobre a última letra ganha um bônus; se as
-/// folhas acabarem antes, o bônus vai para quem escolheu. Depois, outro escolhe.
+/// um de cada vez e em segredo: cada um tem a própria palavra em tracinhos, o próprio
+/// teclado e as próprias folhas, e dos outros só se sabe quantas letras acharam.
+/// Letra certa vale pontos e joga de novo; letra errada afunda uma folha de quem
+/// chutou e passa a vez. Quem completa a palavra primeiro ganha um bônus; se as folhas
+/// de todos acabarem antes, o bônus vai para quem escolheu. Depois, outro escolhe.
 /// Com um jogador só, quem escolhe é o computador.
 ///
 /// Roda em modo autoridade (host ou treino) ou espelho (cliente). O espelho de
-/// quem chuta nunca recebe a palavra, só as letras já achadas.
+/// quem chuta nunca recebe a palavra nem os chutes dos outros.
 @MainActor
 @Observable
 final class HangmanEngine: Identifiable {
@@ -65,9 +67,6 @@ final class HangmanEngine: Identifiable {
     private(set) var round = 0
     private(set) var roundCount = 0
     private(set) var timeLeft: TimeInterval = 0
-    /// Teclas já tocadas na rodada, na ordem.
-    private(set) var guessed: [String] = []
-    private(set) var misses = 0
     private(set) var hint: String?
     private(set) var lastResult: HangmanResult?
     /// Letras certas de cada um na partida (cada vez que a letra aparece conta).
@@ -75,8 +74,20 @@ final class HangmanEngine: Identifiable {
 
     /// O segredo. Fora do motor, só sai por `word(for:)`.
     private var secretWord: String?
+    /// O que um jogador já fez na rodada. É segredo dele.
+    private struct Board {
+        /// Teclas já tocadas, na ordem.
+        var guessed: [String] = []
+        var misses = 0
+    }
+
+    /// Host: o de todos. Cliente: só o deste aparelho.
+    private var boards: [String: Board] = [:]
     /// Cliente: as letras que o host deixou ver.
     private var hostPattern: [String?] = []
+    /// Cliente: quantas letras cada um achou e quantas a palavra tem.
+    private var hostFound: [String: Int] = [:]
+    private var hostLetterTotal = 0
 
     /// Quem escolhe em cada rodada (`nil` = computador).
     @ObservationIgnored private var turns: [String?] = []
@@ -104,7 +115,6 @@ final class HangmanEngine: Identifiable {
     // MARK: Estado derivado
 
     var chances: Int { HangmanRules.chances(for: difficulty) }
-    var chancesLeft: Int { max(0, chances - misses) }
     var secondsLeft: Int { Int(timeLeft.rounded(.up)) }
     var chooser: PlayerState? { chooserId.flatMap(player) }
     var turnPlayer: PlayerState? { turnId.flatMap(player) }
@@ -114,6 +124,27 @@ final class HangmanEngine: Identifiable {
     /// Quem chuta nesta rodada: todos, menos quem escolheu.
     var guessers: [PlayerState] { players.filter { $0.id != chooserId } }
 
+    /// Teclas que este jogador já tocou na rodada, na ordem.
+    func guessed(by playerId: String) -> [String] { boards[playerId]?.guessed ?? [] }
+
+    /// Folhas que este jogador já perdeu na rodada.
+    func misses(of playerId: String) -> Int { boards[playerId]?.misses ?? 0 }
+
+    /// As folhas dele acabaram: espera a próxima rodada.
+    func isOut(_ playerId: String) -> Bool { misses(of: playerId) >= chances }
+
+    /// Quantas letras da palavra este jogador já achou. É tudo o que os outros sabem dele.
+    func found(by playerId: String) -> Int {
+        if isMirror { return hostFound[playerId] ?? 0 }
+        guard let secretWord else { return 0 }
+        return guessed(by: playerId).reduce(0) { $0 + HangmanWord.count(of: $1, in: secretWord) }
+    }
+
+    /// Letras que a palavra tem (0 enquanto ela não foi escolhida).
+    var letterTotal: Int {
+        isMirror ? hostLetterTotal : secretWord.map(HangmanWord.letterCount) ?? 0
+    }
+
     /// Há relógio para a vez de chutar (só com mais de um chutando).
     var hasTurnClock: Bool { guessers.count > 1 }
 
@@ -122,19 +153,20 @@ final class HangmanEngine: Identifiable {
         stage == .reveal || playerId == chooserId ? secretWord : nil
     }
 
-    /// As letras na tela: `nil` é uma letra que ninguém achou ainda.
-    var pattern: [String?] {
+    /// As letras na tela deste jogador: `nil` é uma letra que ele não achou ainda.
+    /// No cliente só existe a deste aparelho.
+    func pattern(for playerId: String) -> [String?] {
         if isMirror { return hostPattern }
         guard let secretWord else { return [] }
         if stage == .reveal { return secretWord.map { String($0) } }
-        return HangmanWord.pattern(of: secretWord, guessed: Set(guessed))
+        return HangmanWord.pattern(of: secretWord, guessed: Set(guessed(by: playerId)))
     }
 
-    /// Tecla já tocada e se estava na palavra (`nil`: ainda não tocada).
-    /// Letra certa sempre aparece nas letras da tela, então serve também no cliente.
-    func wasHit(_ letterKey: String) -> Bool? {
-        guard guessed.contains(letterKey) else { return nil }
-        return pattern.contains { slot in
+    /// Tecla que este jogador já tocou e se estava na palavra (`nil`: ainda não tocou).
+    /// Letra certa sempre aparece nas letras da tela dele, então serve também no cliente.
+    func wasHit(_ letterKey: String, by playerId: String) -> Bool? {
+        guard guessed(by: playerId).contains(letterKey) else { return nil }
+        return pattern(for: playerId).contains { slot in
             guard let character = slot?.first else { return false }
             return HangmanWord.key(of: character) == letterKey
         }
@@ -145,7 +177,7 @@ final class HangmanEngine: Identifiable {
         guard phase == .playing, stage == .guessing, playerId == turnId else { return .notNow }
         guard HangmanWord.alphabet.contains(letterKey) else { return .notNow }
         if pendingRequestAt != nil { return .busy }
-        return guessed.contains(letterKey) ? .repeated : nil
+        return guessed(by: playerId).contains(letterKey) ? .repeated : nil
     }
 
     /// Este jogador pode escrever a palavra agora.
@@ -189,8 +221,7 @@ final class HangmanEngine: Identifiable {
     private func beginNextRound() {
         secretWord = nil
         hint = nil
-        guessed = []
-        misses = 0
+        boards = [:]
         turnId = nil
         guard round < turns.count else {
             phase = .finished
@@ -231,19 +262,34 @@ final class HangmanEngine: Identifiable {
         return order.first
     }
 
-    /// A vez passa para o próximo que chuta.
+    /// A vez passa para o próximo que ainda tem folhas (pode ser o mesmo, se só sobrou ele).
     private func passTurn() {
         let ids = guessers.map(\.id)
-        guard !ids.isEmpty else {
-            turnId = nil
-            return
-        }
-        if let turnId, let index = ids.firstIndex(of: turnId) {
-            self.turnId = ids[(index + 1) % ids.count]
-        } else {
-            turnId = ids.first
-        }
+        let start = turnId.flatMap { ids.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        turnId = (Array(ids[start...]) + Array(ids[..<start])).first { !isOut($0) }
         timeLeft = Self.turnTime
+    }
+
+    /// Afunda uma folha deste jogador e passa a vez. Ninguém mais com folhas: fim da rodada.
+    private func loseLeaf(_ playerId: String) {
+        boards[playerId, default: Board()].misses += 1
+        if guessers.allSatisfy({ isOut($0.id) }) {
+            endRound(solverId: nil)
+        } else {
+            passTurn()
+            changed()
+        }
+    }
+
+    /// Acabou o tempo do chute: a vez passa sem perder folha. Se só este jogador ainda tem
+    /// folhas, uma afunda, para quem já parou não ficar esperando sem fim.
+    private func turnTimedOut() {
+        if let turnId, guessers.filter({ !isOut($0.id) }).count == 1 {
+            loseLeaf(turnId)
+        } else {
+            passTurn()
+            changed()
+        }
     }
 
     private func endRound(solverId: String?) {
@@ -252,7 +298,7 @@ final class HangmanEngine: Identifiable {
         if solverId == nil, let chooserId, let index = players.firstIndex(where: { $0.id == chooserId }) {
             players[index].score += HangmanScoring.escape
         }
-        lastResult = HangmanResult(serial: nextSerial, chooserId: chooserId, solverId: solverId, word: secretWord, misses: misses)
+        lastResult = HangmanResult(serial: nextSerial, chooserId: chooserId, solverId: solverId, word: secretWord)
         turnId = nil
         stage = .reveal
         timeLeft = Self.revealTime
@@ -265,7 +311,8 @@ final class HangmanEngine: Identifiable {
         let wasTurn = turnId == playerId
         if wasTurn { passTurn() }
         players.remove(at: index)
-        if turnId == playerId { turnId = guessers.first?.id }
+        boards[playerId] = nil
+        if turnId == playerId { turnId = nil }
         guard phase == .playing else {
             changed()
             return
@@ -285,7 +332,12 @@ final class HangmanEngine: Identifiable {
             beginNextRound()
         } else {
             roundCount = turns.count
-            changed()
+            if stage == .guessing, turnId == nil {
+                // Quem ficou já não tinha folhas.
+                endRound(solverId: nil)
+            } else {
+                changed()
+            }
         }
     }
 
@@ -329,23 +381,17 @@ final class HangmanEngine: Identifiable {
             return .requested
         }
         guard let secretWord else { return .notNow }
-        guessed.append(letterKey)
+        boards[playerId, default: Board()].guessed.append(letterKey)
         let count = HangmanWord.count(of: letterKey, in: secretWord)
         guard count > 0 else {
-            misses += 1
-            if misses >= chances {
-                endRound(solverId: nil)
-            } else {
-                passTurn()
-                changed()
-            }
+            loseLeaf(playerId)
             return .miss
         }
         hits[playerId, default: 0] += count
         if let index = players.firstIndex(where: { $0.id == playerId }) {
             players[index].score += count * HangmanScoring.letter
         }
-        if HangmanWord.keys(of: secretWord).isSubset(of: Set(guessed)) {
+        if HangmanWord.keys(of: secretWord).isSubset(of: Set(guessed(by: playerId))) {
             if let index = players.firstIndex(where: { $0.id == playerId }) {
                 players[index].score += HangmanScoring.solved
             }
@@ -399,8 +445,7 @@ final class HangmanEngine: Identifiable {
             let entry = randomEntry()
             setWord(entry.word, hint: entry.hint)
         case .guessing:
-            passTurn()
-            changed()
+            turnTimedOut()
         case .reveal:
             beginNextRound()
         }
@@ -412,12 +457,15 @@ final class HangmanEngine: Identifiable {
 
     // MARK: Rede
 
-    /// Foto para este jogador: a palavra só vai se ele puder saber.
+    /// Foto para este jogador: a palavra só vai se ele puder saber, e dos chutes dos
+    /// outros vai só a contagem de letras achadas.
     func snapshot(for playerId: String, matchId: Int, sequence: Int) -> HangmanSnapshot {
         HangmanSnapshot(
             matchId: matchId, sequence: sequence, phase: phase, stage: stage, players: players,
             chooserId: chooserId, turnId: turnId, round: round, roundCount: roundCount, timeLeft: timeLeft,
-            pattern: pattern, guessed: guessed, misses: misses, chances: chances, hint: hint,
+            pattern: pattern(for: playerId), guessed: guessed(by: playerId), misses: misses(of: playerId),
+            found: Dictionary(uniqueKeysWithValues: guessers.map { ($0.id, found(by: $0.id)) }),
+            letterTotal: letterTotal, chances: chances, hint: hint,
             word: word(for: playerId), lastResult: lastResult, hits: hits, difficulty: difficulty
         )
     }
@@ -425,7 +473,7 @@ final class HangmanEngine: Identifiable {
     /// Cliente: troca o estado pela foto do host. `playerId` é o deste aparelho.
     func apply(_ snapshot: HangmanSnapshot, for playerId: String) {
         guard isMirror else { return }
-        if snapshot.stage != stage || snapshot.round != round || snapshot.guessed != guessed || snapshot.turnId != turnId {
+        if snapshot.stage != stage || snapshot.round != round || snapshot.guessed != guessed(by: playerId) || snapshot.turnId != turnId {
             pendingRequestAt = nil
         }
         phase = snapshot.phase
@@ -437,8 +485,9 @@ final class HangmanEngine: Identifiable {
         roundCount = snapshot.roundCount
         timeLeft = snapshot.timeLeft
         hostPattern = snapshot.pattern
-        guessed = snapshot.guessed
-        misses = snapshot.misses
+        boards = [playerId: Board(guessed: snapshot.guessed, misses: snapshot.misses)]
+        hostFound = snapshot.found
+        hostLetterTotal = snapshot.letterTotal
         hint = snapshot.hint
         secretWord = snapshot.word
         lastResult = snapshot.lastResult

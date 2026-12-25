@@ -39,6 +39,7 @@ Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
 - **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado. Ele é o objetivo: pular sem mirar não deve render mais do que ir atrás dele.
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
+- **Forca da Lagoa:** um jogador inventa a palavra e os outros chutam em turnos. Ninguém vê os chutes dos outros, só quantas letras cada um já acertou, sem saber quais.
 
 Um jogo novo deve ter:
 

@@ -120,7 +120,7 @@ struct MatchSettingsPanel: View {
             return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
         case .hangman:
             return playerCount >= 2
-                ? "Forca: um escolhe a palavra no próprio aparelho e os outros chutam as letras, cada um na sua vez. Todo mundo escolhe uma vez."
+                ? "Forca: um escolhe a palavra no próprio aparelho e os outros chutam em segredo, cada um na sua vez. Todo mundo escolhe uma vez."
                 : "Forca: com 2 ou mais jogadores, um escolhe a palavra. Sozinho, quem escolhe é o computador."
         }
     }
