@@ -260,8 +260,9 @@ extension GameMode {
                     GameRule(icon: .symbol("eye.slash.fill"), title: "Esconda", detail: "O vaga-lume escolhe uma folha. Os outros não olham a tela dele!"),
                     GameRule(icon: .pad(.normal), title: "Procure", detail: "Todos pulam ao mesmo tempo, sempre numa folha vizinha."),
                     GameRule(icon: .symbol("flame.fill"), title: "Quente e frio", detail: "Quanto mais perto, mais forte e mais rápido o brilho pisca."),
-                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "Quem pousar primeiro na folha certa ganha 1 ponto."),
-                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O ponto é do vaga-lume."),
+                    GameRule(icon: .pad(.golden), title: "Achou!", detail: "O primeiro a pousar na folha certa ganha a rodada."),
+                    GameRule(icon: .symbol("star.fill"), title: "Menos saltos", detail: "Achar no 1º salto vale \(HideSeekScoring.bestFind). Cada salto a mais tira 1 ponto, até sobrar 1."),
+                    GameRule(icon: .symbol("timer"), title: "Acabou o tempo", detail: "Ninguém achou? O vaga-lume ganha \(HideSeekScoring.escape) pontos."),
                     GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro jogador se esconde. Sozinho, quem esconde é o computador."),
                 ]
             )
