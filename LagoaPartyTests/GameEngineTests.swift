@@ -108,13 +108,13 @@ struct GameEngineTests {
 
     // MARK: Pontos e combos
 
-    @Test func quickJumpsRaiseTheComboAndMultiplyPoints() {
+    @Test func quickJumpsRaiseTheComboButNotThePoints() {
         let engine = lineEngine(types: [.normal, .normal, .normal, .normal])
-        engine.jump(playerId: "a", to: 1, tapPoint: .zero); land(engine)   // x1: 10
-        engine.jump(playerId: "a", to: 2, tapPoint: .zero); land(engine)   // x2: 20
-        engine.jump(playerId: "a", to: 3, tapPoint: .zero); land(engine)   // x3: 30
+        engine.jump(playerId: "a", to: 1, tapPoint: .zero); land(engine)
+        engine.jump(playerId: "a", to: 2, tapPoint: .zero); land(engine)
+        engine.jump(playerId: "a", to: 3, tapPoint: .zero); land(engine)
         #expect(engine.player("a")?.combo == 3)
-        #expect(engine.player("a")?.score == 60)
+        #expect(engine.player("a")?.score == 3 * Scoring.landing)
         #expect(engine.stats["a"]?.bestCombo == 3)
     }
 
@@ -125,7 +125,7 @@ struct GameEngineTests {
         #expect(engine.player("a")?.combo == 0)
         engine.jump(playerId: "a", to: 2, tapPoint: .zero); land(engine)
         #expect(engine.player("a")?.combo == 1)
-        #expect(engine.player("a")?.score == 20)
+        #expect(engine.player("a")?.score == 2 * Scoring.landing)
     }
 
     @Test func comboStopsAtTheMaximum() {
