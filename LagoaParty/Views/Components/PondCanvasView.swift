@@ -101,6 +101,7 @@ private struct PondSnapshot: Sendable {
     let effects: [PondEffect]
     let jumpProgress: [String: Double]
     let localReach: CGFloat
+    let localId: String
     let effectLifetime: TimeInterval
     /// Sapos que saíram de uma flor-de-lótus: o arco do pulo é mais alto.
     let elasticJumpers: Set<String>
@@ -111,6 +112,7 @@ private struct PondSnapshot: Sendable {
     init(engine: GameEngine, localPlayerId: String) {
         clock = engine.clock
         phase = engine.phase
+        localId = localPlayerId
         pads = engine.pads
         players = engine.players
         padBirth = engine.padBirth
@@ -147,7 +149,10 @@ private struct PondSnapshot: Sendable {
         } else {
             head.y -= size * 0.55 + jump(of: playerId, layout: layout).height
         }
-        return FrogAnchor(head: head, height: size)
+        // O seu sapo tem "você" escrito em cima: o balão fica acima da palavra.
+        let labelRoom = playerId == localId && players.count > 1 && !player.isInWater ? size * 0.3 : 0
+        head.y -= labelRoom
+        return FrogAnchor(head: head, height: size + labelRoom)
     }
 }
 
