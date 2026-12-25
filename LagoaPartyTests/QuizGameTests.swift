@@ -25,7 +25,13 @@ struct QuizGameTests {
     }
 
     private func finishReading(_ game: QuizEngine) {
+        showEverywhere(game)
         game.advance(by: game.rules.readingTime + 0.01)
+    }
+
+    /// A pergunta apareceu na tela de todo mundo.
+    private func showEverywhere(_ game: QuizEngine) {
+        for player in game.view.players { game.markReady(question: game.view.questionNumber, by: player.id) }
     }
 
     private func right(_ game: QuizEngine) -> Int {
@@ -124,6 +130,90 @@ struct QuizGameTests {
             nextQuestion(game)
         }
         #expect(places.count > 1)
+    }
+
+    // MARK: Todos juntos
+
+    private func waitingGame(_ players: [String] = ["a", "b", "c"]) -> QuizEngine {
+        let game = QuizEngine(players: players.map(frog), localPlayerId: "a", difficulty: .calm, bank: bank(), seed: 3)
+        game.start()
+        return game
+    }
+
+    @Test func folhasEsperamAPerguntaAparecerEmTodos() {
+        let game = waitingGame()
+        game.markReady(question: 1, by: "b")
+        game.advance(by: game.rules.readingTime + 1)
+        #expect(game.view.step == .reading && game.view.options.isEmpty)
+        #expect(game.view.isWaiting == true)
+
+        // O tempo de ler começa inteiro quando chega ao último.
+        game.markReady(question: 1, by: "c")
+        #expect(game.view.isWaiting == nil)
+        game.advance(by: game.rules.readingTime - 0.1)
+        #expect(game.view.options.isEmpty)
+        game.advance(by: 0.2)
+        #expect(game.view.step == .answering && game.view.options.count == game.rules.leafCount)
+    }
+
+    @Test func esperaCurtaNaoMostraAviso() {
+        let game = waitingGame()
+        game.advance(by: QuizEngine.waitingNoticeDelay / 2)
+        #expect(game.view.isWaiting == nil)
+    }
+
+    @Test func avisoDeOutraPerguntaOuDeVisitanteNaoVale() {
+        let game = waitingGame(["a", "b"])
+        game.markReady(question: 2, by: "b")
+        game.markReady(question: 1, by: "visitante")
+        game.advance(by: game.rules.readingTime + 0.1)
+        #expect(game.view.step == .reading && game.view.options.isEmpty)
+    }
+
+    @Test func quemSumiuSeguraSoUmaVez() {
+        let game = waitingGame(["a", "b"])
+        game.advance(by: QuizEngine.readyTimeout + 0.01)
+        #expect(game.view.step == .reading && game.view.isWaiting == nil)
+        game.advance(by: game.rules.readingTime + 0.01)
+        #expect(game.view.step == .answering)
+        game.advance(by: game.rules.answerTime + 0.01)
+        game.advance(by: QuizEngine.revealDuration + 0.01)
+        // Segunda pergunta: ninguém espera por ele.
+        #expect(game.view.questionNumber == 2)
+        // Deu sinal: volta a contar a partir da próxima.
+        game.markReady(question: 2, by: "b")
+        game.advance(by: game.rules.readingTime + 0.01)
+        #expect(game.view.step == .answering)
+        game.advance(by: game.rules.answerTime + 0.01)
+        game.advance(by: QuizEngine.revealDuration + 0.01)
+        game.advance(by: game.rules.readingTime + 0.01)
+        #expect(game.view.questionNumber == 3 && game.view.step == .reading)
+    }
+
+    @Test func quemSaiNaoSeguraAsFolhas() {
+        let game = waitingGame(["a", "b"])
+        game.advance(by: 1)
+        game.removePlayer("b")
+        #expect(game.view.isWaiting == nil)
+        game.advance(by: game.rules.readingTime + 0.01)
+        #expect(game.view.step == .answering)
+    }
+
+    @Test func espelhoAvisaUmaVezPorPergunta() {
+        let host = waitingGame(["a", "b"])
+        let mirror = QuizEngine(players: [], localPlayerId: "b", bank: [], isMirror: true)
+        var shown: [Int] = []
+        mirror.onQuestionShown = { shown.append($0) }
+        mirror.apply(host.snapshot(for: "b", matchId: 1, sequence: 1))
+        // Chegou, mas a tela ainda não está rodando.
+        #expect(shown.isEmpty)
+        mirror.advance(by: 0.03)
+        mirror.advance(by: 0.03)
+        #expect(shown == [1])
+        // "Jogar de novo": pergunta 1 de outra partida.
+        mirror.apply(host.snapshot(for: "b", matchId: 2, sequence: 2))
+        mirror.advance(by: 0.03)
+        #expect(shown == [1, 1])
     }
 
     // MARK: Pontos

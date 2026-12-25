@@ -77,7 +77,13 @@ abertura; quem abre por um convite vai direto para a sala.
 Vem logo depois das boas-vindas: a lista de jogos com uma simulação animada de cada um
 (`LagoaParty/Views/GamePicker/`). A barra de cima abre **Seu sapo** (nome, cor, som e
 vibração) e tem **Criar sala** e **Entrar em sala**. As regras de cada jogo ficam no botão
-**Como jogar**. Na sala, o anfitrião abre a mesma tela em **Trocar jogo**.
+**Como jogar**. Na sala, qualquer jogador abre a mesma tela em **Trocar jogo**; o jogo escolhido
+aparece para todos, e quem começa a partida é o anfitrião.
+
+**Próximos** é a lista de jogos da sala. Aparece na sala e embaixo do pódio, e qualquer jogador
+soma ou tira jogos. Acabou uma partida, o primeiro da lista começa sozinho em 10 segundos.
+**Votação** abre uma tela para todos por 20 segundos: o mais votado vira o próximo, e empate é
+sorteado. As regras ficam no `MatchController`, em "Sala: jogo escolhido, próximos e votação".
 
 Para pôr um jogo novo:
 
@@ -98,6 +104,10 @@ acerta primeiro ganha 40 pontos, depois 30, 20 e 10. Folha errada afunda. O ritm
 na sala muda as perguntas: Calmaria (3 folhas, 20 s), Brisa (4 folhas, 15 s) e Correnteza
 (4 folhas, 10 s). O host manda para cada aparelho só o que ele pode ver: a resposta certa e
 a folha dos outros aparecem juntas, no fim da pergunta.
+
+As folhas só sobem depois que a pergunta apareceu em todos os aparelhos: cada um avisa o host
+(`quizReady`), e só então o tempo de leitura corre. Quem não avisa em 6 segundos deixa de
+segurar os outros até dar sinal de novo.
 
 As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, copie uma linha:
 
