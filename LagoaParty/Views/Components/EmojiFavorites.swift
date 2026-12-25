@@ -9,7 +9,20 @@ struct EmojiFavoritesEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Meus emojis").font(AppFont.body(15, weight: 800))
+            // O botão fica em cima para não sumir na borda de baixo do iPhone.
+            HStack {
+                Text("Meus emojis").font(AppFont.body(15, weight: 800))
+                Spacer(minLength: 0)
+                Button("Voltar ao padrão") {
+                    stored = ""
+                    slot = 0
+                }
+                .font(AppFont.body(15, weight: 800))
+                .foregroundStyle(Palette.actionDark)
+                .frame(minHeight: 44)
+                .disabled(favorites == QuickFavorites.standard)
+                .opacity(favorites == QuickFavorites.standard ? 0.4 : 1)
+            }
             Text("Toque num lugar e depois no emoji que vai nele.")
                 .font(AppFont.body(14, weight: 600))
                 .foregroundStyle(Palette.inkSoft)
@@ -28,15 +41,6 @@ struct EmojiFavoritesEditor: View {
             }
             .padding(8)
             .background(Palette.sand.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
-            Button("Voltar ao padrão") {
-                stored = ""
-                slot = 0
-            }
-            .font(AppFont.body(15, weight: 800))
-            .foregroundStyle(Palette.actionDark)
-            .frame(minHeight: 44)
-            .disabled(favorites == QuickFavorites.standard)
-            .opacity(favorites == QuickFavorites.standard ? 0.4 : 1)
         }
     }
 
