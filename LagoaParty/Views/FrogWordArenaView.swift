@@ -230,7 +230,7 @@ struct FrogWordArenaView: View {
         warning = nil
         guard draft.count < engine.length else { return refuse(nil) }
         draft.append(letter)
-        SoundManager.shared.play(.hop)
+        SoundManager.shared.play(.drip)
     }
 
     private func send() {
