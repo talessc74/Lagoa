@@ -614,7 +614,7 @@ private struct FrogWordScoreCard: View {
                 FrogView(look: player.look, showsBelly: false)
                     .frame(width: isTight ? 20 : 30, height: 30)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: compact ? -4 : 0) {
                 Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
@@ -641,11 +641,11 @@ private struct FrogWordScoreCard: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, isTight ? 6 : 10)
+        .padding(.horizontal, crowded ? 7 : (isTight ? 6 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
-        .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+        .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: crowded ? 12 : 16)
                 .stroke(progress.solved ? Palette.gold : Color(hex: player.colorHex), lineWidth: progress.solved ? 5 : 3)
         )
         .accessibilityElement(children: .ignore)

@@ -544,7 +544,7 @@ private struct PairsCard: View {
         let tint = Color(hex: player.colorHex)
         Group {
             if crowded {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: -4) {
                     name
                     HStack(spacing: 3) {
                         FrogView(look: player.look, showsBelly: false).frame(width: 16, height: 16)
@@ -556,7 +556,7 @@ private struct PairsCard: View {
                 HStack(spacing: isTight ? 5 : 8) {
                     FrogView(look: player.look, showsBelly: false)
                         .frame(width: isTight ? 22 : 28)
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: compact ? -4 : 0) {
                         name
                         points
                     }
@@ -564,10 +564,10 @@ private struct PairsCard: View {
                 }
             }
         }
-        .padding(.horizontal, crowded ? 5 : (isTight ? 7 : 10))
+        .padding(.horizontal, crowded ? 7 : (isTight ? 7 : 10))
         .frame(minWidth: crowded ? nil : (isTight ? 60 : 112), maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
-        .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
+        .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
+        .overlay(RoundedRectangle(cornerRadius: crowded ? 12 : 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
         // Embaixo do cartão: em cima, a moldura da lagoa cortava a etiqueta e ela cobria o nome.
         .overlay(alignment: .bottomTrailing) {
             if isTurn {

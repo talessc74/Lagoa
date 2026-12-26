@@ -594,10 +594,10 @@ private struct HideSeekScoreCard: View {
                 }
             }
         }
-        .padding(.horizontal, crowded ? 5 : (isTight ? 7 : 10))
+        .padding(.horizontal, crowded ? 7 : (isTight ? 7 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: 52, alignment: .leading)
-        .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(isHider ? Palette.gold : Color(hex: player.colorHex), lineWidth: isHider ? 5 : 3))
+        .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
+        .overlay(RoundedRectangle(cornerRadius: crowded ? 12 : 16).stroke(isHider ? Palette.gold : Color(hex: player.colorHex), lineWidth: isHider ? 5 : 3))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name), \(player.score) \(player.score == 1 ? "ponto" : "pontos")" + (isHider ? ", é o vaga-lume" : ""))
     }
