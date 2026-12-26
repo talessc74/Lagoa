@@ -16,6 +16,15 @@ enum FrogWordRules {
         }
     }
 
+    /// Palpites que o jogador precisa dar antes de ver a dica dele.
+    static func guessesBeforeHint(for difficulty: Difficulty) -> Int {
+        switch difficulty {
+        case .calm: return 0
+        case .breeze: return 2
+        case .current: return 3
+        }
+    }
+
     static func title(for difficulty: Difficulty) -> String {
         "\(length(for: difficulty)) letras"
     }

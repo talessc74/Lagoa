@@ -14,22 +14,21 @@ Jogo de descobrir a palavra, de 1 a 5 sapos. Os números ficam em
 - Descobrir no 1º palpite vale 10 pontos, e cada palpite a mais tira 1. O primeiro que descobre
   ganha +3 (só com mais de um jogador).
 - São 3 palavras por partida, sem repetir. Ganha quem somar mais pontos.
-
-- A dica (bicho, natureza, comida ou coisa) fica à vista desde o começo, em todos os ritmos.
+- A dica diz se é bicho, natureza, comida ou coisa, e aparece acima do teclado conforme o ritmo.
 - Quando um palpite tem letra amarela, o recado acima do teclado diz o que ela significa.
 
-| Ritmo | Palavra |
-|---|---|
-| Calmaria | 4 letras |
-| Brisa | 5 letras |
-| Correnteza | 6 letras |
+| Ritmo | Palavra | Dica |
+|---|---|---|
+| Calmaria | 4 letras | desde o começo |
+| Brisa | 5 letras | depois do 2º palpite |
+| Correnteza | 6 letras | depois do 3º palpite |
 
 Tempos: 180 s por palavra com mais de um jogador. Quando alguém descobre, os outros têm no
 máximo 45 s. Sozinho não há relógio.
 
 ## Entre aparelhos
 
-A palavra fica só no anfitrião até o fim da rodada; a dica vai para todos desde o começo.
+A palavra fica só no anfitrião até o fim da rodada, e a dica só vai quando o jogador pode vê-la.
 Cada aparelho recebe os próprios palpites e, dos outros, apenas quantos já deram e se
 descobriram. O cliente pede "este é meu palpite número N da rodada R"; pedido repetido ou
 atrasado é ignorado, para não gastar chance.

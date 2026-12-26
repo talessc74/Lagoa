@@ -5,13 +5,15 @@ import SwiftUI
 /// Mesma moldura da Forca, com o chat à direita quando há sala.
 struct FrogWordArenaView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let engine: FrogWordEngine
     let localPlayerId: String
     /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
     var onRestart: (() -> Void)? = nil
     let onExit: () -> Void
 
-    @State private var confirmingExit = false
+    @State private var isMenuOpen = false
+    @State private var isShowingRules = false
     /// Letras do palpite que está sendo escrito.
     @State private var draft: [String] = []
     /// Recado curto quando o palpite não pôde ir.
@@ -36,6 +38,7 @@ struct FrogWordArenaView: View {
             }
         }
         .animation(.easeOut(duration: 0.3), value: engine.phase)
+        .sheet(isPresented: $isShowingRules) { HowToPlaySheet(info: GameMode.frogWord.info) }
         .task {
             if !engine.isMirror, engine.phase != .playing { engine.start() }
             Haptics.prepare()
@@ -69,6 +72,7 @@ struct FrogWordArenaView: View {
         .onChange(of: engine.phase) { _, phase in
             SoundManager.shared.setAmbient(phase == .playing)
             guard phase == .finished else { return }
+            isShowingRules = false
             SoundManager.shared.play(.fanfare)
             let best = engine.players.map(\.score).max() ?? 0
             Haptics.play(best > 0 && engine.player(localPlayerId)?.score == best ? .win : .finish)
@@ -100,7 +104,7 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { isMenuOpen = true }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -118,7 +122,7 @@ struct FrogWordArenaView: View {
 
             ReactionLayer(topInset: 60, corner: .topLeading) { _ in nil }
 
-            if confirmingExit { exitOverlay }
+            if isMenuOpen { menuOverlay }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.wood, lineWidth: 12))
@@ -178,7 +182,7 @@ struct FrogWordArenaView: View {
     }
 
     private func messages(oneLine: Bool) -> some View {
-        let hint = engine.hint
+        let hint = engine.hint(for: localPlayerId)
         return VStack(spacing: 6) {
             if let hint, !oneLine {
                 Label("Dica: \(hint)", systemImage: "lightbulb.fill")
@@ -262,21 +266,24 @@ struct FrogWordArenaView: View {
         if let text { AccessibilityNotification.Announcement(text).post() }
     }
 
-    private var exitOverlay: some View {
-        ZStack {
+    private var menuOverlay: some View {
+        let compact = verticalSizeClass == .compact
+        return ZStack {
             Color.black.opacity(0.35)
-            VStack(spacing: 16) {
-                Text("Sair da partida?")
-                    .font(AppFont.display(32))
+            VStack(spacing: compact ? 8 : 16) {
+                Text("Menu da partida")
+                    .font(AppFont.display(compact ? 24 : 32))
                     .foregroundStyle(Palette.ink)
                 FeedbackToggles()
-                Button("Continuar jogando") { confirmingExit = false }
+                Button("Continuar jogando") { isMenuOpen = false }
                     .buttonStyle(ToyButtonStyle(kind: .primary))
+                Button("Como jogar") { isShowingRules = true }
+                    .buttonStyle(ToyButtonStyle(kind: .secondary))
                 Button("Sair da partida", action: onExit)
                     .buttonStyle(ToyButtonStyle(kind: .secondary))
             }
             .frame(maxWidth: 380)
-            .padding(28)
+            .padding(compact ? 16 : 28)
             .background(Palette.cream, in: RoundedRectangle(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28).stroke(Palette.wood, lineWidth: 4))
         }

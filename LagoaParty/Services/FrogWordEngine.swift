@@ -103,8 +103,12 @@ final class FrogWordEngine: Identifiable {
     /// A palavra, só depois que a rodada acabou.
     var revealedWord: String? { stage == .reveal ? secretWord : nil }
 
-    /// A dica (bicho, natureza, comida ou coisa), à vista de todos desde o começo.
-    var hint: String? { secretHint }
+    /// A dica, quando este jogador já pode ver.
+    func hint(for playerId: String) -> String? {
+        if isMirror { return secretHint }
+        let ready = progress(of: playerId).attempts >= FrogWordRules.guessesBeforeHint(for: difficulty)
+        return ready || stage == .reveal ? secretHint : nil
+    }
 
     /// O melhor que este jogador já sabe de uma tecla (`nil`: ainda não usou).
     func mark(of letterKey: String, for playerId: String) -> LetterMark? {
@@ -282,7 +286,7 @@ final class FrogWordEngine: Identifiable {
         FrogWordSnapshot(
             matchId: matchId, sequence: sequence, phase: phase, stage: stage, players: players,
             round: round, roundCount: roundCount, timeLeft: timeLeft, length: length,
-            guesses: guesses(of: playerId), progress: progress, hint: hint,
+            guesses: guesses(of: playerId), progress: progress, hint: hint(for: playerId),
             word: revealedWord, lastResult: lastResult, found: found, difficulty: difficulty
         )
     }
