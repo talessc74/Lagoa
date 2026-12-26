@@ -132,13 +132,10 @@ struct FrogWordGameTests {
         #expect(words.count == FrogWordEngine.rounds && Set(words).count == words.count)
     }
 
-    @Test func dicaApareceNaHoraDeCadaRitmo() {
-        #expect(engine(difficulty: .calm).hint(for: "a") != nil)
-        let game = engine(difficulty: .breeze)
-        #expect(game.length == 5 && game.hint(for: "a") == nil)
-        game.submit(wrong(0, length: 5), by: "a")
-        game.submit(wrong(1, length: 5), by: "a")
-        #expect(game.hint(for: "a") != nil && game.hint(for: "b") == nil)
+    @Test(arguments: Difficulty.allCases) func dicaApareceDesdeOComeco(difficulty: Difficulty) {
+        let game = engine(difficulty: difficulty)
+        #expect(game.hint?.isEmpty == false)
+        #expect(game.snapshot(for: "b", matchId: 1, sequence: 1).hint == game.hint)
     }
 
     @Test func tecladoGuardaAMelhorCor() {
@@ -175,7 +172,7 @@ struct FrogWordGameTests {
         let game = engine(difficulty: .breeze)
         game.submit(wrong(25, length: 5), by: "a")
         let view = game.snapshot(for: "b", matchId: 1, sequence: 1)
-        #expect(view.word == nil && view.lastResult == nil && view.hint == nil)
+        #expect(view.word == nil && view.lastResult == nil)
         #expect(view.guesses.isEmpty)
         #expect(view.progress["a"] == FrogWordProgress(attempts: 1, solved: false))
         let packet = NetworkPacket.frogWordState(view)

@@ -6,7 +6,7 @@ enum FrogWordPreview: GamePreviewScene {
     static let steps = [
         GameStep(caption: "A palavra secreta é igual para todos", duration: 2.6, still: 1.6),
         GameStep(caption: "Escreva um palpite", duration: 2.6, still: 2.2),
-        GameStep(caption: "Verde é no lugar, amarelo é fora", duration: 3.6, still: 2.4),
+        GameStep(caption: "Verde: no lugar. Amarelo: em outro", duration: 3.6, still: 2.4),
         GameStep(caption: "Descobriu em 2 palpites: +\(FrogWordScoring.points(attempt: 2))!", duration: 3.6, still: 2.8),
     ]
 

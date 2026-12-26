@@ -178,7 +178,7 @@ struct FrogWordArenaView: View {
     }
 
     private func messages(oneLine: Bool) -> some View {
-        let hint = engine.hint(for: localPlayerId)
+        let hint = engine.hint
         return VStack(spacing: 6) {
             if let hint, !oneLine {
                 Label("Dica: \(hint)", systemImage: "lightbulb.fill")
@@ -202,7 +202,10 @@ struct FrogWordArenaView: View {
         if mine.isDone { return "Seus palpites acabaram. Espere os outros" }
         if mine.attempts == 0 { return "Escreva uma palavra de \(engine.length) letras" }
         let left = FrogWordRules.chances - mine.attempts
-        return left == 1 ? "Último palpite, capriche!" : "Faltam \(left) palpites"
+        if left == 1 { return "Último palpite, capriche!" }
+        // Explica a cor na hora em que ela aparece; os palpites já estão contados no placar.
+        let hasMisplaced = engine.guesses(of: localPlayerId).last?.marks.contains(.misplaced) == true
+        return hasMisplaced ? "Amarela: está em outro lugar" : "Faltam \(left) palpites"
     }
 
     private func answer(_ result: FrogWordResult, compact: Bool) -> some View {

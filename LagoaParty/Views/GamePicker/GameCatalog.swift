@@ -296,8 +296,9 @@ extension GameMode {
                 scene: FrogWordPreview.self,
                 rules: [
                     GameRule(icon: .symbol("textformat.abc"), title: "Dê um palpite", detail: "Escreva uma palavra e toque em ✓. Todos procuram a mesma palavra, ao mesmo tempo."),
+                    GameRule(icon: .symbol("lightbulb.fill"), title: "Dica", detail: "Fica acima do teclado e diz se é bicho, natureza, comida ou coisa."),
                     GameRule(icon: .symbol("circle.fill"), title: "Verde", detail: "A letra está na palavra e no lugar certo. Ela vira uma folha redonda."),
-                    GameRule(icon: .symbol("arrow.left.arrow.right"), title: "Amarelo", detail: "A letra está na palavra, mas em outro lugar."),
+                    GameRule(icon: .symbol("arrow.left.arrow.right"), title: "Amarelo com setas", detail: "A letra está na palavra, mas em outro lugar. Mude-a de casa no próximo palpite."),
                     GameRule(icon: .symbol("xmark"), title: "Apagada", detail: "Essa letra não está na palavra. Acento não conta: A serve para Ã."),
                     GameRule(icon: .symbol("star.fill"), title: "Poucos palpites", detail: "Descobrir no 1º vale \(FrogWordScoring.best). Cada palpite a mais tira 1 ponto. São \(FrogWordRules.chances) palpites."),
                     GameRule(icon: .symbol("hare.fill"), title: "Primeiro sapo", detail: "Quem descobrir primeiro ganha +\(FrogWordScoring.first). Os outros têm mais \(Int(FrogWordEngine.lastCallTime)) segundos."),
