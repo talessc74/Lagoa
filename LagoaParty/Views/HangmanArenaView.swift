@@ -131,8 +131,11 @@ struct HangmanArenaView: View {
                     .padding(.vertical, 10)
                     .background(result.solverId == nil ? Palette.actionStrong : Palette.goShadow, in: Capsule())
                     .overlay(Capsule().stroke(Palette.cream, lineWidth: 4))
-                    .padding(.top, 76)
-                    .frame(maxHeight: .infinity, alignment: .top)
+                    // Fora do fundo: palavra comprida encolhe antes de entrar na moldura.
+                    .padding(.horizontal, 16)
+                    // Embaixo, sobre o teclado já sem uso: a palavra e as folhas ficam à mostra.
+                    .padding(.bottom, 16)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                     .allowsHitTesting(false)
             }
@@ -213,7 +216,10 @@ struct HangmanArenaView: View {
                         .accessibilityLabel("Dica: \(hint)")
                 }
                 if let hint = turnHint {
+                    // No iPhone, ao lado de uma dica comprida, sobra pouca largura.
                     Pill(text: hint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             if isLocalGuesser {
@@ -234,9 +240,9 @@ struct HangmanArenaView: View {
         guard engine.phase == .playing, engine.stage == .guessing else { return nil }
         guard engine.player(localPlayerId) != nil else { return "Você está assistindo. Entra na próxima partida!" }
         if isLocalChooser {
-            return "Fique quietinho! Se ninguém descobrir, você ganha +\(HangmanScoring.escape)"
+            return "Se ninguém descobrir: +\(HangmanScoring.escape)"
         }
-        if engine.isOut(localPlayerId) { return "Suas folhas acabaram. Na próxima você tenta de novo!" }
+        if engine.isOut(localPlayerId) { return "Sem folhas. Espere a próxima!" }
         if isLocalTurn {
             return engine.guessers.count > 1 ? "Sua vez! Ninguém vê sua letra" : "Toque numa letra"
         }
