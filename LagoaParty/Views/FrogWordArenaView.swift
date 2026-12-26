@@ -5,13 +5,15 @@ import SwiftUI
 /// Mesma moldura da Forca, com o chat à direita quando há sala.
 struct FrogWordArenaView: View {
     @Environment(MultipeerManager.self) private var multipeer
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let engine: FrogWordEngine
     let localPlayerId: String
     /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
     var onRestart: (() -> Void)? = nil
     let onExit: () -> Void
 
-    @State private var confirmingExit = false
+    @State private var isMenuOpen = false
+    @State private var isShowingRules = false
     /// Letras do palpite que está sendo escrito.
     @State private var draft: [String] = []
     /// Recado curto quando o palpite não pôde ir.
@@ -36,6 +38,7 @@ struct FrogWordArenaView: View {
             }
         }
         .animation(.easeOut(duration: 0.3), value: engine.phase)
+        .sheet(isPresented: $isShowingRules) { HowToPlaySheet(info: GameMode.frogWord.info) }
         .task {
             if !engine.isMirror, engine.phase != .playing { engine.start() }
             Haptics.prepare()
@@ -69,6 +72,7 @@ struct FrogWordArenaView: View {
         .onChange(of: engine.phase) { _, phase in
             SoundManager.shared.setAmbient(phase == .playing)
             guard phase == .finished else { return }
+            isShowingRules = false
             SoundManager.shared.play(.fanfare)
             let best = engine.players.map(\.score).max() ?? 0
             Haptics.play(best > 0 && engine.player(localPlayerId)?.score == best ? .win : .finish)
@@ -100,7 +104,7 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { isMenuOpen = true }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -118,7 +122,7 @@ struct FrogWordArenaView: View {
 
             ReactionLayer(topInset: 60, corner: .topLeading) { _ in nil }
 
-            if confirmingExit { exitOverlay }
+            if isMenuOpen { menuOverlay }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Palette.wood, lineWidth: 12))
@@ -202,7 +206,10 @@ struct FrogWordArenaView: View {
         if mine.isDone { return "Seus palpites acabaram. Espere os outros" }
         if mine.attempts == 0 { return "Escreva uma palavra de \(engine.length) letras" }
         let left = FrogWordRules.chances - mine.attempts
-        return left == 1 ? "Último palpite, capriche!" : "Faltam \(left) palpites"
+        if left == 1 { return "Último palpite, capriche!" }
+        // Explica a cor na hora em que ela aparece; os palpites já estão contados no placar.
+        let hasMisplaced = engine.guesses(of: localPlayerId).last?.marks.contains(.misplaced) == true
+        return hasMisplaced ? "Amarela: está em outro lugar" : "Faltam \(left) palpites"
     }
 
     private func answer(_ result: FrogWordResult, compact: Bool) -> some View {
@@ -259,21 +266,24 @@ struct FrogWordArenaView: View {
         if let text { AccessibilityNotification.Announcement(text).post() }
     }
 
-    private var exitOverlay: some View {
-        ZStack {
+    private var menuOverlay: some View {
+        let compact = verticalSizeClass == .compact
+        return ZStack {
             Color.black.opacity(0.35)
-            VStack(spacing: 16) {
-                Text("Sair da partida?")
-                    .font(AppFont.display(32))
+            VStack(spacing: compact ? 8 : 16) {
+                Text("Menu da partida")
+                    .font(AppFont.display(compact ? 24 : 32))
                     .foregroundStyle(Palette.ink)
                 FeedbackToggles()
-                Button("Continuar jogando") { confirmingExit = false }
+                Button("Continuar jogando") { isMenuOpen = false }
                     .buttonStyle(ToyButtonStyle(kind: .primary))
+                Button("Como jogar") { isShowingRules = true }
+                    .buttonStyle(ToyButtonStyle(kind: .secondary))
                 Button("Sair da partida", action: onExit)
                     .buttonStyle(ToyButtonStyle(kind: .secondary))
             }
             .frame(maxWidth: 380)
-            .padding(28)
+            .padding(compact ? 16 : 28)
             .background(Palette.cream, in: RoundedRectangle(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28).stroke(Palette.wood, lineWidth: 4))
         }
@@ -541,12 +551,14 @@ struct FrogWordEmblem: View {
 private struct FrogWordHUDView: View {
     let engine: FrogWordEngine
     let localPlayerId: String
+    /// iPhone SE com o chat ao lado.
+    let isNarrow: Bool
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
-    /// iPhone com 3 ou mais jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    /// iPhone com 3 ou mais jogadores e o chat ao lado (2 no SE): só cabem nomes curtos e números.
+    private var isTight: Bool { compact && engine.players.count > (isNarrow ? 1 : 2) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {

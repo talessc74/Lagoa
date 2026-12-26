@@ -14,6 +14,8 @@ Jogo de descobrir a palavra, de 1 a 5 sapos. Os números ficam em
 - Descobrir no 1º palpite vale 10 pontos, e cada palpite a mais tira 1. O primeiro que descobre
   ganha +3 (só com mais de um jogador).
 - São 3 palavras por partida, sem repetir. Ganha quem somar mais pontos.
+- A dica diz se é bicho, natureza, comida ou coisa, e aparece acima do teclado conforme o ritmo.
+- Quando um palpite tem letra amarela, o recado acima do teclado diz o que ela significa.
 
 | Ritmo | Palavra | Dica |
 |---|---|---|
