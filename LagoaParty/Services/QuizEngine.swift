@@ -56,8 +56,10 @@ final class QuizEngine: Identifiable {
     @ObservationIgnored private var players: [PlayerState]
     @ObservationIgnored private var difficulty: Difficulty
     @ObservationIgnored private let bank: [QuizQuestion]
-    /// Perguntas embaralhadas que ainda não saíram; "Jogar de novo" continua daqui.
-    @ObservationIgnored private var upcoming: [QuizQuestion] = []
+    /// Só com o banco do app: parte da partida são continhas montadas na hora.
+    @ObservationIgnored private let hasSums: Bool
+    /// O que já apareceu, para não repetir tão cedo.
+    @ObservationIgnored private let history: QuizHistory
     @ObservationIgnored private var round: [QuizQuestion] = []
     @ObservationIgnored private var phase: GamePhase = .lobby
     @ObservationIgnored private var step: QuizStep = .reading
@@ -87,18 +89,22 @@ final class QuizEngine: Identifiable {
     /// Cliente: última pergunta avisada ao host (partida e número).
     @ObservationIgnored private var shownQuestion: [Int] = []
 
+    /// Sem `bank`, usa as perguntas do app e a memória deste aparelho.
     init(
         players: [PlayerState],
         localPlayerId: String,
         difficulty: Difficulty = .breeze,
-        bank: [QuizQuestion] = QuizBank.bundled,
+        bank: [QuizQuestion]? = nil,
+        history: QuizHistory? = nil,
         seed: UInt64 = .random(in: 0...UInt64.max),
         isMirror: Bool = false
     ) {
         self.players = players
         self.localPlayerId = localPlayerId
         self.difficulty = difficulty
-        self.bank = bank
+        self.bank = bank ?? QuizBank.bundled
+        self.hasSums = bank == nil
+        self.history = history ?? (bank == nil ? .onDevice : QuizHistory())
         self.isMirror = isMirror
         rng = SeededGenerator(seed: seed)
     }
@@ -126,9 +132,7 @@ final class QuizEngine: Identifiable {
     }
 
     func setDifficulty(_ newDifficulty: Difficulty) {
-        guard newDifficulty != difficulty else { return }
         difficulty = newDifficulty
-        upcoming = []
     }
 
     func start() {
@@ -149,23 +153,16 @@ final class QuizEngine: Identifiable {
         ask()
     }
 
-    /// Tira as próximas perguntas do monte. Só repete quando o monte acaba, e
-    /// nunca duas iguais na mesma partida.
+    /// Perguntas do banco e continhas, misturadas. Nunca duas iguais na mesma partida.
     private func drawQuestions(_ count: Int) -> [QuizQuestion] {
-        let pool = bank.filter { $0.level == difficulty }
-        var drawn = Array(upcoming.prefix(count))
-        upcoming.removeFirst(drawn.count)
-        if drawn.count < count {
-            let fresh = pool.filter { !drawn.contains($0) }.shuffled(using: &rng)
-            let missing = count - drawn.count
-            drawn += fresh.prefix(missing)
-            upcoming = Array(fresh.dropFirst(missing))
-        }
-        return drawn
+        let sums = hasSums ? history.draw(QuizSums.count(in: count), from: QuizSums.all(for: difficulty), using: &rng) : []
+        let written = history.draw(count - sums.count, from: bank.filter { $0.level == difficulty }, using: &rng)
+        return (written + sums).shuffled(using: &rng)
     }
 
     private func ask() {
         let question = round[questionIndex]
+        history.record(question.text)
         let wrong = question.wrong.shuffled(using: &rng).prefix(QuizRules(difficulty: difficulty).leafCount - 1)
         options = ([question.correct] + wrong).shuffled(using: &rng)
         correctLeaf = options.firstIndex(of: question.correct) ?? 0
@@ -216,6 +213,8 @@ final class QuizEngine: Identifiable {
         let question = [view.matchId, view.questionNumber]
         guard view.phase == .playing, view.step == .reading, isPlaying, question != shownQuestion else { return }
         shownQuestion = question
+        // Este aparelho pode ser o host da próxima sala.
+        history.record(view.text)
         onQuestionShown?(view.questionNumber)
     }
 

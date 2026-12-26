@@ -119,6 +119,13 @@ As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, cop
 - Pergunta com até 70 letras e resposta com até 18, para caber na placa e na folha.
 - Três respostas erradas. A ordem das folhas é sorteada pelo jogo.
 - Uma figura (emoji) e um espaço no começo da resposta aparecem grandes na folha.
+- Contas simples ("Quanto é 3 + 2?") não precisam entrar: o jogo monta na hora, uma em cada
+  quatro perguntas da partida (`QuizSums`).
+
+Para ninguém decorar, o aparelho guarda as perguntas que já mostrou (`QuizHistory`), mesmo
+trocando de jogo ou fechando o app. O sorteio dá preferência às que nunca saíram e depois às vistas
+há mais tempo. Na sala, vale a memória do aparelho do host; os outros também anotam o que viram,
+para quando forem o host.
 
 `QuizGameTests` confere o arquivo todo. No app, uma linha com erro fica de fora e as outras
 continuam valendo.

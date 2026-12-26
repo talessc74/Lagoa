@@ -70,9 +70,10 @@ struct QuizGameTests {
     }
 
     @Test(arguments: Difficulty.allCases)
-    func cadaNivelTemPerguntasParaDuasPartidasETodosOsTemas(level: Difficulty) {
+    func cadaNivelTemPerguntasParaSeisPartidasETodosOsTemas(level: Difficulty) {
         let questions = QuizBank.bundled.filter { $0.level == level }
-        #expect(questions.count >= QuizRules(difficulty: level).questionCount * 2)
+        let perGame = QuizRules(difficulty: level).questionCount
+        #expect(questions.count >= (perGame - QuizSums.count(in: perGame)) * 6)
         #expect(Set(questions.map(\.topic)) == Set(QuizTopic.allCases))
     }
 
@@ -331,6 +332,89 @@ struct QuizGameTests {
             }
             #expect(seen.count == 8 && Set(seen).count == 8)
         }
+    }
+
+    // MARK: Sorteio
+
+    /// Joga uma partida inteira sozinho e devolve as perguntas que apareceram.
+    private func playedTexts(_ game: QuizEngine) -> [String] {
+        game.start()
+        var texts: [String] = []
+        while game.view.phase == .playing {
+            if game.view.step == .reading { texts.append(game.view.text) }
+            game.advance(by: 25)
+        }
+        return texts
+    }
+
+    /// Sair da sala ou trocar de jogo cria outro motor; fechar o app cria outra memória.
+    @Test func perguntasVistasNaoVoltamDepoisDeFecharOApp() throws {
+        let suite = "quiz-historico-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var seen: [String] = []
+        for seed in 1...3 {
+            let game = QuizEngine(
+                players: [frog("a")], localPlayerId: "a", difficulty: .calm, bank: bank(24),
+                history: QuizHistory(defaults: defaults), seed: UInt64(seed)
+            )
+            seen += playedTexts(game)
+        }
+        #expect(seen.count == 24 && Set(seen).count == 24)
+    }
+
+    @Test func depoisDeVerTudoAsRecentesEsperamEAOrdemMuda() {
+        let history = QuizHistory()
+        let pool = bank(20)
+        pool.forEach { history.record($0.text) }
+        let recent = Set(pool.suffix(10).map(\.text))
+        var orders: Set<[String]> = []
+        for seed in 1...5 {
+            var rng = SeededGenerator(seed: UInt64(seed))
+            let drawn = history.draw(8, from: pool, using: &rng).map(\.text)
+            #expect(Set(drawn).count == 8 && recent.isDisjoint(with: drawn))
+            orders.insert(drawn)
+        }
+        #expect(orders.count > 1)
+    }
+
+    /// Só conta como vista a pergunta que apareceu: sair no meio não gasta as outras.
+    @Test func sairNoMeioNaoGastaAsOutrasPerguntas() {
+        let history = QuizHistory()
+        let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: .calm, bank: bank(), history: history, seed: 2)
+        game.start()
+        #expect(history.seen == [game.view.text])
+    }
+
+    @Test func convidadoTambemAnotaOQueViu() {
+        let host = waitingGame(["a", "b"])
+        let history = QuizHistory()
+        let mirror = QuizEngine(players: [], localPlayerId: "b", bank: [], history: history, isMirror: true)
+        mirror.apply(host.snapshot(for: "b", matchId: 1, sequence: 1))
+        mirror.advance(by: 0.03)
+        #expect(history.seen == [host.view.text])
+    }
+
+    @Test(arguments: Difficulty.allCases)
+    func continhasEstaoCertasESaoMuitas(level: Difficulty) throws {
+        let sums = QuizSums.all(for: level)
+        #expect(sums.count >= 30 && Set(sums.map(\.text)).count == sums.count)
+        for sum in sums {
+            #expect(sum.isPlayable && sum.level == level, "\(sum.text)")
+            let parts = sum.text.dropFirst("Quanto é ".count).dropLast().split(separator: " ")
+            let first = try #require(Int(parts[0])), second = try #require(Int(parts[2]))
+            let result = parts[1] == "+" ? first + second : parts[1] == "-" ? first - second : first * second
+            #expect(sum.correct == "\(result)", "\(sum.text)")
+        }
+    }
+
+    @Test(arguments: Difficulty.allCases)
+    func partidaDoAppMisturaBancoEContinhas(level: Difficulty) {
+        let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: level, history: QuizHistory(), seed: 4)
+        let texts = playedTexts(game)
+        let sums = Set(QuizSums.all(for: level).map(\.text))
+        #expect(texts.count == game.rules.questionCount && Set(texts).count == texts.count)
+        #expect(texts.filter(sums.contains).count == QuizSums.count(in: texts.count))
     }
 
     @Test func semPerguntasAcabaEmVezDeTravar() {
