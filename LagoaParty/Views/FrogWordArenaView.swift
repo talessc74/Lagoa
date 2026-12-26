@@ -643,7 +643,7 @@ private struct FrogWordScoreCard: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, crowded ? 6 : (isTight ? 6 : 10))
+        .padding(.horizontal, isTight ? 6 : 10)
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(
