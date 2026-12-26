@@ -189,3 +189,11 @@ struct JoinRetryTests {
         #expect(!room.needsScreenOn)
     }
 }
+
+struct KeepAliveTests {
+    /// Quem está com uma versão anterior recebe a batida e a descarta como pacote estragado.
+    @Test func versaoAnteriorIgnoraABatida() {
+        #expect(throws: (any Error).self) { try NetworkPacket.decode(KeepAlive.beat) }
+        #expect(!CompactPacket.isPacked(KeepAlive.beat))
+    }
+}

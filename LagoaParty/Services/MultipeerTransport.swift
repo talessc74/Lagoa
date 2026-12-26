@@ -7,6 +7,9 @@ final class MultipeerTransport: NSObject, NearbyTransport {
     /// Precisa bater com `_lagoagame._tcp` em `NSBonjourServices` no Info.plist.
     static let serviceType = "lagoagame"
     private static let inviteTimeout: TimeInterval = 15
+    /// Folga entre conectar e parar de procurar: a conexão direta ainda está se firmando,
+    /// e as duas usam o mesmo rádio.
+    private static let browsingTail: Duration = .seconds(5)
 
     var onEvent: ((TransportEvent) -> Void)?
 
@@ -14,6 +17,8 @@ final class MultipeerTransport: NSObject, NearbyTransport {
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
     private var peers: [MCPeerID: Peer] = [:]
+    private var heartbeat: Task<Void, Never>?
+    private var pausingBrowser: Task<Void, Never>?
 
     func host(name: String) {
         let peer = openSession(name: name)
@@ -50,15 +55,30 @@ final class MultipeerTransport: NSObject, NearbyTransport {
 
     func resumeHosting() { advertiser?.startAdvertisingPeer() }
 
-    func pauseBrowsing() { browser?.stopBrowsingForPeers() }
+    func pauseBrowsing() {
+        pausingBrowser?.cancel()
+        pausingBrowser = Task { [weak self] in
+            try? await Task.sleep(for: Self.browsingTail)
+            guard !Task.isCancelled else { return }
+            self?.browser?.stopBrowsingForPeers()
+        }
+    }
 
-    func resumeBrowsing() { browser?.startBrowsingForPeers() }
+    /// Recomeça a procura do zero, para achar de novo uma sala que já tinha aparecido.
+    func resumeBrowsing() {
+        pausingBrowser?.cancel()
+        browser?.stopBrowsingForPeers()
+        browser?.startBrowsingForPeers()
+    }
 
     func send(_ data: Data, to peers: [Peer], reliable: Bool) throws {
         try session?.send(data, toPeers: peers.compactMap(peerID(for:)), with: reliable ? .reliable : .unreliable)
     }
 
     func stop() {
+        heartbeat?.cancel()
+        heartbeat = nil
+        pausingBrowser?.cancel()
         advertiser?.stopAdvertisingPeer()
         browser?.stopBrowsingForPeers()
         session?.disconnect()
@@ -80,6 +100,19 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         let session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .required)
         session.delegate = self
         self.session = session
+    }
+
+    /// Manda uma batida por segundo enquanto houver alguém conectado.
+    private func startHeartbeat() {
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let session = self?.session, !session.connectedPeers.isEmpty else { return }
+                // Uma batida perdida não faz falta: outra sai em um segundo.
+                try? session.send(KeepAlive.beat, toPeers: session.connectedPeers, with: .unreliable)
+                try? await Task.sleep(for: KeepAlive.interval)
+            }
+        }
     }
 
     /// O mesmo MCPeerID vira sempre o mesmo Peer. Dois aparelhos podem ter o mesmo
@@ -118,7 +151,9 @@ extension MultipeerTransport: MCSessionDelegate {
             MainActor.assumeIsolated {
                 guard session === self.session else { return }
                 switch state {
-                case .connected: self.onEvent?(.connected(self.peer(for: peerID)))
+                case .connected:
+                    self.startHeartbeat()
+                    self.onEvent?(.connected(self.peer(for: peerID)))
                 case .notConnected: self.onEvent?(.disconnected(self.peer(for: peerID)))
                 case .connecting: break
                 @unknown default: break
@@ -128,6 +163,7 @@ extension MultipeerTransport: MCSessionDelegate {
     }
 
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
+        guard data != KeepAlive.beat else { return }
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 guard session === self.session else { return }

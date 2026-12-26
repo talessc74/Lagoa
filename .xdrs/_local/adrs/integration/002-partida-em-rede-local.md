@@ -95,6 +95,10 @@ A entrada na sala deve ter prazo e ser repetida até 3 vezes, cada uma com uma `
 
 A tela não deve apagar sozinha enquanto o aparelho está na sala, entrando ou esperando para voltar. Com a tela apagada, o iOS corta a rede local.
 
+#### 19-idle-connection-must-be-kept-alive
+
+Cada aparelho conectado na rede local deve mandar uma batida (`KeepAlive`) por segundo, sem garantia de entrega. Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada. O convidado deve esperar alguns segundos depois de entrar antes de parar a procura da regra 13.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
@@ -104,6 +108,7 @@ A tela não deve apagar sozinha enquanto o aparelho está na sala, entrando ou e
 - [PR 42](https://github.com/talessc74/Lagoa/pull/42) - sala para 5
 - [MCSession](https://developer.apple.com/documentation/multipeerconnectivity/mcsession) - teto de 8 aparelhos
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/8114) - parar a descoberta depois de conectar
+- [Apple Developer Forums](https://developer.apple.com/forums/thread/691072) - conexão direta parada cai; batida por segundo evita
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/811978) - conexão presa em "conectando" fora de uma rede Wi-Fi
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/803339) - convite que falha e passa ao repetir
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)
