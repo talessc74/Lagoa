@@ -104,7 +104,7 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { isMenuOpen = true }
+                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { isMenuOpen = true }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -551,12 +551,14 @@ struct FrogWordEmblem: View {
 private struct FrogWordHUDView: View {
     let engine: FrogWordEngine
     let localPlayerId: String
+    /// iPhone SE com o chat ao lado.
+    let isNarrow: Bool
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
-    /// iPhone com 3 ou mais jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    /// iPhone com 3 ou mais jogadores e o chat ao lado (2 no SE): só cabem nomes curtos e números.
+    private var isTight: Bool { compact && engine.players.count > (isNarrow ? 1 : 2) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {
