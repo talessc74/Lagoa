@@ -176,6 +176,7 @@ final class MatchController {
         case .frogWord: startFrogWord()
         case .hangman: startHangman()
         }
+        multipeer.matchChanged(isRunning: isArenaOpen)
     }
 
     private func startPond() {
@@ -196,6 +197,7 @@ final class MatchController {
             // De volta à sala, o próximo da lista já fica escolhido.
             if isMatchOver, let next = nextInQueue { promote(next) }
             closeGames()
+            multipeer.matchChanged(isRunning: false)
             broadcastLobby()
         } else {
             // A última foto fica guardada, para o jogador poder voltar.

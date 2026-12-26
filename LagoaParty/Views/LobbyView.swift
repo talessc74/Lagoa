@@ -462,6 +462,11 @@ struct LobbyView: View {
                     Text("Procurando salas na rede…").font(AppFont.body(16, weight: 700))
                 }
                 .tint(Palette.ink)
+                // Durante a partida a sala não é anunciada, para o Wi-Fi ficar livre.
+                Text("Se os amigos já estão jogando, a sala aparece quando a partida acabar.")
+                    .font(AppFont.body(14, weight: 700))
+                    .foregroundStyle(Palette.inkMid)
+                    .multilineTextAlignment(.center)
             } else {
                 ForEach(multipeer.discoveredRooms) { room in
                     Button {

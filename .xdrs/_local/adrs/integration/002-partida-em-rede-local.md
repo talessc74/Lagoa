@@ -71,6 +71,18 @@ Campo novo em `PlayerState` ou em pacote que já existe deve ser opcional. Apare
 
 O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinho na mesma sala, com a conversa de antes, ou ser avisado de que ela fechou. Se quem saiu foi o anfitrião, os convidados devem esperar por ele por um tempo limitado. Quem caiu no meio de uma partida deve assistir até a próxima.
 
+#### 13-room-must-not-be-announced-during-a-match
+
+O anfitrião deve parar de anunciar a sala enquanto houver uma partida aberta e voltar a anunciar quando ela fechar. Se alguém cair no meio, o anúncio deve voltar por tempo limitado, para cumprir a regra 12. O convidado deve parar de procurar salas assim que entra. A Apple avisa que essa descoberta disputa o rádio com o Wi-Fi da casa. Quem chega no meio de uma partida só encontra a sala depois dela.
+
+#### 14-continuous-photos-must-fit-in-one-wifi-packet
+
+Foto enviada várias vezes por segundo deve ir sem garantia de entrega e, com a sala cheia, ter até 1350 bytes em pelo menos 95% dos envios. `ConnectionLoadTests` mede isso, e jogo novo com envio contínuo deve entrar no teste. O formato compacto (`CompactPacket`) deve ir só para aparelho que avisou no `hello` que sabe ler. Os outros devem receber JSON.
+
+#### 15-client-clock-must-follow-the-host-smoothly
+
+O cliente deve corrigir aos poucos a diferença pequena entre o relógio dele e o da foto, com `MirrorClock` ou regra equivalente do motor. Copiar o relógio de cada foto faz o sapo ir e voltar.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
@@ -79,4 +91,5 @@ O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinh
 - [PR 34](https://github.com/talessc74/Lagoa/pull/34) - conversa e volta para a sala
 - [PR 42](https://github.com/talessc74/Lagoa/pull/42) - sala para 5
 - [MCSession](https://developer.apple.com/documentation/multipeerconnectivity/mcsession) - teto de 8 aparelhos
+- [Apple Developer Forums](https://developer.apple.com/forums/thread/8114) - parar a descoberta depois de conectar
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)

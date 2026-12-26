@@ -40,6 +40,10 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         browser.invitePeer(peerID, to: session, withContext: nil, timeout: Self.inviteTimeout)
     }
 
+    func pauseHosting() { advertiser?.stopAdvertisingPeer() }
+
+    func resumeHosting() { advertiser?.startAdvertisingPeer() }
+
     func pauseBrowsing() { browser?.stopBrowsingForPeers() }
 
     func resumeBrowsing() { browser?.startBrowsingForPeers() }

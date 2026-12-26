@@ -40,6 +40,9 @@ protocol NearbyTransport: RoomTransport {
     func host(name: String)
     func browse(name: String)
     func join(_ peer: Peer)
+    /// Anfitrião: para de anunciar a sala (e volta). Quem já entrou continua conectado.
+    func pauseHosting()
+    func resumeHosting()
     func pauseBrowsing()
     func resumeBrowsing()
 }
