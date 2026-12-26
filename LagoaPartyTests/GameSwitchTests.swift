@@ -24,7 +24,8 @@ struct GameSwitchTests {
             match.memory != nil ? .memory : nil, match.quiz != nil ? .quiz : nil,
             match.dance != nil ? .leafDance : nil, match.race != nil ? .race : nil,
             match.tag != nil ? .tag : nil, match.hideSeek != nil ? .hideSeek : nil,
-            match.dragonfly != nil ? .dragonfly : nil, match.hangman != nil ? .hangman : nil,
+            match.dragonfly != nil ? .dragonfly : nil, match.frogWord != nil ? .frogWord : nil,
+            match.hangman != nil ? .hangman : nil,
         ].compactMap { $0 }
     }
 
@@ -59,6 +60,9 @@ struct GameSwitchTests {
         case .dragonfly:
             let engine = DragonflyEngine(players: players, settings: MatchSettings(mode: .dragonfly))
             return .dragonflyState(engine.snapshot(matchId: number, sequence: number))
+        case .frogWord:
+            let engine = FrogWordEngine(players: players, difficulty: .calm)
+            return .frogWordState(engine.snapshot(for: "b", matchId: number, sequence: number))
         case .hangman:
             let engine = HangmanEngine(players: players, difficulty: .calm)
             return .hangmanState(engine.snapshot(for: "b", matchId: number, sequence: number))

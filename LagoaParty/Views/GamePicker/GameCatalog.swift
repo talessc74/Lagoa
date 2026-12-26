@@ -60,6 +60,8 @@ enum GameEmblem: Equatable {
     case crocodile
     case hiddenFirefly
     case dragonfly
+    /// Três letras com as cores dos palpites.
+    case frogWord
     /// Folha com uma letra escondida.
     case hangman
 }
@@ -282,6 +284,25 @@ extension GameMode {
                     GameRule(icon: .symbol("star.fill"), title: "Libélula dourada", detail: "É mais rápida e vale +\(DragonflyKind.golden.points)."),
                     GameRule(icon: .symbol("bolt.fill"), title: "Pegas seguidas", detail: "Pegue sem errar: cada uma vale +\(DragonflyScoring.comboStep) a mais. Errou, começa de novo."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem tiver mais pontos quando o tempo acabar."),
+                ]
+            )
+        case .frogWord:
+            return GameInfo(
+                title: "Palavra do Sapo",
+                tagline: "Descubra a palavra em poucos palpites!",
+                players: 1...5,
+                solo: .alone,
+                emblem: .frogWord,
+                scene: FrogWordPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("textformat.abc"), title: "Dê um palpite", detail: "Escreva uma palavra e toque em ✓. Todos procuram a mesma palavra, ao mesmo tempo."),
+                    GameRule(icon: .symbol("circle.fill"), title: "Verde", detail: "A letra está na palavra e no lugar certo. Ela vira uma folha redonda."),
+                    GameRule(icon: .symbol("arrow.left.arrow.right"), title: "Amarelo", detail: "A letra está na palavra, mas em outro lugar."),
+                    GameRule(icon: .symbol("xmark"), title: "Apagada", detail: "Essa letra não está na palavra. Acento não conta: A serve para Ã."),
+                    GameRule(icon: .symbol("star.fill"), title: "Poucos palpites", detail: "Descobrir no 1º vale \(FrogWordScoring.best). Cada palpite a mais tira 1 ponto. São \(FrogWordRules.chances) palpites."),
+                    GameRule(icon: .symbol("hare.fill"), title: "Primeiro sapo", detail: "Quem descobrir primeiro ganha +\(FrogWordScoring.first). Os outros têm mais \(Int(FrogWordEngine.lastCallTime)) segundos."),
+                    GameRule(icon: .symbol("eye.slash.fill"), title: "Segredo", detail: "Ninguém vê as letras dos outros, só quantos palpites eles já deram."),
+                    GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem tiver mais pontos depois de \(FrogWordEngine.rounds) palavras."),
                 ]
             )
         case .hangman:

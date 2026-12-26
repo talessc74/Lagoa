@@ -179,6 +179,14 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 - Cada um se esconde uma vez (em dupla, duas). Sozinho são 5 rodadas e o computador esconde.
 - O esconderijo fica no host. `snapshot(for:)` monta uma foto por jogador, só com o brilho dele.
 
+### Palavra do Sapo
+
+Todos tentam descobrir a mesma palavra, ao mesmo tempo, cada um com 6 palpites. Letra verde está
+no lugar, amarela está em outro lugar, apagada não está. Descobrir no primeiro palpite vale 10, e
+cada palpite a mais tira 1; o primeiro que descobre ganha +3. O ritmo muda o tamanho da palavra
+(4, 5 ou 6 letras). Regras em `Design/PalavraDoSapo.md`; motor em `Services/FrogWordEngine.swift`;
+palavras em `FrogWordList`. A palavra e as letras de cada um ficam só no host e com o dono.
+
 ### Forca da Lagoa
 
 Um escolhe a palavra no próprio aparelho e os outros chutam as letras, um de cada vez e em

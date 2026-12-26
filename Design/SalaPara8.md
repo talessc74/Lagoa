@@ -18,6 +18,7 @@ anfitrião. Subir para 8 depende do sim do dono do projeto e troca a regra
 | Jogo | Hoje | No plano | O que muda |
 |---|---|---|---|
 | Quiz do Brejo | 5 | 8 | Placar compacto e lugar para 8 sapos nas folhas. Todos respondem juntos, ninguém espera |
+| Palavra do Sapo | 5 | 8 | Placar compacto. Todos procuram a mesma palavra juntos, ninguém espera |
 | Pesca de Libélulas | 5 | 8 | Placar compacto; conferir se há libélulas para todos |
 | Corrida da Lagoa | 5 | 8 | Raias mais finas no iPhone, ou a tela mostra só a sua raia e a posição dos outros |
 | Disputa | 5 | 8 | A conta de folhas e vaga-lumes já cresce com os sapos; falta conferir o aperto na tela |
@@ -28,9 +29,6 @@ anfitrião. Subir para 8 depende do sim do dono do projeto e troca a regra
 | Esconde-esconde de Vaga-lume | 5 | 5 | Cada um esconde uma vez, e os outros esperam até 20 s por rodada |
 | Forca da Lagoa | 5 | 5 | Chutes em turnos de até 20 s: com 8, a espera entre dois chutes chega a 2 minutos |
 | Batalha dos Sapos | 2 | 2 | É um duelo |
-
-A Palavra do Sapo ainda não está no `main`. Todos jogam ao mesmo tempo nela, então ela deve
-caber em 8; decidir quando ela entrar.
 
 ## Etapas
 
@@ -61,7 +59,7 @@ projeto escolher.
 
 ### 3. Jogos em que todos jogam juntos e a tela é simples
 
-Quiz do Brejo, Pesca de Libélulas e Corrida da Lagoa. A sala passa a aceitar 8, e os outros
+Quiz do Brejo, Palavra do Sapo, Pesca de Libélulas e Corrida da Lagoa. A sala passa a aceitar 8, e os outros
 jogos continuam em 5.
 
 ### 4. Jogos na lagoa cheia

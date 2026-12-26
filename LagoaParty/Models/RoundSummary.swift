@@ -22,6 +22,7 @@ struct RoundSummary: Equatable {
             case tagCoins
             case goldenDragonfly
             case letterHunter
+            case wordFinder
         }
 
         let kind: Kind
@@ -43,6 +44,7 @@ struct RoundSummary: Equatable {
             case .tagCoins: return "Caça-moedas"
             case .goldenDragonfly: return "Libélulas douradas"
             case .letterHunter: return "Caçador de letras"
+            case .wordFinder: return "Detetive de palavras"
             }
         }
 
@@ -64,6 +66,7 @@ struct RoundSummary: Equatable {
             case .tagCatches: return "\(names) · sapos pegos"
             case .tagCoins: return "\(names) · moedas"
             case .letterHunter: return "\(names) · letras certas"
+            case .wordFinder: return "\(names) · palavras descobertas"
             case .bestCombo, .fireflyHunter, .goldenDragonfly: return names
             }
         }
@@ -158,6 +161,20 @@ struct RoundSummary: Equatable {
         ].compactMap { $0 }
     }
 
+    /// Palavra do Sapo. Destaque: quem descobriu mais palavras na partida.
+    init(frogWordPlayers players: [PlayerState], found: [String: Int]) {
+        mode = .frogWord
+        let ordered = Self.ordered(players)
+        placements = Self.placements(ordered)
+        teamScore = 0
+        let values = ordered.map { ($0, found[$0.id] ?? 0) }
+        if let best = values.map(\.1).max(), best >= 1 {
+            highlights = [Highlight(kind: .wordFinder, players: values.filter { $0.1 == best }.map(\.0), value: best)]
+        } else {
+            highlights = []
+        }
+    }
+
     /// Forca da Lagoa. Destaque: quem achou mais letras certas na partida.
     init(hangmanPlayers players: [PlayerState], hits: [String: Int]) {
         mode = .hangman
@@ -180,6 +197,7 @@ struct RoundSummary: Equatable {
         case .tag: return "Nenhum destaque desta vez. Na próxima, junte moedas e pegue os sapos!"
         case .hideSeek: return "Ninguém achou o vaga-lume desta vez. Siga o brilho mais forte!"
         case .dragonfly: return "Nenhum destaque desta vez. Na próxima, tente pegar duas libélulas seguidas!"
+        case .frogWord: return "Ninguém descobriu desta vez. Comece com palavras cheias de vogais!"
         case .hangman: return "Ninguém achou letra desta vez. Comece pelas vogais: A, E, O!"
         default: return "Nenhum destaque desta vez. Na próxima, tente combos, vaga-lumes e pousos no centro!"
         }
