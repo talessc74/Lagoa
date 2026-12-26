@@ -43,6 +43,7 @@ Cores dos sapos (jogadores) — diferem também em luminosidade, não só no mat
 | `frog.blue` | `#2BA6C4` |
 | `frog.yellow` | `#F2B429` |
 | `frog.purple` | `#9B5DE5` |
+| `frog.pink` | `#FFB3CF` |
 
 Enfeites do sapo, escolhidos em "Seu sapo" e iguais em todas as cores
 (`AccessoryDrawing`): lacinho rosa na lateral da cabeça, inclinado acima de um olho, sem cobri-lo (Menina) e gravata borboleta vermelha de

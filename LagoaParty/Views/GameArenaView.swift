@@ -113,6 +113,8 @@ struct GameArenaView: View {
                 if !isCompact {
                     TopHUDView(engine: engine, localPlayerId: localPlayerId, onExit: onExit)
                         .padding(10)
+                        // A sombra da moldura desce 5 pt a mais em cima.
+                        .padding(.top, 4)
                 }
                 Spacer()
                 if let hint {

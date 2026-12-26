@@ -6,7 +6,7 @@ depende da conta paga de desenvolvedor da Apple.
 
 ## Limites
 
-- Até 4 jogadores, como na rede local. É uma escolha do jogo, não da Apple.
+- Até 5 jogadores, como na rede local. É uma escolha do jogo, não da Apple.
 - Só iPhone e iPad, cada jogador com a sua conta do Game Center.
 - Só entra quem foi convidado. Não há sorteio com desconhecidos.
 - Ninguém entra depois que a sala abriu, e se o anfitrião sair a sala fecha.

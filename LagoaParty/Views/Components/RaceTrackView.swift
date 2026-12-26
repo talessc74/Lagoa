@@ -209,6 +209,12 @@ struct RaceLanesView: View {
     let clock: TimeInterval
     let compact: Bool
 
+    /// Com cinco raias no iPhone elas afinam, para o mapa não roubar altura da pista.
+    private var laneHeight: CGFloat {
+        guard compact else { return 32 }
+        return game.racers.count > 4 ? 17 : 20
+    }
+
     var body: some View {
         VStack(spacing: compact ? 2 : 5) {
             ForEach(game.racers) { racer in
@@ -216,13 +222,13 @@ struct RaceLanesView: View {
                 let isLocal = racer.id == localPlayerId
                 HStack(spacing: 8) {
                     Text(isLocal ? "Você" : player?.name ?? "Sapo")
-                        .font(AppFont.bodyFixed(compact ? 14 : 18, weight: 800))
+                        .font(AppFont.bodyFixed(compact ? min(14, laneHeight * 0.72) : 18, weight: 800))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: compact ? 72 : 110, alignment: .leading)
                     lane(racer, look: player?.look ?? .standard, isLocal: isLocal)
                 }
-                .frame(height: compact ? 20 : 32)
+                .frame(height: laneHeight)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(isLocal ? "Você" : player?.name ?? "Sapo")
                 .accessibilityValue(value(for: racer))

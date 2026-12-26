@@ -36,10 +36,10 @@ struct LeafDanceTests {
 
     // MARK: Folhas
 
-    @Test(arguments: [2, 3, 4])
+    @Test(arguments: [2, 3, 4, 5])
     func sobraUmaFolhaAMenosQueOsSapos(count: Int) {
         let game = engine((0..<count).map { "p\($0)" })
-        #expect(game.floatingLeaves.count == LeafDanceEngine.leafCount)
+        #expect(game.floatingLeaves.count == LeafDanceEngine.leafCount(for: game.players.count))
         run(game, to: .scramble)
         #expect(game.floatingLeaves.count == count - 1)
     }

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os
 
-/// A sala de até 4 aparelhos, no modelo host-authoritative: o host guarda a lista de
+/// A sala de até 5 aparelhos, no modelo host-authoritative: o host guarda a lista de
 /// jogadores e retransmite o chat; os clientes entram, se apresentam (`hello`) e
 /// conversam só com o host.
 ///
@@ -36,7 +36,8 @@ final class MultipeerManager {
     }
 
     /// Host + 3 clientes.
-    static let maxPlayers = 4
+    /// Com o anfitrião. O teto do Multipeer é 8: ver `Design/SalaPara8.md` antes de subir.
+    static let maxPlayers = 5
     nonisolated static let maxNameLength = 20
     /// Quanto tempo o balão com o emoji fica sobre o sapo.
     static let reactionDuration: Duration = .seconds(3)

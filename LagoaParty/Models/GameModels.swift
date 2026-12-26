@@ -80,6 +80,7 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
     case ciano
     case solar
     case neon
+    case lotus
 
     var id: String { rawValue }
 
@@ -89,6 +90,7 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
         case .ciano: return "Azul Ciano"
         case .solar: return "Amarelo Solar"
         case .neon: return "Roxo Neon"
+        case .lotus: return "Rosa Lótus"
         }
     }
 
@@ -104,6 +106,7 @@ enum FrogColor: String, CaseIterable, Codable, Identifiable {
         case .ciano: return "#2BA6C4"
         case .solar: return "#F2B429"
         case .neon: return "#9B5DE5"
+        case .lotus: return "#FFB3CF"
         }
     }
 }
@@ -390,8 +393,8 @@ enum NetworkPacket: Codable, Equatable {
 }
 
 extension NetworkPacket {
-    /// Tamanho máximo aceito para um pacote recebido. Um stateUpdate com 4 jogadores,
-    /// 18 folhas e os efeitos do momento fica na casa de poucos KB.
+    /// Tamanho máximo aceito para um pacote recebido. Um stateUpdate com 5 jogadores,
+    /// 20 folhas e os efeitos do momento fica na casa de poucos KB.
     static let maxPayloadBytes = 64 * 1024
 
     /// `stateUpdate` contínuo pode ir sem garantia de entrega; o resto precisa chegar.

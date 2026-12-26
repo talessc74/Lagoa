@@ -100,7 +100,7 @@ Para pôr um jogo novo:
 ### Quiz do Brejo
 
 A pergunta aparece, as folhas com as respostas sobem e cada sapinho dá um pulo só. Quem
-acerta primeiro ganha 40 pontos, depois 30, 20 e 10. Folha errada afunda. O ritmo escolhido
+acerta primeiro ganha 40 pontos, depois 30, 20 e 10 (o quinto também ganha 10). Folha errada afunda. O ritmo escolhido
 na sala muda as perguntas: Calmaria (3 folhas, 20 s), Brisa (4 folhas, 15 s) e Correnteza
 (4 folhas, 10 s). O host manda para cada aparelho só o que ele pode ver: a resposta certa e
 a folha dos outros aparecem juntas, no fim da pergunta.
@@ -164,7 +164,7 @@ da Apple.
 
 ### Dança das Folhas
 
-Dança das cadeiras na lagoa, para 2 a 4 jogadores ou sozinho contra três sapos do
+Dança das cadeiras na lagoa, para 2 a 5 jogadores ou sozinho contra três sapos do
 computador. Regras em `Design/DancaDasFolhas.md`; motor em `Services/LeafDanceEngine.swift`.
 
 ### Esconde-esconde de Vaga-lume

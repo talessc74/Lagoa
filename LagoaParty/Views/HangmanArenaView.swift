@@ -91,6 +91,8 @@ struct HangmanArenaView: View {
     private var isLocalTurn: Bool { engine.turnId == localPlayerId }
     /// Quem escolheu e quem assiste não chutam: veem um cartão de cada um.
     private var isLocalGuesser: Bool { engine.guessers.contains { $0.id == localPlayerId } }
+    /// Sala com 5: quatro adivinhando ao mesmo tempo, e no iPhone tudo encolhe para caber.
+    private var isCrowded: Bool { engine.guessers.count > 3 }
 
     // MARK: Lagoa
 
@@ -179,13 +181,14 @@ struct HangmanArenaView: View {
                         misses: engine.misses(of: localPlayerId),
                         frog: engine.player(localPlayerId)?.look ?? .standard,
                         fell: engine.isOut(localPlayerId),
-                        compact: compact
+                        compact: compact,
+                        crowded: isCrowded
                     )
                     // No iPhone falta altura; no iPad, com 8 folhas, falta largura.
-                    let chips = compact ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
+                    let chips = compact ? AnyLayout(HStackLayout(spacing: isCrowded ? 4 : 6)) : AnyLayout(VStackLayout(spacing: 6))
                     chips {
                         ForEach(engine.guessers.filter { $0.id != localPlayerId }) { player in
-                            HangmanFoundChip(player: player, found: engine.found(by: player.id), total: engine.letterTotal, compact: compact)
+                            HangmanFoundChip(player: player, found: engine.found(by: player.id), total: engine.letterTotal, compact: compact, crowded: isCrowded)
                         }
                     }
                 }
@@ -198,6 +201,7 @@ struct HangmanArenaView: View {
                             total: engine.letterTotal,
                             isTurn: player.id == engine.turnId,
                             compact: compact,
+                            crowded: isCrowded,
                             letters: isLocalChooser ? letters(of: player.id) : nil,
                             leaves: max(0, engine.chances - engine.misses(of: player.id))
                         )
@@ -493,11 +497,13 @@ private struct HangmanFoundChip: View {
     let found: Int
     let total: Int
     let compact: Bool
+    let crowded: Bool
 
     var body: some View {
+        let frogSize: CGFloat = compact ? (crowded ? 16 : 20) : 28
         HStack(spacing: compact ? 4 : 8) {
             FrogView(look: player.look, showsBelly: false)
-                .frame(width: compact ? 20 : 28, height: compact ? 20 : 28)
+                .frame(width: frogSize, height: frogSize)
             // No iPhone só cabem os números; o nome está no placar, com o mesmo sapo.
             if !compact {
                 Text(player.name)
@@ -536,6 +542,7 @@ private struct HangmanFoundCard: View {
     let total: Int
     let isTurn: Bool
     let compact: Bool
+    let crowded: Bool
     /// `nil` para quem só está assistindo.
     let letters: [HangmanGuessedLetter]?
     let leaves: Int
@@ -563,8 +570,8 @@ private struct HangmanFoundCard: View {
                 chips(letters)
             }
         }
-        .padding(compact ? 8 : 16)
-        .frame(width: compact ? 116 : 170)
+        .padding(compact ? (crowded ? 6 : 8) : 16)
+        .frame(width: compact ? (crowded ? 102 : 116) : 170)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 18))
         .overlay(
             RoundedRectangle(cornerRadius: 18)
@@ -577,7 +584,7 @@ private struct HangmanFoundCard: View {
 
     /// Verde se a letra está na palavra, cinza se não, como no teclado.
     private func chips(_ letters: [HangmanGuessedLetter]) -> some View {
-        let side: CGFloat = compact ? 15 : 22
+        let side: CGFloat = compact ? (crowded ? 13 : 15) : 22
         let columns = Array(repeating: GridItem(.fixed(side), spacing: 2), count: 6)
         return LazyVGrid(columns: columns, spacing: 2) {
             ForEach(letters) { letter in
@@ -606,10 +613,11 @@ private struct HangmanBridgeView: View {
     /// As folhas acabaram e o sapo caiu na água.
     let fell: Bool
     let compact: Bool
+    let crowded: Bool
 
     var body: some View {
-        let size: CGFloat = compact ? 32 : 52
-        HStack(spacing: compact ? 4 : 8) {
+        let size: CGFloat = compact ? (crowded ? 26 : 32) : 52
+        HStack(spacing: compact ? (crowded ? 2 : 4) : 8) {
             ForEach(0..<chances, id: \.self) { index in
                 let sunk = index < misses
                 ZStack {
@@ -727,8 +735,8 @@ private struct HangmanHUDView: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
-    /// iPhone com 3 ou 4 jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    /// iPhone com 3 ou mais jogadores e o chat ao lado, ou iPad com 5: só cabem nomes curtos e números.
+    private var isTight: Bool { engine.players.count > (compact ? 2 : 4) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {
@@ -750,7 +758,8 @@ private struct HangmanHUDView: View {
                     isChooser: player.id == engine.chooserId,
                     isTurn: player.id == engine.turnId,
                     compact: compact,
-                    isTight: isTight
+                    isTight: isTight,
+                    crowded: compact && engine.players.count > 4
                 )
             }
             Spacer(minLength: 0)
@@ -796,36 +805,30 @@ private struct HangmanScoreCard: View {
     let isTurn: Bool
     let compact: Bool
     let isTight: Bool
+    /// iPhone com 5: o nome ocupa a largura toda, e o sapo desce para o lado dos pontos.
+    let crowded: Bool
 
     var body: some View {
-        HStack(spacing: isTight ? 4 : 8) {
-            Group {
-                if isChooser {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Palette.ink)
-                } else {
-                    FrogView(look: player.look, showsBelly: false)
+        Group {
+            if crowded {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    HStack(spacing: 3) {
+                        icon(size: 16).frame(width: 16, height: 16)
+                        score
+                    }
+                }
+            } else {
+                HStack(spacing: isTight ? 4 : 8) {
+                    icon(size: 18).frame(width: isTight ? 20 : 30, height: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        score
+                    }
                 }
             }
-            .frame(width: isTight ? 20 : 30, height: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
-                    .font(AppFont.bodyFixed(13, weight: 800))
-                    .foregroundStyle(Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text("\(player.score)")
-                    .font(AppFont.displayFixed(20))
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: player.score)
-            }
         }
-        .padding(.horizontal, isTight ? 6 : 10)
+        .padding(.horizontal, crowded ? 5 : (isTight ? 6 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(
@@ -837,6 +840,36 @@ private struct HangmanScoreCard: View {
             "\(player.name), \(player.score) \(player.score == 1 ? "ponto" : "pontos")"
                 + (isChooser ? ", escolheu a palavra" : "") + (isTurn ? ", é a vez dele" : "")
         )
+    }
+
+    @ViewBuilder
+    private func icon(size: CGFloat) -> some View {
+        if isChooser {
+            Image(systemName: "pencil")
+                .font(.system(size: size, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        } else {
+            FrogView(look: player.look, showsBelly: false)
+        }
+    }
+
+    private var name: some View {
+        Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
+            .font(AppFont.bodyFixed(13, weight: 800))
+            .foregroundStyle(Palette.ink.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(crowded ? 0.6 : 0.7)
+    }
+
+    private var score: some View {
+        Text("\(player.score)")
+            .font(AppFont.displayFixed(20))
+            .monospacedDigit()
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: player.score)
     }
 }
 

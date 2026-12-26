@@ -1,6 +1,6 @@
 # Dança das Folhas — regras
 
-A dança das cadeiras da lagoa, para 2 a 4 jogadores (ou 1 contra três sapos do
+A dança das cadeiras da lagoa, para 2 a 5 jogadores (ou 1 contra três sapos do
 computador no treino). Nome, arte e música são do Lagoa Party.
 
 ## Uma dança

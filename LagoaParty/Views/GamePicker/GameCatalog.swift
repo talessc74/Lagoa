@@ -98,7 +98,7 @@ struct GameInfo {
     let scene: any GamePreviewScene.Type
     let rules: [GameRule]
 
-    /// "1 a 4", "2".
+    /// "1 a 5", "2".
     var playersText: String {
         players.count == 1 ? "\(players.lowerBound)" : "\(players.lowerBound) a \(players.upperBound)"
     }
@@ -137,7 +137,7 @@ extension GameMode {
             return GameInfo(
                 title: "Disputa",
                 tagline: "Corra para pegar o vaga-lume!",
-                players: 1...4,
+                players: 1...5,
                 solo: .alone,
                 emblem: .pad(.golden),
                 scene: VersusPreview.self,
@@ -147,7 +147,7 @@ extension GameMode {
             return GameInfo(
                 title: "Equipe",
                 tagline: "Todos juntos num placar só!",
-                players: 2...4,
+                players: 2...5,
                 solo: .needsFriends,
                 emblem: .pad(.giant),
                 scene: TeamPreview.self,
@@ -176,7 +176,7 @@ extension GameMode {
             return GameInfo(
                 title: "Jogo da Memória",
                 tagline: "Ache as figuras iguais!",
-                players: 1...4,
+                players: 1...5,
                 solo: .alone,
                 emblem: .figure(.borboleta),
                 scene: MemoryPreview.self,
@@ -191,7 +191,7 @@ extension GameMode {
             return GameInfo(
                 title: "Quiz do Brejo",
                 tagline: "Pule na folha da resposta certa!",
-                players: 1...4,
+                players: 1...5,
                 solo: .alone,
                 emblem: .question,
                 scene: QuizPreview.self,
@@ -207,7 +207,7 @@ extension GameMode {
             return GameInfo(
                 title: "Dança das Folhas",
                 tagline: "A música parou? Pegue uma folha!",
-                players: 2...4,
+                players: 2...5,
                 solo: .againstComputer,
                 emblem: .leafDance,
                 scene: LeafDancePreview.self,
@@ -223,7 +223,7 @@ extension GameMode {
             return GameInfo(
                 title: "Corrida da Lagoa",
                 tagline: "Pule até a flor gigante primeiro!",
-                players: 2...4,
+                players: 2...5,
                 solo: .againstComputer,
                 emblem: .pad(.elastic),
                 scene: RacePreview.self,
@@ -239,7 +239,7 @@ extension GameMode {
             return GameInfo(
                 title: "Pega-pega do Jacaré",
                 tagline: "Fuja do jacaré e junte moedas!",
-                players: 2...4,
+                players: 2...5,
                 solo: .againstComputer,
                 emblem: .crocodile,
                 scene: TagPreview.self,
@@ -256,7 +256,7 @@ extension GameMode {
             return GameInfo(
                 title: "Esconde-esconde",
                 tagline: "Ache o vaga-lume pelo brilho!",
-                players: 1...4,
+                players: 1...5,
                 solo: .againstComputer,
                 emblem: .hiddenFirefly,
                 scene: HideSeekPreview.self,
@@ -274,7 +274,7 @@ extension GameMode {
             return GameInfo(
                 title: "Pesca de Libélulas",
                 tagline: "Pegue libélulas com a língua!",
-                players: 1...4,
+                players: 1...5,
                 solo: .alone,
                 emblem: .dragonfly,
                 scene: DragonflyPreview.self,
@@ -290,7 +290,7 @@ extension GameMode {
             return GameInfo(
                 title: "Palavra do Sapo",
                 tagline: "Descubra a palavra em poucos palpites!",
-                players: 1...4,
+                players: 1...5,
                 solo: .alone,
                 emblem: .frogWord,
                 scene: FrogWordPreview.self,
@@ -309,7 +309,7 @@ extension GameMode {
             return GameInfo(
                 title: "Forca da Lagoa",
                 tagline: "Descubra a palavra secreta!",
-                players: 1...4,
+                players: 1...5,
                 solo: .againstComputer,
                 emblem: .hangman,
                 scene: HangmanPreview.self,

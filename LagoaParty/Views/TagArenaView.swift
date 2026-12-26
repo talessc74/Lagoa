@@ -101,7 +101,8 @@ struct TagArenaView: View {
                     player: player,
                     isLocal: player.id == engine.localPlayerId,
                     isCroc: state.isCroc(player.id),
-                    compact: isCompact
+                    compact: isCompact,
+                    crowded: ScoreCard.isCrowded(state.players.count)
                 )
             }
             Spacer(minLength: 0)
@@ -121,6 +122,8 @@ struct TagArenaView: View {
         }
         .foregroundStyle(Palette.cream)
         .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 8)
         .frame(width: isCompact ? 92 : 116, height: isCompact ? 48 : 58)
         .background(ending ? Palette.actionStrong : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
@@ -302,6 +305,13 @@ private struct TagScoreCard: View {
     let isLocal: Bool
     let isCroc: Bool
     let compact: Bool
+    /// Mais de quatro na sala: a figura encolhe para o nome caber.
+    let crowded: Bool
+
+    private var figureWidth: CGFloat {
+        if crowded { return compact ? 24 : 30 }
+        return compact ? 30 : 42
+    }
 
     var body: some View {
         let tint = Color(hex: player.colorHex)
@@ -309,22 +319,24 @@ private struct TagScoreCard: View {
             Group {
                 if isCroc { CrocFaceView() } else { FrogView(look: player.look, showsBelly: false) }
             }
-            .frame(width: compact ? 30 : 42)
+            .frame(width: figureWidth)
             VStack(alignment: .leading, spacing: compact ? -4 : -1) {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(compact ? 13 : 15, weight: 800))
                     .foregroundStyle(Palette.inkMid)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(crowded ? 0.6 : 0.8)
                 Text("\(player.score)")
                     .font(AppFont.displayFixed(compact ? 19 : 24))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: player.score)
             }
         }
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, compact ? 8 : 12)
+        .padding(.horizontal, crowded ? 10 : (compact ? 8 : 12))
         .frame(maxWidth: compact ? 130 : 180, minHeight: compact ? 48 : 58, alignment: .leading)
         .background(isCroc ? Color(hex: "#E6F4D7") : .white, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint, lineWidth: isLocal ? 5 : 3))

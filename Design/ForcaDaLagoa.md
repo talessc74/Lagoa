@@ -1,6 +1,6 @@
 # Forca da Lagoa: regras
 
-Um jogador escolhe a palavra e os outros tentam acertar, de 1 a 4 sapos. Os números ficam em
+Um jogador escolhe a palavra e os outros tentam acertar, de 1 a 5 sapos. Os números ficam em
 `LagoaParty/Models/HangmanModels.swift`; as regras, no `HangmanEngine`.
 
 - Quem escolhe escreve a palavra secreta no próprio aparelho e, se quiser, uma dica curta.

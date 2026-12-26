@@ -26,7 +26,9 @@ struct TopHUDView: View {
                 pauseButton(size: 44)
                 TimerBadge(seconds: engine.secondsRemaining, compact: true)
             }
-            ForEach(engine.players) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, compact: true) }
+            ForEach(engine.players) {
+                ScoreCard(player: $0, isLocal: $0.id == localPlayerId, compact: true, crowded: isCrowded)
+            }
         } footer: {
             if engine.config.mode == .team {
                 teamPill(compact: true)
@@ -36,18 +38,40 @@ struct TopHUDView: View {
         }
     }
 
+    private var isCrowded: Bool { ScoreCard.isCrowded(engine.players.count) }
+
+    /// Com cinco sapos a fase desce para uma segunda linha: na primeira só cabem os placares.
+    @ViewBuilder
     private var bar: some View {
+        if isCrowded {
+            VStack(alignment: .trailing, spacing: 6) {
+                scores
+                statusPill
+            }
+        } else {
+            HStack(spacing: 8) {
+                scores
+                statusPill
+            }
+        }
+    }
+
+    private var scores: some View {
         HStack(spacing: 8) {
             pauseButton(size: 48)
-            ForEach(leftPlayers) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId) }
+            ForEach(leftPlayers) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, crowded: isCrowded) }
             TimerBadge(seconds: engine.secondsRemaining)
-            ForEach(rightPlayers) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId) }
+            ForEach(rightPlayers) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, crowded: isCrowded) }
             Spacer(minLength: 0)
-            if engine.config.mode == .team {
-                teamPill(compact: false)
-            } else {
-                stagePill(compact: false)
-            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusPill: some View {
+        if engine.config.mode == .team {
+            teamPill(compact: false)
+        } else {
+            stagePill(compact: false)
         }
     }
 
@@ -114,39 +138,57 @@ struct ScoreCard: View {
     let isLocal: Bool
     /// Versão do iPhone: mais baixa, cabe na coluna e o próprio jogador aparece como "Você".
     var compact = false
+    /// Sala com mais de quatro: cartão mais estreito no iPad e de uma linha só no iPhone.
+    var crowded = false
+
+    static func isCrowded(_ playerCount: Int) -> Bool { playerCount > 4 }
+
+    private var isRow: Bool { compact && crowded }
 
     private var label: String {
         guard isLocal else { return player.name }
-        return compact ? "Você" : "\(player.name) (você)"
+        return compact || crowded ? "Você" : "\(player.name) (você)"
+    }
+
+    private var minWidth: CGFloat? {
+        if compact { return nil }
+        return crowded ? 84 : 120
     }
 
     var body: some View {
         let tint = Color(hex: player.colorHex)
-        HStack(spacing: compact ? 6 : 8) {
-            Circle()
-                .fill(tint)
-                .frame(width: compact ? 16 : 24, height: compact ? 16 : 24)
-                .overlay(Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 2))
-            VStack(alignment: .leading, spacing: compact ? -3 : 0) {
-                Text(label)
-                    .font(AppFont.bodyFixed(compact ? 12 : 13, weight: 800))
-                    .foregroundStyle(Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text("\(player.score)")
-                    .font(AppFont.displayFixed(compact ? 19 : 21))
-                    .foregroundStyle(Palette.ink)
+        HStack(spacing: compact || crowded ? 6 : 8) {
+            if crowded, player.combo >= 2 {
+                // Com 5 não há canto livre: o combo toma o lugar da bolinha, e a borda guarda a cor.
+                Text("\(Image(systemName: "bolt.fill"))\(player.combo)")
+                    .font(AppFont.bodyFixed(13, weight: 800))
+                    .foregroundStyle(Palette.actionStrong)
                     .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: player.score)
+                    .fixedSize()
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                Circle()
+                    .fill(tint)
+                    .frame(width: compact || crowded ? 16 : 24, height: compact || crowded ? 16 : 24)
+                    .overlay(Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 2))
+            }
+            if isRow {
+                name
+                Spacer(minLength: 4)
+                score.layoutPriority(1)
+            } else {
+                VStack(alignment: .leading, spacing: compact ? -3 : 0) {
+                    name
+                    score
+                }
             }
         }
-        .padding(.horizontal, compact ? 8 : 10)
-        .frame(minWidth: compact ? nil : 120, maxWidth: compact ? .infinity : nil, minHeight: compact ? 44 : 52, alignment: .leading)
+        .padding(.horizontal, compact || crowded ? 8 : 10)
+        .frame(minWidth: minWidth, maxWidth: compact ? .infinity : nil, minHeight: isRow ? 32 : (compact ? 44 : 52), maxHeight: isRow ? 32 : nil, alignment: .leading)
         .background(Palette.cream.opacity(0.93), in: RoundedRectangle(cornerRadius: compact ? 12 : 16))
         .overlay(RoundedRectangle(cornerRadius: compact ? 12 : 16).stroke(tint, lineWidth: isLocal && compact ? 4 : 3))
         .overlay(alignment: .topTrailing) {
-            if player.combo >= 2 {
+            if !crowded, player.combo >= 2 {
                 // Raio, e não "x": o combo não multiplica os pontos.
                 Text("\(Image(systemName: "bolt.fill"))\(player.combo)")
                     .font(AppFont.bodyFixed(14, weight: 800))
@@ -163,6 +205,24 @@ struct ScoreCard: View {
         .animation(.spring(duration: 0.25), value: player.combo)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name), \(player.score) pontos" + (player.combo >= 2 ? ", combo \(player.combo)" : ""))
+    }
+
+    private var name: some View {
+        Text(label)
+            .font(AppFont.bodyFixed(compact ? 12 : 13, weight: 800))
+            .foregroundStyle(Palette.ink.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(crowded ? 0.6 : 0.8)
+    }
+
+    private var score: some View {
+        Text("\(player.score)")
+            .font(AppFont.displayFixed(isRow ? 17 : (compact ? 19 : 21)))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+            .lineLimit(1)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: player.score)
     }
 }
 

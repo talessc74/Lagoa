@@ -23,18 +23,18 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 
 | Jogo | Jogadores | Sozinho | Objetivo |
 |---|---|---|---|
-| Disputa | 1 a 4 | Sim | Pegar mais vaga-lumes; os pulos só desempatam |
-| Equipe | 2 a 4 | Não | Somar pontos num placar só |
+| Disputa | 1 a 5 | Sim | Pegar mais vaga-lumes; os pulos só desempatam |
+| Equipe | 2 a 5 | Não | Somar pontos num placar só |
 | Batalha dos Sapos | 2 | Contra o computador | Achar os sapinhos escondidos do outro |
-| Jogo da Memória | 1 a 4 | Sim | Achar mais pares |
-| Quiz do Brejo | 1 a 4 | Sim | Pular na resposta certa |
-| Dança das Folhas | 2 a 4 | Contra o computador | Não ficar sem folha quando a música para |
-| Corrida da Lagoa | 2 a 4 | Contra o computador | Chegar primeiro à flor gigante |
-| Pega-pega do Jacaré | 2 a 4 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
-| Esconde-esconde de Vaga-lume | 1 a 4 | Contra o computador | Achar o vaga-lume pelo brilho |
-| Pesca de Libélulas | 1 a 4 | Sim | Pegar libélulas com a língua |
-| Palavra do Sapo | 1 a 4 | Sim | Descobrir a mesma palavra que todos, em poucos palpites |
-| Forca da Lagoa | 1 a 4 | Contra o computador | Descobrir a palavra que outro escolheu, letra por letra |
+| Jogo da Memória | 1 a 5 | Sim | Achar mais pares |
+| Quiz do Brejo | 1 a 5 | Sim | Pular na resposta certa |
+| Dança das Folhas | 2 a 5 | Contra o computador | Não ficar sem folha quando a música para |
+| Corrida da Lagoa | 2 a 5 | Contra o computador | Chegar primeiro à flor gigante |
+| Pega-pega do Jacaré | 2 a 5 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
+| Esconde-esconde de Vaga-lume | 1 a 5 | Contra o computador | Achar o vaga-lume pelo brilho |
+| Pesca de Libélulas | 1 a 5 | Sim | Pegar libélulas com a língua |
+| Palavra do Sapo | 1 a 5 | Sim | Descobrir a mesma palavra que todos, em poucos palpites |
+| Forca da Lagoa | 1 a 5 | Contra o computador | Descobrir a palavra que outro escolheu, letra por letra |
 
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 

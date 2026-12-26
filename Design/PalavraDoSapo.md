@@ -1,6 +1,6 @@
 # Palavra do Sapo: regras
 
-Jogo de descobrir a palavra, de 1 a 4 sapos. Os números ficam em
+Jogo de descobrir a palavra, de 1 a 5 sapos. Os números ficam em
 `LagoaParty/Models/FrogWordModels.swift`; as regras, no `FrogWordEngine`.
 
 - O jogo sorteia uma palavra e **todos procuram a mesma, ao mesmo tempo**, cada um na sua tela.

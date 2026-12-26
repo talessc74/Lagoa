@@ -543,14 +543,17 @@ struct LobbyView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(roomTitle)
                     .font(AppFont.display(compact ? 22 : 26, relativeTo: .title2))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("\(multipeer.roster.count) de \(MultipeerManager.maxPlayers) jogadores")
                     .font(AppFont.body(15, weight: 800))
                     .foregroundStyle(Palette.inkSoft)
+                    .fixedSize()
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: MultipeerManager.maxPlayers), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 6 : 10), count: MultipeerManager.maxPlayers), spacing: 12) {
                 ForEach(multipeer.roster) { player in
                     playerSlot(player, compact: compact)
                 }
@@ -658,19 +661,21 @@ struct LobbyView: View {
             FrogView(look: player.look, showsBelly: false)
                 .frame(width: compact ? 44 : 64)
                 .modifier(FrogSpeech(playerId: player.id))
-            Text(isLocal ? "\(player.name) (você)" : player.name)
+            Text(isLocal ? (compact ? "Você" : "\(player.name) (você)") : player.name)
                 .font(AppFont.body(17, weight: 800))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(isHostPlayer ? "Anfitrião" : "Pronto")
                 .font(AppFont.body(13, weight: 800, relativeTo: .caption))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(isHostPlayer ? .white : Palette.inkMid)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, compact ? 6 : 10)
                 .padding(.vertical, 3)
                 .background(isHostPlayer ? Palette.goText : Palette.sand, in: Capsule())
         }
         .padding(.vertical, compact ? 8 : 14)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, compact ? 4 : 8)
         .frame(maxWidth: .infinity)
         .background(Color(hex: player.colorHex).opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
@@ -685,11 +690,15 @@ struct LobbyView: View {
                 .font(AppFont.body(compact ? 13 : 15, weight: 800))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text("vaga livre").font(AppFont.body(13, weight: 600)).foregroundStyle(Palette.inkSoft)
+            Text("vaga livre")
+                .font(AppFont.body(13, weight: 600))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(Palette.inkSoft)
         }
         .foregroundStyle(Color(hex: "#8A6446"))
         .padding(.vertical, compact ? 8 : 14)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, compact ? 4 : 10)
         .frame(maxWidth: .infinity, minHeight: compact ? 96 : 130)
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.lineStrong, style: StrokeStyle(lineWidth: 3, dash: [8, 6])))
         .accessibilityElement(children: .combine)

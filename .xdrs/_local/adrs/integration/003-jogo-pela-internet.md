@@ -23,7 +23,7 @@ O código pode ser preparado desde já, desligado. A função só é ligada quan
 
 #### 01-online-play-must-use-game-center
 
-O modo online deve usar partidas em tempo real do Game Center (GameKit), com até 4 jogadores, o mesmo limite da rede local. Esse número é escolha do jogo, não imposição da Apple. O online fica restrito a aparelhos Apple com conta no Game Center, o que foi aceito nesta decisão.
+O modo online deve usar partidas em tempo real do Game Center (GameKit), com até 5 jogadores, o mesmo limite da rede local. Esse número é escolha do jogo, não imposição da Apple. O online fica restrito a aparelhos Apple com conta no Game Center, o que foi aceito nesta decisão.
 
 #### 02-local-mode-must-remain
 
@@ -58,7 +58,7 @@ O app deve respeitar as restrições de jogo com outras pessoas e de comunicaç�
 ## Considered Options
 
 * (CHOSEN) **Game Center** - Sem servidor próprio nem custo de servidor.
-  * Reason: O grupo usa aparelhos Apple, e a sala do jogo já é de até 4 jogadores.
+  * Reason: O grupo usa aparelhos Apple, e a sala do jogo já é de até 5 jogadores.
 * (REJECTED) **Servidor próprio com salas por código** - Aceitaria outros sistemas e salas maiores.
   * Reason: Traz custo e manutenção contínuos.
 

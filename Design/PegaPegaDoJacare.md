@@ -1,6 +1,6 @@
 # Pega-pega do Jacaré — regras
 
-Um jogador é o jacaré; os outros são sapos. Para 2 a 4 jogadores, ou 1 com
+Um jogador é o jacaré; os outros são sapos. Para 2 a 5 jogadores, ou 1 com
 dois sapos do computador no treino. Tema, nomes, arte e sons são do Lagoa Party.
 
 ## Como se joga

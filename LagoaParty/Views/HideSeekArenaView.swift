@@ -87,13 +87,15 @@ struct HideSeekArenaView: View {
         ZStack {
             NightWater()
             HideSeekPondView(engine: engine, localPlayerId: localPlayerId)
-                .padding(.top, 72)
+                .padding(.top, 76)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 58)
 
             VStack(spacing: 0) {
                 HideSeekHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
                     .padding(10)
+                    // A sombra da moldura desce 5 pt a mais em cima.
+                    .padding(.top, 4)
                 Spacer()
                 footer
                     .padding(.bottom, 12)
@@ -504,8 +506,13 @@ struct HideSeekHUDView: View {
     let localPlayerId: String
     let onExit: () -> Void
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// iPhone com 3 ou mais jogadores e o chat ao lado, ou iPad com 5: só cabem nomes curtos e números.
+    private var isTight: Bool { engine.players.count > (verticalSizeClass == .compact ? 2 : 4) }
+    private var isCrowded: Bool { verticalSizeClass == .compact && engine.players.count > 4 }
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 6 : 8) {
             Button(action: onExit) {
                 Image(systemName: "pause.fill")
                     .font(.system(size: 20, weight: .bold))
@@ -521,11 +528,13 @@ struct HideSeekHUDView: View {
                 HideSeekScoreCard(
                     player: player,
                     isLocal: player.id == localPlayerId,
-                    isHider: player.id == engine.hiderId
+                    isHider: player.id == engine.hiderId,
+                    isTight: isTight,
+                    crowded: isCrowded
                 )
             }
             Spacer(minLength: 0)
-            badge("\(engine.round) de \(engine.roundCount)", icon: "moon.stars.fill")
+            badge(isTight ? "\(engine.round)/\(engine.roundCount)" : "\(engine.round) de \(engine.roundCount)", icon: isCrowded ? nil : "moon.stars.fill")
                 .accessibilityLabel("Rodada \(engine.round) de \(engine.roundCount)")
             if engine.stage == .seeking || (engine.stage == .hiding && engine.hiderId != nil) {
                 badge("\(engine.secondsLeft)", icon: "timer")
@@ -534,16 +543,19 @@ struct HideSeekHUDView: View {
         }
     }
 
-    private func badge(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(AppFont.bodyFixed(15, weight: 800))
-            .monospacedDigit()
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+    private func badge(_ text: String, icon: String?) -> some View {
+        HStack(spacing: isTight ? 4 : 6) {
+            if let icon { Image(systemName: icon) }
+            Text(text)
+        }
+        .font(AppFont.bodyFixed(15, weight: 800))
+        .monospacedDigit()
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, isTight ? 8 : 12)
+        .frame(height: 40)
+        .background(Palette.stagePill.opacity(0.88), in: Capsule())
     }
 }
 
@@ -551,38 +563,69 @@ private struct HideSeekScoreCard: View {
     let player: PlayerState
     let isLocal: Bool
     let isHider: Bool
+    let isTight: Bool
+    /// iPhone com 5: o nome ocupa a largura toda, e o sapo desce para o lado dos pontos.
+    let crowded: Bool
+
+    private var label: String {
+        guard isLocal else { return player.name }
+        return isTight ? "Você" : "\(player.name) (você)"
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Group {
-                if isHider {
-                    FireflyView()
-                } else {
-                    FrogView(look: player.look, showsBelly: false)
+        Group {
+            if crowded {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    HStack(spacing: 3) {
+                        icon.frame(width: 18, height: 18)
+                        score
+                    }
+                }
+            } else {
+                HStack(spacing: isTight ? 4 : 8) {
+                    icon.frame(width: isTight ? 22 : 30, height: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        score
+                    }
                 }
             }
-            .frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal ? "\(player.name) (você)" : player.name)
-                    .font(AppFont.bodyFixed(13, weight: 800))
-                    .foregroundStyle(Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                Text("\(player.score)")
-                    .font(AppFont.displayFixed(20))
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: player.score)
-            }
         }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 52, alignment: .leading)
+        .padding(.horizontal, crowded ? 5 : (isTight ? 7 : 10))
+        .frame(maxWidth: isTight ? 120 : nil, minHeight: 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(isHider ? Palette.gold : Color(hex: player.colorHex), lineWidth: isHider ? 5 : 3))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name), \(player.score) \(player.score == 1 ? "ponto" : "pontos")" + (isHider ? ", é o vaga-lume" : ""))
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if isHider {
+            FireflyView()
+        } else {
+            FrogView(look: player.look, showsBelly: false)
+        }
+    }
+
+    private var name: some View {
+        Text(label)
+            .font(AppFont.bodyFixed(13, weight: 800))
+            .foregroundStyle(Palette.ink.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(crowded ? 0.6 : 0.7)
+    }
+
+    private var score: some View {
+        Text("\(player.score)")
+            .font(AppFont.displayFixed(20))
+            .monospacedDigit()
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: player.score)
     }
 }
 

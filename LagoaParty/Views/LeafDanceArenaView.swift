@@ -16,6 +16,8 @@ struct LeafDanceArenaView: View {
     @State private var music = LeafDanceMusic()
     @State private var isMenuOpen = false
     @State private var isChatPanelOpen = false
+    /// O aviso da corrida some depressa, para não tapar os sapos no meio da lagoa.
+    @State private var isRaceBannerGone = false
 
     private var isCompact: Bool { verticalSizeClass == .compact }
     private var localFrog: DanceFrog? { engine.frog(localPlayerId) }
@@ -83,7 +85,7 @@ struct LeafDanceArenaView: View {
                 hud.padding(isCompact ? 12 : 18)
                 Spacer(minLength: 0)
             }
-            if let banner {
+            if let banner, !isRaceBannerGone {
                 BannerLabel(banner: banner, compact: isCompact)
                     .id(banner.text)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
@@ -95,6 +97,13 @@ struct LeafDanceArenaView: View {
             if isMenuOpen { menu.transition(.opacity) }
         }
         .animation(.spring(duration: 0.3), value: banner)
+        .animation(.easeOut(duration: 0.25), value: isRaceBannerGone)
+        .task(id: banner) {
+            isRaceBannerGone = false
+            guard engine.stage == .scramble, banner != nil else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled { isRaceBannerGone = true }
+        }
         .animation(.easeOut(duration: 0.25), value: isMenuOpen)
         .animation(.easeOut(duration: 0.3), value: engine.stage)
         .clipShape(RoundedRectangle(cornerRadius: isCompact ? 20 : 26))
@@ -122,7 +131,8 @@ struct LeafDanceArenaView: View {
                     player: player,
                     isLocal: player.id == localPlayerId,
                     isOut: engine.frog(player.id)?.isOut ?? false,
-                    showsName: !isCompact
+                    showsName: !isCompact,
+                    crowded: ScoreCard.isCrowded(engine.players.count)
                 )
             }
             Spacer(minLength: 0)
@@ -343,19 +353,22 @@ private struct DancerChip: View {
     let isLocal: Bool
     let isOut: Bool
     let showsName: Bool
+    /// Mais de quatro na sala: cartão mais justo.
+    let crowded: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            FrogView(look: player.look, showsBelly: false).frame(width: 32)
+        HStack(spacing: crowded ? 4 : 6) {
+            FrogView(look: player.look, showsBelly: false).frame(width: crowded ? 26 : 32)
             if showsName {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(15, weight: 800))
                     .foregroundStyle(Palette.ink)
                     .strikethrough(isOut)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, crowded ? 7 : 10)
         .frame(minHeight: 52)
         .background(Palette.cream.opacity(isOut ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(isLocal ? .white : Color(hex: player.colorHex), lineWidth: 3))
