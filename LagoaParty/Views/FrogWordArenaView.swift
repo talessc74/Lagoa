@@ -100,7 +100,7 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { confirmingExit = true }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -541,12 +541,14 @@ struct FrogWordEmblem: View {
 private struct FrogWordHUDView: View {
     let engine: FrogWordEngine
     let localPlayerId: String
+    /// iPhone SE com o chat ao lado: nem dois cartões cabem por extenso.
+    let isNarrow: Bool
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
     /// iPhone com 3 ou mais jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    private var isTight: Bool { compact && (isNarrow || engine.players.count > 2) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {
@@ -614,7 +616,7 @@ private struct FrogWordScoreCard: View {
                 FrogView(look: player.look, showsBelly: false)
                     .frame(width: isTight ? 20 : 30, height: 30)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: compact ? -4 : 0) {
                 Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
@@ -637,14 +639,15 @@ private struct FrogWordScoreCard: View {
                 .monospacedDigit()
                 .foregroundStyle(Palette.ink)
             }
+            .trimsBelowDigits(20)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
         .padding(.horizontal, isTight ? 6 : 10)
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
-        .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+        .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: crowded ? 12 : 16)
                 .stroke(progress.solved ? Palette.gold : Color(hex: player.colorHex), lineWidth: progress.solved ? 5 : 3)
         )
         .accessibilityElement(children: .ignore)

@@ -55,7 +55,7 @@ struct TagArenaView: View {
                         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 24))
                         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.wood, lineWidth: 4))
                         .clipShape(RoundedRectangle(cornerRadius: 24))
-                        .padding(.vertical, 6)
+                        .padding([.vertical, .trailing], 6)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
@@ -334,6 +334,7 @@ private struct TagScoreCard: View {
                     .contentTransition(.numericText())
                     .animation(.snappy, value: player.score)
             }
+            .trimsBelowDigits(compact ? 19 : 24)
         }
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, crowded ? 10 : (compact ? 8 : 12))

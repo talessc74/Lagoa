@@ -6,6 +6,7 @@ import SwiftUI
 private struct EmojiKey: View {
     @Environment(MultipeerManager.self) private var multipeer
     let emoji: QuickEmoji
+    var width: CGFloat = 44
     var onSend: () -> Void = {}
 
     var body: some View {
@@ -15,16 +16,18 @@ private struct EmojiKey: View {
         } label: {
             Text(emoji.symbol).font(.system(size: 26))
         }
-        .buttonStyle(EmojiKeyStyle())
+        .buttonStyle(EmojiKeyStyle(width: width))
         .accessibilityLabel(emoji.spokenName)
         .accessibilityHint("Aparece em cima do seu sapo para todos")
     }
 }
 
 private struct EmojiKeyStyle: ButtonStyle {
+    var width: CGFloat = 44
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: 44, height: 44)
+            .frame(width: width, height: 44)
             .background(configuration.isPressed ? Palette.sand : .white, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.lineStrong, lineWidth: 2))
             .contentShape(Rectangle())
@@ -183,12 +186,11 @@ struct QuickTalkPanel: View {
     var body: some View {
         VStack(spacing: 8) {
             if verticalSizeClass == .compact {
-                // iPhone deitado: uma fileira só, que rola de lado se não couber.
-                // O lápis fica fora da rolagem, sempre à vista.
-                HStack(spacing: 4) {
-                    ViewThatFits(in: .horizontal) {
-                        emojis
-                        ScrollView(.horizontal) { emojis }.scrollIndicators(.hidden)
+                // iPhone deitado: uma fileira só, que passa de lado se não couber.
+                // O lápis fica fora dela, sempre à vista.
+                HStack(alignment: .top, spacing: 3) {
+                    WholeItemsRow(QuickFavorites.list(from: stored), id: \.self, minWidth: 44, spacing: 3, height: 44) {
+                        EmojiKey(emoji: $0, width: $1)
                     }
                     editButton
                 }
@@ -201,23 +203,17 @@ struct QuickTalkPanel: View {
             }
             if verticalSizeClass == .compact {
                 // iPhone deitado: uma fileira só, para a conversa não perder altura.
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) { phrases(width: 92) }.padding(.bottom, 3)
+                // Os 3 pt a mais de altura são a sombra do botão.
+                WholeItemsRow(ChatSidebarView.quickReplies, id: \.self, minWidth: 76, spacing: 8, height: 47) {
+                    phrase($0).frame(width: $1)
                 }
-                .scrollIndicators(.hidden)
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                    phrases(width: nil)
+                    ForEach(ChatSidebarView.quickReplies, id: \.self) { phrase($0) }
                 }
             }
         }
         .sheet(isPresented: $isEditing) { EmojiFavoritesSheet() }
-    }
-
-    private var emojis: some View {
-        HStack(spacing: 4) {
-            ForEach(QuickFavorites.list(from: stored)) { EmojiKey(emoji: $0) }
-        }
     }
 
     private var editButton: some View {
@@ -232,12 +228,9 @@ struct QuickTalkPanel: View {
         .accessibilityLabel("Trocar meus emojis")
     }
 
-    private func phrases(width: CGFloat?) -> some View {
-        ForEach(ChatSidebarView.quickReplies, id: \.self) { reply in
-            Button(reply) { multipeer.sendChat(reply) }
-                .buttonStyle(QuickReplyStyle())
-                .frame(width: width)
-        }
+    private func phrase(_ reply: String) -> some View {
+        Button(reply) { multipeer.sendChat(reply) }
+            .buttonStyle(QuickReplyStyle())
     }
 }
 
