@@ -61,7 +61,6 @@ struct LeafDanceArenaView: View {
         .onChange(of: engine.frogs) { old, new in playHops(from: old, to: new) }
         .onChange(of: isPaused) { updateMusic() }
         .onChange(of: soundOn) { music.soundSettingChanged() }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 

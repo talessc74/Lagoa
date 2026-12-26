@@ -55,7 +55,6 @@ struct QuizArenaView: View {
         // No treino, abrir o menu para o relógio.
         .onChange(of: isMenuOpen) { if isTraining { engine.setPaused(isMenuOpen) } }
         .modifier(QuizFeedback(engine: engine))
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 

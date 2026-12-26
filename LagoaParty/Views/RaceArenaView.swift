@@ -55,7 +55,6 @@ struct RaceArenaView: View {
             confirmingExit = false
             playFeedback()
         }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 

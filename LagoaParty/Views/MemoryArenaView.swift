@@ -81,7 +81,6 @@ struct MemoryArenaView: View {
             let best = engine.players.map(\.score).max() ?? 0
             Haptics.play(engine.player(localPlayerId)?.score == best ? .win : .finish)
         }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 

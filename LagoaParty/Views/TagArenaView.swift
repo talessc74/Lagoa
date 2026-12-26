@@ -76,7 +76,6 @@ struct TagArenaView: View {
         // O fim pode chegar com a lagoa já parada (alguém saiu da sala).
         .onChange(of: state.phase) { feedback.update(with: state) }
         .onChange(of: showsMenu) { engine.setPaused(showsMenu) }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 
