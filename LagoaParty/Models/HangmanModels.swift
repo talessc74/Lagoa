@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Forca da Lagoa
 
-/// Números da Forca. As folhas da ponte são as chances: cada letra errada afunda uma.
+/// Números da Forca. As folhas da ponte são as chances de cada um: letra errada afunda uma.
 enum HangmanRules {
     /// Letras erradas que a ponte aguenta antes de o sapo cair na água.
     static func chances(for difficulty: Difficulty) -> Int {
@@ -24,7 +24,7 @@ enum HangmanScoring {
     static let letter = 2
     /// Para quem descobre a última letra.
     static let solved = 5
-    /// Para quem escolheu, se as folhas acabarem antes.
+    /// Para quem escolheu, se as folhas de todos acabarem antes.
     static let escape = 5
 }
 
@@ -82,7 +82,12 @@ enum HangmanWord {
         word.filter { key(of: $0) == letterKey }.count
     }
 
-    /// O que todos veem: cada letra já achada no lugar; espaço e hífen sempre à mostra.
+    /// Quantas letras a palavra tem, sem contar espaço e hífen.
+    static func letterCount(of word: String) -> Int {
+        word.filter { key(of: $0) != nil }.count
+    }
+
+    /// O que cada um vê: as letras que ele já achou, no lugar; espaço e hífen sempre à mostra.
     static func pattern(of word: String, guessed: Set<String>) -> [String?] {
         word.map { character in
             guard let letterKey = key(of: character) else { return String(character) }
@@ -144,10 +149,9 @@ struct HangmanResult: Codable, Equatable {
     let serial: Int
     /// `nil`: quem escolheu foi o computador.
     let chooserId: String?
-    /// Quem achou a última letra. `nil`: as folhas acabaram.
+    /// Quem completou a palavra primeiro. `nil`: as folhas de todos acabaram.
     let solverId: String?
     let word: String
-    let misses: Int
 }
 
 /// O que um cliente pede ao host.
@@ -159,8 +163,17 @@ enum HangmanMove: Codable, Equatable {
     case guess(letter: String)
 }
 
+/// O que um jogador já fez na rodada. Os outros que chutam não veem; quem escolheu vê.
+struct HangmanBoard: Codable, Equatable {
+    /// Teclas já tocadas, na ordem.
+    var guessed: [String] = []
+    var misses = 0
+}
+
 /// Foto da partida para UM jogador. A palavra só vai para quem escolheu
-/// (ou para todos, no fim da rodada); os outros recebem só as letras achadas.
+/// (ou para todos, no fim da rodada). As letras chutadas, a palavra em tracinhos e as
+/// folhas são só as deste jogador; dos outros vai apenas quantas letras acharam. Quem
+/// escolheu a palavra recebe também os chutes de todos, em `boards`.
 struct HangmanSnapshot: Codable, Equatable {
     var matchId: Int
     var sequence: Int
@@ -173,10 +186,18 @@ struct HangmanSnapshot: Codable, Equatable {
     var round: Int
     var roundCount: Int
     var timeLeft: TimeInterval
+    /// A palavra como este jogador vê.
     var pattern: [String?]
-    /// Teclas já tocadas na rodada, na ordem.
+    /// Teclas que este jogador já tocou na rodada, na ordem.
     var guessed: [String]
+    /// Folhas que este jogador já perdeu na rodada.
     var misses: Int
+    /// Quantas letras da palavra cada um já achou na rodada.
+    var found: [String: Int]
+    /// Letras que a palavra tem.
+    var letterTotal: Int
+    /// Os chutes de cada um. Só vai para quem escolheu a palavra.
+    var boards: [String: HangmanBoard]?
     var chances: Int
     var hint: String?
     var word: String?

@@ -294,11 +294,11 @@ extension GameMode {
                 scene: HangmanPreview.self,
                 rules: [
                     GameRule(icon: .symbol("pencil"), title: "Escolha", detail: "Um jogador escreve a palavra secreta no aparelho dele e, se quiser, uma dica."),
-                    GameRule(icon: .symbol("textformat.abc"), title: "Chute letras", detail: "Os outros tocam numa letra, cada um na sua vez."),
+                    GameRule(icon: .symbol("textformat.abc"), title: "Chute letras", detail: "Um de cada vez, em segredo: dos outros você vê só quantas letras acharam."),
                     GameRule(icon: .symbol("checkmark"), title: "Letra certa", detail: "+\(HangmanScoring.letter) cada vez que ela aparece, e você joga de novo."),
-                    GameRule(icon: .symbol("drop.fill"), title: "Letra errada", detail: "Uma folha da ponte afunda e passa a vez."),
-                    GameRule(icon: .pad(.golden), title: "Descobriu!", detail: "Quem achar a última letra ganha +\(HangmanScoring.solved)."),
-                    GameRule(icon: .symbol("water.waves"), title: "Tchibum!", detail: "As folhas acabaram? Quem escolheu ganha +\(HangmanScoring.escape)."),
+                    GameRule(icon: .symbol("drop.fill"), title: "Letra errada", detail: "Uma folha da sua ponte afunda e passa a vez."),
+                    GameRule(icon: .pad(.golden), title: "Descobriu!", detail: "Quem completar a palavra primeiro ganha +\(HangmanScoring.solved)."),
+                    GameRule(icon: .symbol("water.waves"), title: "Tchibum!", detail: "As folhas de todos acabaram? Quem escolheu ganha +\(HangmanScoring.escape)."),
                     GameRule(icon: .symbol("arrow.triangle.2.circlepath"), title: "Troca", detail: "Depois, outro escolhe. Sozinho, quem escolhe é o computador."),
                 ]
             )

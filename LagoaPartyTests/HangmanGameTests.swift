@@ -77,7 +77,7 @@ struct HangmanGameTests {
         #expect(game.stage == .guessing && game.turnId == "b")
         #expect(game.hint == "Bicho")
         #expect(game.word(for: "a") == "SAPO" && game.word(for: "b") == nil)
-        #expect(game.pattern == [nil, nil, nil, nil])
+        #expect(game.pattern(for: "b") == [nil, nil, nil, nil])
         #expect(game.guess("A", by: "a") == .notNow)
     }
 
@@ -87,21 +87,21 @@ struct HangmanGameTests {
         #expect(game.guess("A", by: "b") == .hit)
         #expect(game.player("b")?.score == HangmanScoring.letter)
         #expect(game.turnId == "b")
-        #expect(game.pattern == [nil, "A", nil, nil])
-        #expect(game.wasHit("A") == true && game.wasHit("E") == nil)
+        #expect(game.pattern(for: "b") == [nil, "A", nil, nil])
+        #expect(game.wasHit("A", by: "b") == true && game.wasHit("E", by: "b") == nil)
         #expect(game.guess("A", by: "b") == .repeated)
         #expect(game.guess("E", by: "b") == .miss)
-        #expect(game.misses == 1 && game.chancesLeft == 7)
-        #expect(game.wasHit("E") == false)
+        #expect(game.misses(of: "b") == 1 && !game.isOut("b"))
+        #expect(game.wasHit("E", by: "b") == false)
         for key in ["S", "P"] { #expect(game.guess(key, by: "b") == .hit) }
         #expect(game.guess("O", by: "b") == .hit)
         #expect(game.stage == .reveal)
         #expect(game.player("b")?.score == 4 * HangmanScoring.letter + HangmanScoring.solved)
         #expect(game.player("a")?.score == 0)
-        #expect(game.lastResult?.solverId == "b" && game.lastResult?.word == "SAPO" && game.lastResult?.misses == 1)
+        #expect(game.lastResult?.solverId == "b" && game.lastResult?.word == "SAPO")
         #expect(game.hits == ["b": 4])
         #expect(game.word(for: "b") == "SAPO")
-        #expect(game.pattern == ["S", "A", "P", "O"])
+        #expect(game.pattern(for: "b") == ["S", "A", "P", "O"])
     }
 
     @Test func letraQueApareceVariasVezesValeCadaVez() {
@@ -126,7 +126,7 @@ struct HangmanGameTests {
         game.guess("A", by: "b")
         #expect(game.turnId == "b")
         game.advance(by: HangmanEngine.turnTime + 0.1)
-        #expect(game.turnId == "c" && game.misses == 2)
+        #expect(game.turnId == "c" && game.misses(of: "b") == 1 && game.misses(of: "c") == 1)
         #expect(game.stage == .guessing)
     }
 
@@ -135,11 +135,76 @@ struct HangmanGameTests {
         game.choose(word: "SAPO", hint: "", by: "a")
         for key in wrongForSapo { game.guess(key, by: "b") }
         #expect(game.stage == .reveal)
-        #expect(game.misses == HangmanRules.chances(for: .calm) && game.chancesLeft == 0)
+        #expect(game.misses(of: "b") == HangmanRules.chances(for: .calm) && game.isOut("b"))
         #expect(game.lastResult?.solverId == nil && game.lastResult?.chooserId == "a")
         #expect(game.player("a")?.score == HangmanScoring.escape)
         #expect(game.player("b")?.score == 0)
         #expect(game.hits.isEmpty)
+    }
+
+    // MARK: Cada um por si
+
+    @Test func cadaUmTemAPropriaPalavraTecladoEFolhas() {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        #expect(game.letterTotal == 4)
+        game.guess("A", by: "b")
+        game.guess("Z", by: "b")
+        #expect(game.turnId == "c")
+        #expect(game.pattern(for: "b") == [nil, "A", nil, nil])
+        #expect(game.pattern(for: "c") == [nil, nil, nil, nil] && game.pattern(for: "a") == [nil, nil, nil, nil])
+        #expect(game.misses(of: "b") == 1 && game.misses(of: "c") == 0)
+        // As mesmas letras continuam valendo para o outro.
+        #expect(game.wasHit("A", by: "c") == nil)
+        #expect(game.guess("A", by: "c") == .hit)
+        #expect(game.guess("S", by: "c") == .hit)
+        #expect(game.found(by: "b") == 1 && game.found(by: "c") == 2 && game.found(by: "a") == 0)
+        #expect(game.guess("Z", by: "c") == .miss)
+    }
+
+    @Test func quemCompletaPrimeiroGanhaARodada() {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        for key in ["S", "A", "P"] { game.guess(key, by: "b") }
+        game.guess("Z", by: "b")
+        for key in ["S", "A", "P", "O"] { game.guess(key, by: "c") }
+        #expect(game.stage == .reveal && game.lastResult?.solverId == "c")
+        #expect(game.player("b")?.score == 3 * HangmanScoring.letter)
+        #expect(game.player("c")?.score == 4 * HangmanScoring.letter + HangmanScoring.solved)
+    }
+
+    /// `b` fica sem folhas; `c` só errou uma vez a menos.
+    private func onlyCStillIn() -> HangmanEngine {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        for key in wrongForSapo {
+            game.guess(key, by: "b")
+            if key != wrongForSapo.last { game.guess(key, by: "c") }
+        }
+        return game
+    }
+
+    @Test func semFolhasEsperaEOsOutrosContinuam() {
+        let game = onlyCStillIn()
+        #expect(game.isOut("b") && !game.isOut("c"))
+        #expect(game.stage == .guessing && game.turnId == "c")
+        #expect(game.guess("S", by: "b") == .notNow)
+        #expect(game.guess("S", by: "c") == .hit && game.turnId == "c")
+        #expect(game.guess("Z", by: "c") == .miss)
+        #expect(game.stage == .reveal && game.lastResult?.solverId == nil)
+        #expect(game.player("a")?.score == HangmanScoring.escape)
+    }
+
+    @Test func soSobrouUmComFolhasOTempoAfundaUma() {
+        let game = onlyCStillIn()
+        game.advance(by: HangmanEngine.turnTime + 0.1)
+        #expect(game.stage == .reveal && game.isOut("c"))
+    }
+
+    @Test func saiuOUnicoQueTinhaFolhasARodadaAcaba() {
+        let game = onlyCStillIn()
+        game.removePlayer("c")
+        #expect(game.stage == .reveal && game.lastResult?.solverId == nil)
     }
 
     @Test func chancesMudamComORitmo() {
@@ -171,7 +236,8 @@ struct HangmanGameTests {
         while game.phase == .playing {
             choosers.append(game.chooserId)
             game.choose(word: "SAPO", hint: "", by: game.chooserId ?? "")
-            for key in wrongForSapo { game.guess(key, by: game.turnId ?? "") }
+            // Cada um perde as próprias folhas, um chute por vez.
+            for key in wrongForSapo { for _ in game.guessers { game.guess(key, by: game.turnId ?? "") } }
             game.advance(by: HangmanEngine.revealTime + 0.1)
         }
         #expect(choosers == ["a", "b", "c"])
@@ -253,6 +319,36 @@ struct HangmanGameTests {
         #expect(game.snapshot(for: "a", matchId: 1, sequence: 1).word == "SAPO")
     }
 
+    @Test func dosOutrosSoVaiAContagem() {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        for key in ["A", "S", "Z"] { game.guess(key, by: "b") }
+        for id in ["c", "z"] {
+            let view = game.snapshot(for: id, matchId: 1, sequence: 1)
+            #expect(view.guessed.isEmpty && view.misses == 0)
+            #expect(view.pattern == [nil, nil, nil, nil])
+            #expect(view.found == ["b": 2, "c": 0] && view.letterTotal == 4)
+            #expect(view.boards == nil)
+        }
+        let mirror = HangmanEngine(players: [], isMirror: true)
+        mirror.apply(game.snapshot(for: "c", matchId: 1, sequence: 1), for: "c")
+        #expect(mirror.found(by: "b") == 2 && mirror.letterTotal == 4)
+        #expect(mirror.guessed(by: "b").isEmpty && mirror.wasHit("A", by: "c") == nil)
+    }
+
+    @Test func quemEscolheuVeOsChutesDeTodos() {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        for key in ["A", "Z"] { game.guess(key, by: "b") }
+        game.guess("S", by: "c")
+        let mirror = HangmanEngine(players: [], isMirror: true)
+        mirror.apply(game.snapshot(for: "a", matchId: 1, sequence: 1), for: "a")
+        #expect(mirror.guessed(by: "b") == ["A", "Z"] && mirror.guessed(by: "c") == ["S"])
+        #expect(mirror.misses(of: "b") == 1 && mirror.misses(of: "c") == 0)
+        #expect(mirror.wasHit("A", by: "b") == true && mirror.wasHit("Z", by: "b") == false)
+        #expect(mirror.wasHit("S", by: "c") == true)
+    }
+
     @Test func rodadaNovaNaoCarregaAPalavraNova() {
         let game = engine()
         game.choose(word: "SAPO", hint: "", by: "a")
@@ -278,8 +374,8 @@ struct HangmanGameTests {
 
         #expect(host.remote(.guess(letter: "A"), from: "b") == .hit)
         mirror.apply(host.snapshot(for: "b", matchId: 1, sequence: 2), for: "b")
-        #expect(mirror.pattern == [nil, "A", nil, nil])
-        #expect(mirror.wasHit("A") == true)
+        #expect(mirror.pattern(for: "b") == [nil, "A", nil, nil])
+        #expect(mirror.wasHit("A", by: "b") == true)
         #expect(mirror.word(for: "b") == nil)
         #expect(mirror.guess("A", by: "b") == .repeated)
         // O espelho não decide nada sozinho, nem quando o tempo zera.
@@ -323,7 +419,7 @@ struct HangmanGameTests {
         #expect(game.remote(.guess(letter: "a"), from: "b") == .notNow)
         #expect(game.remote(.guess(letter: "AB"), from: "b") == .notNow)
         #expect(game.remote(.guess(letter: "A"), from: "a") == .notNow)
-        #expect(game.word(for: "a") == "SAPO" && game.guessed.isEmpty)
+        #expect(game.word(for: "a") == "SAPO" && game.guessed(by: "b").isEmpty)
     }
 
     @Test func pacotesRespeitamOHost() {
