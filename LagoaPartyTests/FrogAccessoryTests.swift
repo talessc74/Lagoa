@@ -85,6 +85,8 @@ private final class QuietNearby: NearbyTransport {
     func host(name: String) {}
     func browse(name: String) {}
     func join(_ peer: Peer) {}
+    func pauseHosting() {}
+    func resumeHosting() {}
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}
@@ -116,7 +118,7 @@ struct FrogAccessoryRoomTests {
         nearby.onEvent?(.roomFound(ana, hostName: "Ana"))
         room.join(try #require(room.discoveredRooms.first))
         nearby.onEvent?(.connected(ana))
-        #expect(nearby.sent.first == .hello(playerId: room.localPlayerId, colorHex: FrogColor.solar.hex, accessory: .bowTie))
+        #expect(nearby.sent.first == .hello(playerId: room.localPlayerId, colorHex: FrogColor.solar.hex, accessory: .bowTie, readsCompact: true))
         #expect(room.roster.map(\.accessory) == [.bowTie])
 
         let players = [

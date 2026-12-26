@@ -535,9 +535,10 @@ final class GameEngine: Identifiable {
         }
         if snapshot.duration.isFinite, snapshot.duration > 0 { config.duration = snapshot.duration }
         config.mode = snapshot.mode
+        let isSmooth = phase == .playing && snapshot.phase == .playing && !isPaused && !snapshot.isPaused
         phase = snapshot.phase
         isPaused = snapshot.isPaused
-        clock = snapshot.clock
+        clock = isSmooth ? MirrorClock.follow(host: snapshot.clock, from: clock) : snapshot.clock
         players = snapshot.players
         pads = snapshot.pads
         jumps = snapshot.jumps
@@ -546,6 +547,8 @@ final class GameEngine: Identifiable {
         stats = snapshot.stats
         fireflies = snapshot.fireflies
         effects = snapshot.effects + effects.filter { $0.id < 0 }
+        // A posição que veio é a do relógio do host; a do arco segue o relógio daqui.
+        if isSmooth { moveJumpingFrogs() }
         // O host aceitou (o pulo apareceu) ou demorou demais: libera novo pedido.
         if let pending = pendingJump,
            jumps[pending.playerId] != nil || clock - pending.sentAt >= Self.jumpRequestTimeout || clock < pending.sentAt {
@@ -557,13 +560,17 @@ final class GameEngine: Identifiable {
     private func advanceMirror(by delta: TimeInterval) {
         guard phase == .playing, !isPaused else { return }
         clock = min(clock + delta, config.duration)
+        moveJumpingFrogs()
+        effects.removeAll { clock - $0.start > config.effectLifetime || $0.start > clock + 1 }
+    }
+
+    private func moveJumpingFrogs() {
         for (playerId, jump) in jumps {
             guard let index = players.firstIndex(where: { $0.id == playerId }) else { continue }
             let progress = min(1, max(0, (clock - jump.start) / config.jumpDuration))
             let destination = self.pad(jump.toPadId)?.position ?? players[index].position
             players[index].position = interpolate(jump.origin, destination, CGFloat(progress))
         }
-        effects.removeAll { clock - $0.start > config.effectLifetime || $0.start > clock + 1 }
     }
 
     // MARK: - Passo da simulação

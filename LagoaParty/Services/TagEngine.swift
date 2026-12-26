@@ -165,7 +165,17 @@ final class TagEngine: Identifiable {
 
     func apply(_ snapshot: TagSnapshot) {
         guard mode == .mirror else { return }
-        state = snapshot.state
+        var next = snapshot.state
+        if state.phase == .playing, next.phase == .playing, next.stage == state.stage, next.turnIndex == state.turnIndex {
+            let ahead = MirrorClock.follow(host: next.clock, from: state.clock) - next.clock
+            if ahead > 0 {
+                // O jacaré também nada este pedacinho, para não dar um passo atrás.
+                next.glide(by: min(ahead, max(0, next.stageEndsAt - next.clock)))
+            } else {
+                next.clock += ahead
+            }
+        }
+        state = next
     }
 
     // MARK: Tempo

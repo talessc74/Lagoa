@@ -54,7 +54,9 @@ final class MultipeerManager {
     /// Quanto tempo o convidado espera o anfitrião voltar para a sala.
     static let hostWait: Duration = .seconds(120)
     /// Ao voltar para o app, quanto tempo procura a sala antes de dizer que fechou.
-    static let returnSearch: Duration = .seconds(12)
+    /// No meio de uma partida o anfitrião só volta a anunciar a sala depois de notar
+    /// que alguém caiu, e isso leva alguns segundos.
+    static let returnSearch: Duration = .seconds(30)
     private static let rejoinPause: Duration = .seconds(3)
 
     // MARK: Estado observado pelas telas
@@ -94,6 +96,14 @@ final class MultipeerManager {
 
     /// Host: id de jogador de cada cliente, vindo do `hello`.
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
+    /// Host: quem disse no `hello` que lê `CompactPacket`.
+    @ObservationIgnored private var compactPeers: Set<Peer> = []
+    /// Host: há uma partida aberta, então a sala não precisa ser anunciada.
+    @ObservationIgnored private var isMatchRunning = false
+    @ObservationIgnored private var isAdvertising = false
+    /// Host: quantos caíram no meio da partida e ainda podem voltar.
+    @ObservationIgnored private var missingPeers = 0
+    @ObservationIgnored private var missingTask: Task<Void, Never>?
     /// Quando cada jogador mandou o último emoji.
     @ObservationIgnored private var lastReactionAt: [String: Date] = [:]
     @ObservationIgnored private var chatThrottle = ChatThrottle(limit: 5, window: 4)
@@ -160,6 +170,7 @@ final class MultipeerManager {
         role = .host
         status = .hosting
         nearby.host(name: localName)
+        isAdvertising = true
         rebuildHostRoster()
         messages.append(.system("Sala criada. Esperando os irmãos entrarem…"))
     }
@@ -214,6 +225,10 @@ final class MultipeerManager {
         forgetLostRoom()
         roster = []
         peerPlayers = [:]
+        compactPeers = []
+        isMatchRunning = false
+        isAdvertising = false
+        forgetMissingPeers()
         if wasInRoom { onRoomClosed?() }
     }
 
@@ -347,7 +362,9 @@ final class MultipeerManager {
 
     func updateRoster(from players: [PlayerState]) {
         guard role == .client else { return }
-        roster = players.map(\.identity)
+        let new = players.map(\.identity)
+        // Vem uma lista em cada foto; só a que muda faz a tela redesenhar.
+        if new != roster { roster = new }
     }
 
     // MARK: - Internos
@@ -422,9 +439,11 @@ final class MultipeerManager {
     private func send(_ packet: NetworkPacket, to peers: [Peer], reliable: Bool? = nil) -> Bool {
         guard let transport, !peers.isEmpty else { return true }
         do {
-            let data = try packet.encoded()
             let isReliable = reliable ?? packet.requiresReliableDelivery
-            try transport.send(data, to: peers, reliable: isReliable)
+            let modern = peers.filter(compactPeers.contains)
+            if !modern.isEmpty { try transport.send(packet.encodedCompact(), to: modern, reliable: isReliable) }
+            let others = peers.filter { !compactPeers.contains($0) }
+            if !others.isEmpty { try transport.send(packet.encoded(), to: others, reliable: isReliable) }
             return true
         } catch {
             reportFailure(of: packet, error)
@@ -455,9 +474,10 @@ final class MultipeerManager {
             forgetLostRoom()
             if !isOnline { nearby.pauseBrowsing() }
             roster = [localPlayer]
-            send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory), to: [peer])
+            send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory, readsCompact: true), to: [peer])
         }
         if role == .host {
+            peerReturned()
             announce("\(peer.name) entrou na sala")
         }
     }
@@ -489,6 +509,8 @@ final class MultipeerManager {
         } else if role == .host, wasConnected {
             if let player = peerPlayers[peer] { setTyping(false, player.id) }
             peerPlayers[peer] = nil
+            compactPeers.remove(peer)
+            peerMissing()
             rebuildHostRoster()
             announce("\(peer.name) saiu da sala")
         }
@@ -539,7 +561,8 @@ final class MultipeerManager {
             } else if isChatAllowed, playerId != localPlayerId {
                 apply(signal, by: playerId)
             }
-        case .hello(let playerId, let colorHex, let accessory):
+        case .hello(let playerId, let colorHex, let accessory, let readsCompact):
+            if localIsHost, readsCompact == true { compactPeers.insert(peer) }
             registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex, accessory: accessory)
         case .stateUpdate(let snapshot):
             updateRoster(from: snapshot)
@@ -729,6 +752,52 @@ final class MultipeerManager {
         hostChatThrottle.reset()
         bubbleThrottle.reset()
         hostSignalThrottle.reset()
+    }
+
+    // MARK: Anúncio da sala
+
+    /// Host: a partida começou ou acabou. Anunciar a sala usa o Wi-Fi direto entre
+    /// aparelhos, que disputa o rádio com o Wi-Fi da casa e atrasa o jogo. Por isso o
+    /// anúncio para durante a partida.
+    func matchChanged(isRunning: Bool) {
+        guard role == .host, !isOnline else { return }
+        isMatchRunning = isRunning
+        if !isRunning { forgetMissingPeers() }
+        updateAdvertising()
+    }
+
+    /// Alguém caiu no meio da partida: volta a anunciar por um tempo, para ele achar a sala.
+    private func peerMissing() {
+        guard isMatchRunning else { return }
+        missingPeers += 1
+        missingTask?.cancel()
+        missingTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.hostWait)
+            guard !Task.isCancelled, let self else { return }
+            self.forgetMissingPeers()
+            self.updateAdvertising()
+        }
+        updateAdvertising()
+    }
+
+    private func peerReturned() {
+        guard missingPeers > 0 else { return }
+        missingPeers -= 1
+        if missingPeers == 0 { forgetMissingPeers() }
+        updateAdvertising()
+    }
+
+    private func forgetMissingPeers() {
+        missingPeers = 0
+        missingTask?.cancel()
+        missingTask = nil
+    }
+
+    private func updateAdvertising() {
+        let shouldAdvertise = !isMatchRunning || missingPeers > 0
+        guard role == .host, !isOnline, shouldAdvertise != isAdvertising else { return }
+        isAdvertising = shouldAdvertise
+        if shouldAdvertise { nearby.resumeHosting() } else { nearby.pauseHosting() }
     }
 
     // MARK: Voltar para a sala

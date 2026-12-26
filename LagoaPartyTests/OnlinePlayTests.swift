@@ -87,6 +87,8 @@ private final class FakeNearby: NearbyTransport {
     func host(name: String) { calls.append("host \(name)") }
     func browse(name: String) { calls.append("browse \(name)") }
     func join(_ peer: Peer) { calls.append("join \(peer.name)") }
+    func pauseHosting() { calls.append("pauseHosting") }
+    func resumeHosting() { calls.append("resumeHosting") }
     func pauseBrowsing() { calls.append("pause") }
     func resumeBrowsing() { calls.append("resume") }
     func stop() { calls.append("stop") }
@@ -268,7 +270,7 @@ struct NearbyRoomTests {
         #expect(room.status == .connecting(hostName: "Ana"))
         nearby.onEvent?(.connected(ana))
         #expect(room.status == .connected(hostName: "Ana"))
-        #expect(nearby.sent.first?.0 == .hello(playerId: room.localPlayerId, colorHex: FrogColor.ciano.hex))
+        #expect(nearby.sent.first?.0 == .hello(playerId: room.localPlayerId, colorHex: FrogColor.ciano.hex, readsCompact: true))
         nearby.onEvent?(.disconnected(ana))
         #expect(room.status == .failed("A sala foi fechada ou a conexão caiu."))
         #expect(closed == 1)

@@ -340,7 +340,8 @@ enum NetworkPacket: Codable, Equatable {
     /// Host → clientes: uma rodada nova vai começar.
     case startGame
     /// Cliente → host, logo ao entrar: quem é este jogador.
-    case hello(playerId: String, colorHex: String, accessory: FrogAccessory? = nil)
+    /// `readsCompact`: este aparelho entende `CompactPacket`.
+    case hello(playerId: String, colorHex: String, accessory: FrogAccessory? = nil, readsCompact: Bool? = nil)
     /// Host → um cliente: a Batalha dos Sapos do jeito que esse aparelho pode ver.
     case battleState(BattleSnapshot)
     /// Cliente → host: esconder os sapinhos ou pular numa folha.
@@ -427,12 +428,21 @@ extension NetworkPacket {
         try JSONEncoder().encode(self)
     }
 
+    /// Para aparelhos que leem `CompactPacket`. Pacote pequeno sai igual a `encoded()`.
+    func encodedCompact() throws -> Data {
+        var packet = self
+        if case .stateUpdate(let snapshot) = self { packet = .stateUpdate(snapshot.shortened) }
+        let json = try packet.encoded()
+        return CompactPacket.pack(json) ?? json
+    }
+
     static func decode(_ data: Data) throws -> NetworkPacket {
-        guard data.count <= maxPayloadBytes else {
+        guard data.count <= maxPayloadBytes,
+              let json = CompactPacket.isPacked(data) ? CompactPacket.unpack(data, limit: maxPayloadBytes) : data else {
             throw DecodingError.dataCorrupted(
-                .init(codingPath: [], debugDescription: "Pacote maior que \(maxPayloadBytes) bytes")
+                .init(codingPath: [], debugDescription: "Pacote estragado ou maior que \(maxPayloadBytes) bytes")
             )
         }
-        return try JSONDecoder().decode(NetworkPacket.self, from: data)
+        return try JSONDecoder().decode(NetworkPacket.self, from: json)
     }
 }
