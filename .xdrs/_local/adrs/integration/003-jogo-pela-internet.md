@@ -37,7 +37,7 @@ O modo online deve ficar desligado e invisível para quem joga até que todos os
 - app registrado e Game Center configurado no App Store Connect;
 - partida testada em dois aparelhos reais, com contas diferentes, fora da mesma rede.
 
-O app deve continuar compilando e rodando sem a assinatura enquanto isso.
+O app deve continuar compilando e rodando sem a assinatura enquanto isso. Em 2026-12-25 o dono do projeto confirmou que ela ainda não existe e que esta parte espera.
 
 #### 04-game-rules-must-not-depend-on-the-transport
 
@@ -64,4 +64,6 @@ O app deve respeitar as restrições de jogo com outras pessoas e de comunicaç�
 
 ## References
 
+- [Jogar online](../../../../Design/JogoOnline.md) - passo a passo para ligar
+- [PR 22](https://github.com/talessc74/Lagoa/pull/22) - código pronto, desligado
 - [Finding multiple players for a game](https://developer.apple.com/documentation/gamekit/finding-multiple-players-for-a-game) - como o Game Center reúne os jogadores e como consultar o máximo permitido

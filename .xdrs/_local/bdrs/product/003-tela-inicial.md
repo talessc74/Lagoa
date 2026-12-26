@@ -27,7 +27,7 @@ O app abre em "Bem-vindo à Lagoa!". Um toque leva à lista de jogos. Nenhuma ou
 - Com Reduzir Movimento ligado, a arte das boas-vindas deve ficar parada.
 - Tocar num jogo deve mostrar a simulação dele. A partida só deve começar no botão de jogar.
 - As regras devem ficar em "Como jogar", dentro de cada jogo, nunca na abertura.
-- Nome e cor do sapo, som e vibração devem ficar em "Seu sapo", na barra de cima, junto de "Criar sala" e "Entrar em sala".
+- Nome, cor e enfeite do sapo, emojis rápidos, som, vibração e a área dos responsáveis devem ficar em "Seu sapo", na barra de cima, junto de "Criar sala" e "Entrar em sala".
 - Na sala, qualquer jogador deve poder abrir a mesma escolha para trocar de jogo. A troca aparece para todos, e só o anfitrião começa a primeira partida.
 - A sala deve ter uma lista de próximos jogos, que qualquer jogador muda na sala ou no fim de uma partida, sem sair da sala. Quando uma partida termina, o próximo da lista deve começar sozinho, com contagem na tela.
 - Qualquer jogador deve poder abrir uma votação para o próximo jogo, menos durante uma partida. O mais votado vira o próximo; empate é sorteado.
@@ -38,3 +38,6 @@ O app abre em "Bem-vindo à Lagoa!". Um toque leva à lista de jogos. Nenhuma ou
 
 - [PR 9](https://github.com/talessc74/Lagoa/pull/9) - tela de escolha
 - [PR 12](https://github.com/talessc74/Lagoa/pull/12) - escolha como primeira tela
+- [PR 23](https://github.com/talessc74/Lagoa/pull/23) - boas-vindas
+- [PR 25](https://github.com/talessc74/Lagoa/pull/25) - trocar de jogo, próximos e votação na sala
+- [_local-bdr-policy-004 - Personalização do sapo](004-personalizacao-do-sapo.md)

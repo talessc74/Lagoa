@@ -24,9 +24,11 @@ O app é nativo em SwiftUI, com um único alvo para iPhone e iPad.
 - A versão mínima deve ser iOS 17 (`IPHONEOS_DEPLOYMENT_TARGET = 17.0`). API mais nova só pode entrar com verificação de disponibilidade e alternativa para o iOS 17.
 - As telas devem funcionar só em paisagem, nos dois aparelhos.
 - Toda tela nova deve ser conferida em iPhone e iPad: no iPhone sobra pouca altura, e placar, avisos e botões não devem cobrir folhas onde se joga.
+- No fim da partida, os botões devem aparecer inteiros sem rolar a tela, também com a sala cheia.
 - Android e web estão fora do escopo.
 
 ## References
 
 - [PR 1](https://github.com/talessc74/Lagoa/pull/1) - projeto e versão mínima
 - [PR 6](https://github.com/talessc74/Lagoa/pull/6) - arena no iPhone
+- [PR 24](https://github.com/talessc74/Lagoa/pull/24) - botões do fim de partida

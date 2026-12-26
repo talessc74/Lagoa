@@ -39,9 +39,15 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
 - **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado. Ele é o objetivo: pular sem mirar não deve render mais do que ir atrás dele.
-- **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo.
+- **Quiz do Brejo:** as folhas com as respostas só devem subir quando a pergunta já apareceu em todos os aparelhos. Quem demora demais deixa de segurar os outros.
+- **Esconde-esconde de Vaga-lume:** quanto menos saltos até achar o vaga-lume, mais pontos.
+- **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo. A dica e o "Como jogar" ficam como na versão `2740`: a dica aparece conforme o ritmo, no momento definido em [Palavra do Sapo](../../../../Design/PalavraDoSapo.md).
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
 - **Forca da Lagoa:** um jogador inventa a palavra e os outros chutam em turnos. Quem está adivinhando não vê os chutes dos outros, só quantas letras cada um já acertou, sem saber quais. Quem inventou a palavra vê os chutes de todos.
+
+Opção guardada para o futuro, fora do app:
+
+- **Palavra do Sapo, explicações extras:** o [PR 45](https://github.com/talessc74/Lagoa/pull/45) explica melhor a dica e a letra amarela. Em 2026-12-26 o dono do projeto decidiu não juntá-lo, porque o app já tinha dica e "Como jogar". O PR deve ficar aberto, sem ir para o `main`, até nova decisão dele.
 
 Um jogo novo deve ter:
 
@@ -55,5 +61,10 @@ Números finos (pontos, tempos, velocidades) ficam no código e nas regras de ca
 ## References
 
 - [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md), [Palavra do Sapo](../../../../Design/PalavraDoSapo.md), [Forca da Lagoa](../../../../Design/ForcaDaLagoa.md) - regras detalhadas
+- [PR 25](https://github.com/talessc74/Lagoa/pull/25) - Quiz espera todos
+- [PR 27](https://github.com/talessc74/Lagoa/pull/27) - vaga-lume vale mais que pular sem mirar
+- [PR 30](https://github.com/talessc74/Lagoa/pull/30) - menos saltos, mais pontos
+- [PR 39](https://github.com/talessc74/Lagoa/pull/39) - Forca com chutes em segredo
+- [PR 40](https://github.com/talessc74/Lagoa/pull/40) - Palavra do Sapo
 - [README](../../../../README.md) - regras dos demais jogos e passo a passo para somar um jogo
 - [_local-bdr-policy-003 - Tela inicial](003-tela-inicial.md)
