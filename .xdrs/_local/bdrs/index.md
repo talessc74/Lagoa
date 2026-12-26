@@ -23,3 +23,5 @@ Business process and strategy decisions for this project, created through ARGUS 
 
 - [_local-bdr-policy-002 - Catálogo de jogos](product/002-catalogo-de-jogos.md) - Quais jogos existem e o que um novo precisa ter?
 - [_local-bdr-policy-003 - Tela inicial](product/003-tela-inicial.md) - O que o app mostra primeiro?
+- [_local-bdr-policy-004 - Personalização do sapo](product/004-personalizacao-do-sapo.md) - O que cada pessoa pode mudar no próprio sapo?
+- [_local-bdr-policy-005 - Conversa e emojis](product/005-conversa-e-emojis.md) - Como conversar e reagir sem atrapalhar o jogo?

@@ -31,7 +31,7 @@ O cliente deve trocar pacotes só com o anfitrião, que retransmite o chat com o
 
 #### 03-secrets-must-stay-on-the-host
 
-Informação escondida (sapinhos do adversário, figuras viradas, resposta certa, esconderijo do vaga-lume) nunca deve ir para um aparelho antes da hora de aparecer nele. Quando cada jogador vê algo diferente, o anfitrião deve montar uma foto por jogador.
+Informação escondida (sapinhos do adversário, figuras viradas, resposta certa, esconderijo do vaga-lume, palavra secreta e chutes dos outros) nunca deve ir para um aparelho antes da hora de aparecer nele. Quando cada jogador vê algo diferente, o anfitrião deve montar uma foto por jogador.
 
 #### 04-room-must-have-at-most-five-players
 
@@ -63,9 +63,20 @@ Quem fala na conversa deve ser reconhecido pelo id do jogador, nunca pelo nome. 
 
 O lembrete ao sair da sala deve começar desligado. A permissão de notificações deve ser pedida só na área dos responsáveis, depois da conta. O aviso não deve levar nome nem mensagem, e deve respeitar o horário de silêncio.
 
+#### 11-new-network-fields-must-be-optional
+
+Campo novo em `PlayerState` ou em pacote que já existe deve ser opcional. Aparelho com versão anterior do app descarta o pacote inteiro quando falta um campo obrigatório.
+
+#### 12-room-must-survive-a-short-absence
+
+O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinho na mesma sala, com a conversa de antes, ou ser avisado de que ela fechou. Se quem saiu foi o anfitrião, os convidados devem esperar por ele por um tempo limitado. Quem caiu no meio de uma partida deve assistir até a próxima.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
 - [PR 19](https://github.com/talessc74/Lagoa/pull/19) - um jogo por vez
+- [PR 29](https://github.com/talessc74/Lagoa/pull/29) - campo opcional na rede
+- [PR 34](https://github.com/talessc74/Lagoa/pull/34) - conversa e volta para a sala
+- [PR 42](https://github.com/talessc74/Lagoa/pull/42) - sala para 5
 - [MCSession](https://developer.apple.com/documentation/multipeerconnectivity/mcsession) - teto de 8 aparelhos
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)
