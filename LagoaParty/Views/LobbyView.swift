@@ -16,6 +16,7 @@ struct LobbyView: View {
     @State private var practiceTag: TagEngine?
     @State private var practiceHideSeek: HideSeekEngine?
     @State private var practiceDragonfly: DragonflyEngine?
+    @State private var practiceFrogWord: FrogWordEngine?
     @State private var practiceHangman: HangmanEngine?
     /// Escolhendo um jogo na sala (qualquer jogador pode).
     @State private var roomPicking: RoomPicking?
@@ -189,6 +190,17 @@ struct LobbyView: View {
                 onRestart: match.isHost ? { match.startMatch() } : nil,
                 onExit: { match.closeArena() }
             )
+        case .frogWord(let engine) where engine === practiceFrogWord:
+            FrogWordArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
+                practiceFrogWord = nil
+            }
+        case .frogWord(let engine):
+            FrogWordArenaView(
+                engine: engine,
+                localPlayerId: match.localPlayerId,
+                onRestart: match.isHost ? { match.startMatch() } : nil,
+                onExit: { match.closeArena() }
+            )
         case .hangman(let engine) where engine === practiceHangman:
             HangmanArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
                 practiceHangman = nil
@@ -214,6 +226,7 @@ struct LobbyView: View {
         case tag(TagEngine)
         case hideSeek(HideSeekEngine)
         case dragonfly(DragonflyEngine)
+        case frogWord(FrogWordEngine)
         case hangman(HangmanEngine)
 
         var id: UUID {
@@ -227,6 +240,7 @@ struct LobbyView: View {
             case .tag(let engine): return engine.id
             case .hideSeek(let engine): return engine.id
             case .dragonfly(let engine): return engine.id
+            case .frogWord(let engine): return engine.id
             case .hangman(let engine): return engine.id
             }
         }
@@ -245,6 +259,7 @@ struct LobbyView: View {
                 if let practiceTag { return .tag(practiceTag) }
                 if let practiceHideSeek { return .hideSeek(practiceHideSeek) }
                 if let practiceDragonfly { return .dragonfly(practiceDragonfly) }
+                if let practiceFrogWord { return .frogWord(practiceFrogWord) }
                 if let practiceHangman { return .hangman(practiceHangman) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
@@ -255,6 +270,7 @@ struct LobbyView: View {
                 if let tag = match.tag { return .tag(tag) }
                 if let hideSeek = match.hideSeek { return .hideSeek(hideSeek) }
                 if let dragonfly = match.dragonfly { return .dragonfly(dragonfly) }
+                if let frogWord = match.frogWord { return .frogWord(frogWord) }
                 if let hangman = match.hangman { return .hangman(hangman) }
                 return nil
             },
@@ -278,6 +294,8 @@ struct LobbyView: View {
                     practiceHideSeek = nil
                 } else if practiceDragonfly != nil {
                     practiceDragonfly = nil
+                } else if practiceFrogWord != nil {
+                    practiceFrogWord = nil
                 } else if practiceHangman != nil {
                     practiceHangman = nil
                 } else if match.isArenaOpen {
@@ -350,6 +368,11 @@ struct LobbyView: View {
         )
     }
 
+    /// Palavra do Sapo sozinho, sem relógio, com o tamanho de palavra escolhido nos ajustes.
+    private func startFrogWordPractice() {
+        practiceFrogWord = FrogWordEngine(players: [practicePlayer], difficulty: matchDifficulty)
+    }
+
     /// Forca sozinho: o computador escolhe as palavras, do tamanho escolhido nos ajustes.
     private func startHangmanPractice() {
         practiceHangman = HangmanEngine(players: [practicePlayer], difficulty: matchDifficulty)
@@ -408,6 +431,7 @@ struct LobbyView: View {
         case .tag: startTagPractice()
         case .hideSeek: startHideSeekPractice()
         case .dragonfly: startDragonflyPractice()
+        case .frogWord: startFrogWordPractice()
         case .hangman: startHangmanPractice()
         }
     }
