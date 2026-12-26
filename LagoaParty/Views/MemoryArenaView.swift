@@ -11,6 +11,8 @@ struct MemoryArenaView: View {
     var onRestart: (() -> Void)? = nil
     let onExit: () -> Void
 
+    /// A dica some depois de lida: ela cobre parte da última fileira de folhas, e a etiqueta "vez" continua no placar.
+    @State private var isHintGone = false
     @State private var confirmingExit = false
     @State private var banner: Banner?
 
@@ -113,13 +115,19 @@ struct MemoryArenaView: View {
                     // A sombra da moldura desce 5 pt a mais em cima.
                     .padding(.top, 4)
                 Spacer()
-                if let hint {
+                if let hint, !isHintGone {
                     Pill(text: hint)
                         .padding(.bottom, 12)
                         .transition(.opacity)
                 }
             }
             .animation(.easeOut(duration: 0.3), value: hint)
+            .animation(.easeOut(duration: 0.3), value: isHintGone)
+            .task(id: hint) {
+                isHintGone = false
+                try? await Task.sleep(for: .seconds(2.5))
+                if !Task.isCancelled { isHintGone = true }
+            }
 
             if let banner {
                 Text(banner.text)
