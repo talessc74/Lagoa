@@ -33,6 +33,8 @@ struct MatchSettingsPanel: View {
                     menu("Pista", value: RaceRules.title(for: difficulty), options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hideSeek {
                     menu("Lagoa", value: HideSeekBoard.title(for: difficulty), options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .frogWord {
+                    menu("Letras", value: FrogWordRules.title(for: difficulty), options: Difficulty.allCases, title: { FrogWordRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hangman {
                     menu("Chances", value: HangmanRules.title(for: difficulty), options: Difficulty.allCases, title: { HangmanRules.title(for: $0) }, selection: $difficulty)
                 } else {
@@ -58,6 +60,8 @@ struct MatchSettingsPanel: View {
                     row("Pista", options: Difficulty.allCases, title: { RaceRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hideSeek {
                     row("Lagoa", options: Difficulty.allCases, title: { HideSeekBoard.title(for: $0) }, selection: $difficulty)
+                } else if mode == .frogWord {
+                    row("Letras", options: Difficulty.allCases, title: { FrogWordRules.title(for: $0) }, selection: $difficulty)
                 } else if mode == .hangman {
                     row("Chances", options: Difficulty.allCases, title: { HangmanRules.title(for: $0) }, selection: $difficulty)
                 } else {
@@ -118,6 +122,8 @@ struct MatchSettingsPanel: View {
                 : "Vaga-lume: com 2 ou mais jogadores, um se esconde. Sozinho, quem esconde é o computador."
         case .dragonfly:
             return "Libélulas: todos juntos! Mire e solte a língua para pegar as libélulas. A dourada vale mais."
+        case .frogWord:
+            return "Palavra: todos tentam descobrir a mesma palavra ao mesmo tempo. Quanto menos palpites, mais pontos."
         case .hangman:
             return playerCount >= 2
                 ? "Forca: um escolhe a palavra no próprio aparelho e os outros chutam em segredo, cada um na sua vez. Todo mundo escolhe uma vez."

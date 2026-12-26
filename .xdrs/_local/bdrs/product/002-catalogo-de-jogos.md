@@ -1,6 +1,6 @@
 ---
 name: _local-bdr-policy-002-catalogo-de-jogos
-description: Define os 11 jogos do Lagoa Party, quantos jogam em cada um e o que um jogo novo precisa ter. Use ao criar, mudar ou retirar um jogo, ou ao mexer nas regras.
+description: Define os 12 jogos do Lagoa Party, quantos jogam em cada um e o que um jogo novo precisa ter. Use ao criar, mudar ou retirar um jogo, ou ao mexer nas regras.
 apply-to: Todos os jogos do Lagoa Party
 valid-from: 2026-12-22
 ---
@@ -15,7 +15,7 @@ Question: Quais jogos fazem parte do app, e o que um jogo novo precisa ter para 
 
 ## Decision Outcome
 
-**Onze jogos na mesma lagoa**
+**Doze jogos na mesma lagoa**
 
 Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale para a sala.
 
@@ -33,11 +33,13 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 | Pega-pega do Jacaré | 2 a 4 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
 | Esconde-esconde de Vaga-lume | 1 a 4 | Contra o computador | Achar o vaga-lume pelo brilho |
 | Pesca de Libélulas | 1 a 4 | Sim | Pegar libélulas com a língua |
+| Palavra do Sapo | 1 a 4 | Sim | Descobrir a mesma palavra que todos, em poucos palpites |
 | Forca da Lagoa | 1 a 4 | Contra o computador | Descobrir a palavra que outro escolheu, letra por letra |
 
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
 - **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado. Ele é o objetivo: pular sem mirar não deve render mais do que ir atrás dele.
+- **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo.
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
 - **Forca da Lagoa:** um jogador inventa a palavra e os outros chutam em turnos. Quem está adivinhando não vê os chutes dos outros, só quantas letras cada um já acertou, sem saber quais. Quem inventou a palavra vê os chutes de todos.
 
@@ -52,6 +54,6 @@ Números finos (pontos, tempos, velocidades) ficam no código e nas regras de ca
 
 ## References
 
-- [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md), [Forca da Lagoa](../../../../Design/ForcaDaLagoa.md) - regras detalhadas
+- [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md), [Palavra do Sapo](../../../../Design/PalavraDoSapo.md), [Forca da Lagoa](../../../../Design/ForcaDaLagoa.md) - regras detalhadas
 - [README](../../../../README.md) - regras dos demais jogos e passo a passo para somar um jogo
 - [_local-bdr-policy-003 - Tela inicial](003-tela-inicial.md)

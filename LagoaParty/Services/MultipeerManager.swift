@@ -567,10 +567,13 @@ final class MultipeerManager {
         case .dragonflyState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
+        case .frogWordState(let snapshot):
+            updateRoster(from: snapshot.players)
+            onGamePacket?(packet, peer)
         case .hangmanState(let snapshot):
             updateRoster(from: snapshot.players)
             onGamePacket?(packet, peer)
-        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomState, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .hangmanMove:
+        case .playerJump, .startGame, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomState, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .frogWordMove, .hangmanMove:
             onGamePacket?(packet, peer)
         }
     }
