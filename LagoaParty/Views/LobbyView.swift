@@ -543,11 +543,14 @@ struct LobbyView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(roomTitle)
                     .font(AppFont.display(compact ? 22 : 26, relativeTo: .title2))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("\(multipeer.roster.count) de \(MultipeerManager.maxPlayers) jogadores")
                     .font(AppFont.body(15, weight: 800))
                     .foregroundStyle(Palette.inkSoft)
+                    .fixedSize()
             }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 6 : 10), count: MultipeerManager.maxPlayers), spacing: 12) {
@@ -658,7 +661,7 @@ struct LobbyView: View {
             FrogView(look: player.look, showsBelly: false)
                 .frame(width: compact ? 44 : 64)
                 .modifier(FrogSpeech(playerId: player.id))
-            Text(isLocal ? "\(player.name) (você)" : player.name)
+            Text(isLocal ? (compact ? "Você" : "\(player.name) (você)") : player.name)
                 .font(AppFont.body(17, weight: 800))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

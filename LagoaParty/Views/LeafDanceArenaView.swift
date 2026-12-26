@@ -16,6 +16,8 @@ struct LeafDanceArenaView: View {
     @State private var music = LeafDanceMusic()
     @State private var isMenuOpen = false
     @State private var isChatPanelOpen = false
+    /// O aviso da corrida some depressa, para não tapar os sapos no meio da lagoa.
+    @State private var isRaceBannerGone = false
 
     private var isCompact: Bool { verticalSizeClass == .compact }
     private var localFrog: DanceFrog? { engine.frog(localPlayerId) }
@@ -83,7 +85,7 @@ struct LeafDanceArenaView: View {
                 hud.padding(isCompact ? 12 : 18)
                 Spacer(minLength: 0)
             }
-            if let banner {
+            if let banner, !isRaceBannerGone {
                 BannerLabel(banner: banner, compact: isCompact)
                     .id(banner.text)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
@@ -95,6 +97,13 @@ struct LeafDanceArenaView: View {
             if isMenuOpen { menu.transition(.opacity) }
         }
         .animation(.spring(duration: 0.3), value: banner)
+        .animation(.easeOut(duration: 0.25), value: isRaceBannerGone)
+        .task(id: banner) {
+            isRaceBannerGone = false
+            guard engine.stage == .scramble, banner != nil else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled { isRaceBannerGone = true }
+        }
         .animation(.easeOut(duration: 0.25), value: isMenuOpen)
         .animation(.easeOut(duration: 0.3), value: engine.stage)
         .clipShape(RoundedRectangle(cornerRadius: isCompact ? 20 : 26))

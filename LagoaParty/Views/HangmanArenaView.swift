@@ -822,7 +822,7 @@ private struct HangmanScoreCard: View {
                 }
             }
         }
-        .padding(.horizontal, isTight ? 6 : 10)
+        .padding(.horizontal, crowded ? 5 : (isTight ? 6 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(
@@ -852,7 +852,7 @@ private struct HangmanScoreCard: View {
             .font(AppFont.bodyFixed(13, weight: 800))
             .foregroundStyle(Palette.ink.opacity(0.8))
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(crowded ? 0.6 : 0.7)
     }
 
     private var score: some View {

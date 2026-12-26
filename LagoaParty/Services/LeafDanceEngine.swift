@@ -156,9 +156,12 @@ final class LeafDanceEngine: Identifiable {
         let margin: CGFloat = isCrowded ? 0.115 : 0.14
         let step = (1 - 2 * margin) / CGFloat(columns - 1)
         let jitter: CGFloat = isCrowded ? 0.008 : 0.025
+        // Com cinco colunas há folha embaixo de todo o placar: a fileira de cima desce um pouco.
+        let topRow: CGFloat = isCrowded ? 0.36 : 0.33
+        let rowJitter: CGFloat = isCrowded ? 0.015 : 0.03
         return (0..<count).map { index in
             let x: CGFloat = margin + step * CGFloat(index % columns) + .random(in: -jitter...jitter, using: &rng)
-            let y: CGFloat = (index < columns ? 0.33 : 0.78) + .random(in: -0.03...0.03, using: &rng)
+            let y: CGFloat = (index < columns ? topRow : 0.78) + .random(in: -rowJitter...rowJitter, using: &rng)
             return DanceLeaf(id: index, position: CGPoint(x: x, y: y))
         }
     }

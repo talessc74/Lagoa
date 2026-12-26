@@ -83,6 +83,7 @@ struct ChatSidebarView: View {
                 .font(AppFont.display(22, relativeTo: .title3))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
@@ -94,6 +95,12 @@ struct ChatSidebarView: View {
                 ViewThatFits(in: .horizontal) {
                     roster(showsLabel: true)
                     roster(showsLabel: false)
+                    // Com 5 na sala as bolinhas tomavam o lugar do título.
+                    Label("\(multipeer.roster.count)", systemImage: "person.2.fill")
+                        .font(AppFont.body(13, weight: 800, relativeTo: .caption))
+                        .foregroundStyle(Palette.inkSoft)
+                        .fixedSize()
+                        .accessibilityLabel("\(multipeer.roster.count) na lagoa")
                 }
                 .accessibilityElement(children: .combine)
             }

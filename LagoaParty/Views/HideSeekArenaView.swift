@@ -87,13 +87,15 @@ struct HideSeekArenaView: View {
         ZStack {
             NightWater()
             HideSeekPondView(engine: engine, localPlayerId: localPlayerId)
-                .padding(.top, 72)
+                .padding(.top, 76)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 58)
 
             VStack(spacing: 0) {
                 HideSeekHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
                     .padding(10)
+                    // A sombra da moldura desce 5 pt a mais em cima.
+                    .padding(.top, 4)
                 Spacer()
                 footer
                     .padding(.bottom, 12)
@@ -590,7 +592,7 @@ private struct HideSeekScoreCard: View {
                 }
             }
         }
-        .padding(.horizontal, isTight ? 7 : 10)
+        .padding(.horizontal, crowded ? 5 : (isTight ? 7 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(isHider ? Palette.gold : Color(hex: player.colorHex), lineWidth: isHider ? 5 : 3))
@@ -612,7 +614,7 @@ private struct HideSeekScoreCard: View {
             .font(AppFont.bodyFixed(13, weight: 800))
             .foregroundStyle(Palette.ink.opacity(0.8))
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(crowded ? 0.6 : 0.7)
     }
 
     private var score: some View {

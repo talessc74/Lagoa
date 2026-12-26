@@ -123,7 +123,8 @@ private struct LeafDanceScene: Sendable {
             // Folha que sobrou: anel dourado (livre) ou da cor de quem pegou.
             let owner = leaf.ownerId.flatMap { players[$0] }
             let pulse = owner == nil && !reduceMotion ? 1 + 0.06 * CGFloat(sin(time * 8)) : 1
-            let ring = radius * 1.16 * pulse
+            // Com 5 sapos as folhas ficam mais juntas, e o anel encolhe para não subir no vizinho.
+            let ring = radius * (leaves.count > 8 ? 1.03 : 1.16) * pulse
             layer.fill(PreviewBrush.circle(.zero, ring), with: .color(Palette.glow.opacity(owner == nil ? 0.45 : 0.15)))
             layer.stroke(
                 PreviewBrush.circle(.zero, ring),

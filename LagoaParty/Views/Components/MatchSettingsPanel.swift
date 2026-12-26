@@ -191,13 +191,13 @@ struct RoomGameButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: compact ? 6 : 14) {
+            HStack(spacing: compact ? 4 : 14) {
                 GameEmblemView(emblem: mode.info.emblem)
-                    .frame(width: compact ? 28 : 48, height: compact ? 28 : 48)
+                    .frame(width: compact ? 24 : 48, height: compact ? 24 : 48)
                 Text(compact ? mode.title : mode.info.title)
                     .font(AppFont.display(compact ? 16 : 22, relativeTo: .headline))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
                 if !compact {
                     Text("Trocar jogo").font(AppFont.body(17, weight: 800)).foregroundStyle(Palette.actionDark)

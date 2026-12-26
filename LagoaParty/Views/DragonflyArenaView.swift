@@ -149,6 +149,8 @@ struct DragonflyArenaView: View {
                         TimerBadge(seconds: engine.secondsRemaining)
                     }
                     .padding(10)
+                    // A sombra da moldura desce 5 pt a mais em cima.
+                    .padding(.top, 4)
                 }
                 Spacer()
             }

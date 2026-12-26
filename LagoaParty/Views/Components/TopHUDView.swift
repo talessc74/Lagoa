@@ -158,10 +158,20 @@ struct ScoreCard: View {
     var body: some View {
         let tint = Color(hex: player.colorHex)
         HStack(spacing: compact || crowded ? 6 : 8) {
-            Circle()
-                .fill(tint)
-                .frame(width: compact || crowded ? 16 : 24, height: compact || crowded ? 16 : 24)
-                .overlay(Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 2))
+            if crowded, player.combo >= 2 {
+                // Com 5 não há canto livre: o combo toma o lugar da bolinha, e a borda guarda a cor.
+                Text("\(Image(systemName: "bolt.fill"))\(player.combo)")
+                    .font(AppFont.bodyFixed(13, weight: 800))
+                    .foregroundStyle(Palette.actionStrong)
+                    .monospacedDigit()
+                    .fixedSize()
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                Circle()
+                    .fill(tint)
+                    .frame(width: compact || crowded ? 16 : 24, height: compact || crowded ? 16 : 24)
+                    .overlay(Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 2))
+            }
             if isRow {
                 name
                 Spacer(minLength: 4)
@@ -178,7 +188,7 @@ struct ScoreCard: View {
         .background(Palette.cream.opacity(0.93), in: RoundedRectangle(cornerRadius: compact ? 12 : 16))
         .overlay(RoundedRectangle(cornerRadius: compact ? 12 : 16).stroke(tint, lineWidth: isLocal && compact ? 4 : 3))
         .overlay(alignment: .topTrailing) {
-            if player.combo >= 2 {
+            if !crowded, player.combo >= 2 {
                 // Raio, e não "x": o combo não multiplica os pontos.
                 Text("\(Image(systemName: "bolt.fill"))\(player.combo)")
                     .font(AppFont.bodyFixed(14, weight: 800))
@@ -202,7 +212,7 @@ struct ScoreCard: View {
             .font(AppFont.bodyFixed(compact ? 12 : 13, weight: 800))
             .foregroundStyle(Palette.ink.opacity(0.8))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(crowded ? 0.6 : 0.8)
     }
 
     private var score: some View {

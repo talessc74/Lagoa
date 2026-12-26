@@ -84,15 +84,17 @@ struct ResultsView: View {
         VStack(spacing: 8) {
             PodiumScene(summary: summary, localPlayerId: localPlayerId, revealed: revealed, reduceMotion: reduceMotion)
             if !summary.others.isEmpty {
+                // 4º e 5º lado a lado no iPhone: sai a unidade, que está no pódio falado e nos destaques.
+                let isShort = compact && summary.others.count > 1
                 HStack(spacing: 12) {
                     ForEach(summary.others) { placement in
-                        HStack(spacing: 8) {
-                            Text("\(placement.rank)º").font(AppFont.display(18))
-                            FrogView(look: placement.player.look, showsBelly: false).frame(width: 30)
+                        HStack(spacing: isShort ? 5 : 8) {
+                            Text("\(placement.rank)º").font(AppFont.display(isShort ? 16 : 18))
+                            FrogView(look: placement.player.look, showsBelly: false).frame(width: isShort ? 20 : 30)
                             Text(placement.player.name)
                                 .font(AppFont.body(16, weight: 800))
-                                .minimumScaleFactor(0.7)
-                            Text("\(placement.player.score) \(summary.scoreUnit)")
+                                .minimumScaleFactor(isShort ? 0.6 : 0.7)
+                            Text(isShort ? "\(placement.player.score)" : "\(placement.player.score) \(summary.scoreUnit)")
                                 .font(AppFont.body(15, weight: 700))
                                 .monospacedDigit()
                                 .fixedSize()
@@ -184,7 +186,7 @@ private struct HighlightRow: View {
     let compact: Bool
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: compact ? 10 : 14) {
             icon
                 .frame(width: compact ? 36 : 52, height: compact ? 36 : 52)
                 .background(iconBackground, in: Circle())
@@ -197,7 +199,7 @@ private struct HighlightRow: View {
                     .font(AppFont.body(15, weight: 600))
                     .foregroundStyle(Palette.inkMid)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(compact ? 0.65 : 0.8)
             }
             Spacer(minLength: 4)
             Text(highlight.valueText)
@@ -208,7 +210,7 @@ private struct HighlightRow: View {
                 .monospacedDigit()
         }
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, compact ? 12 : 16)
         .padding(.vertical, compact ? 4 : 14)
         .background(.white, in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Palette.line, lineWidth: 3))
@@ -343,14 +345,20 @@ private struct PodiumScene: View {
             let h = geo.size.height
             let blockWidth = min(w * 0.27, 190)
             let maxBlock = h * 0.42
+            // iPhone deitado: o bloco é baixo demais para nome e pontos, que descem para uma etiqueta.
+            let isLow = h < 300
             ZStack(alignment: .bottom) {
                 backdrop
                 HStack(alignment: .bottom, spacing: w * 0.015) {
-                    ForEach(Array(summary.podium.enumerated()), id: \.element.id) { index, placement in
-                        column(placement, width: blockWidth, maxBlock: maxBlock, order: index)
+                    ForEach(summary.podium) { placement in
+                        if isLow {
+                            lowColumn(placement, width: blockWidth, sceneHeight: h)
+                        } else {
+                            column(placement, width: blockWidth, maxBlock: maxBlock)
+                        }
                     }
                 }
-                .padding(.bottom, h * 0.1)
+                .padding(.bottom, isLow ? 8 : h * 0.1)
             }
             .frame(width: w, height: h)
         }
@@ -368,14 +376,71 @@ private struct PodiumScene: View {
         }
     }
 
-    private func column(_ placement: RoundSummary.Placement, width: CGFloat, maxBlock: CGFloat, order: Int) -> some View {
+    private func wood(rank: Int) -> (base: Color, top: Color) {
+        switch rank {
+        case 1: return (Color(hex: "#B8774A"), Color(hex: "#D89B67"))
+        case 2: return (Palette.wood, Palette.woodLight)
+        default: return (Color(hex: "#9A6038"), Color(hex: "#BB7E50"))
+        }
+    }
+
+    /// Sobe do 3º para o 1º.
+    private func riseDelay(rank: Int) -> Double {
+        reduceMotion ? 0 : 0.15 + Double(3 - min(rank, 3)) * 0.22
+    }
+
+    /// Versão do iPhone: tudo sai da altura da cena, para a coroa e o nome caberem inteiros.
+    private func lowColumn(_ placement: RoundSummary.Placement, width: CGFloat, sceneHeight: CGFloat) -> some View {
+        let rank = placement.rank
+        let delay = riseDelay(rank: rank)
+        let height = blockHeight(rank: rank, max: sceneHeight * 0.25)
+        let (base, top) = wood(rank: rank)
+        let frog = min(width * 0.6, sceneHeight * (rank == 1 ? 0.28 : 0.25))
+        let crown = sceneHeight * 0.1
+        return VStack(spacing: 3) {
+            if rank == 1 {
+                Crown()
+                    .frame(width: crown * 1.55, height: crown)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(.easeOut(duration: 0.25).delay(delay + 0.35), value: revealed)
+            }
+            FrogView(look: placement.player.look)
+                .frame(width: frog, height: frog)
+                .offset(y: revealed || reduceMotion ? 0 : -24)
+                .opacity(revealed ? 1 : 0)
+                .animation(.spring(response: 0.35, dampingFraction: 0.6).delay(delay + 0.2), value: revealed)
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(base)
+                Capsule().fill(top).frame(height: 8).frame(maxHeight: .infinity, alignment: .top)
+                Text("\(rank)")
+                    .font(AppFont.displayFixed(min(28, height * 0.72)))
+                    .foregroundStyle(Palette.cream)
+            }
+            .frame(width: width, height: revealed || reduceMotion ? height : 8)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .animation(.spring(response: 0.5, dampingFraction: 0.72).delay(delay), value: revealed)
+            VStack(spacing: -3) {
+                Text(placement.player.id == localPlayerId ? "Você" : placement.player.name)
+                    .font(AppFont.bodyFixed(15, weight: 800))
+                    .minimumScaleFactor(0.7)
+                Text(placement.player.score.formatted())
+                    .font(AppFont.displayFixed(16))
+                    .monospacedDigit()
+            }
+            .lineLimit(1)
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 6)
+            .frame(width: width)
+            .background(Palette.cream.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func column(_ placement: RoundSummary.Placement, width: CGFloat, maxBlock: CGFloat) -> some View {
         let rank = placement.rank
         let height = blockHeight(rank: rank, max: maxBlock)
-        // Sobe do 3º para o 1º.
-        let delay = reduceMotion ? 0 : 0.15 + Double(3 - min(rank, 3)) * 0.22
+        let delay = riseDelay(rank: rank)
         let isLocal = placement.player.id == localPlayerId
-        let woods: [(Color, Color)] = [(Color(hex: "#B8774A"), Color(hex: "#D89B67")), (Palette.wood, Palette.woodLight), (Color(hex: "#9A6038"), Color(hex: "#BB7E50"))]
-        let (base, top) = woods[min(rank, 3) - 1]
+        let (base, top) = wood(rank: rank)
         // Texto proporcional ao bloco (no iPhone deitado o pódio é baixo).
         let k = min(1, maxBlock / 230)
         return VStack(spacing: 4) {

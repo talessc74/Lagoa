@@ -104,12 +104,14 @@ struct MemoryArenaView: View {
         ZStack {
             MemoryWater()
             MemoryBoardView(engine: engine, localPlayerId: localPlayerId)
-                .padding(.top, 72)
+                .padding(.top, 76)
                 .padding([.horizontal, .bottom], 14)
 
             VStack(spacing: 0) {
                 MemoryHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
                     .padding(10)
+                    // A sombra da moldura desce 5 pt a mais em cima.
+                    .padding(.top, 4)
                 Spacer()
                 if let hint {
                     Pill(text: hint)
@@ -499,7 +501,8 @@ struct MemoryHUDView: View {
                     isLocal: player.id == localPlayerId,
                     isTurn: player.id == engine.currentPlayerId && engine.phase == .playing,
                     compact: compact,
-                    isTight: isTight
+                    isTight: isTight,
+                    crowded: compact && engine.players.count > 4
                 )
             }
             Spacer(minLength: 0)
@@ -523,32 +526,36 @@ private struct PairsCard: View {
     let isTurn: Bool
     let compact: Bool
     let isTight: Bool
+    /// iPhone com 5: o nome ocupa a largura toda, e o sapo desce para o lado dos pontos.
+    let crowded: Bool
 
-    private var name: String { isLocal && !isTight ? "\(player.name) (você)" : player.name }
+    private var label: String { isLocal && !isTight ? "\(player.name) (você)" : player.name }
     private var score: String { isTight ? "\(player.score)" : "\(player.score) \(player.score == 1 ? "par" : "pares")" }
 
     var body: some View {
         let tint = Color(hex: player.colorHex)
-        HStack(spacing: isTight ? 5 : 8) {
-            FrogView(look: player.look, showsBelly: false)
-                .frame(width: isTight ? 22 : 28)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(name)
-                    .font(AppFont.bodyFixed(13, weight: 800))
-                    .foregroundStyle(Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(score)
-                    .font(AppFont.displayFixed(19))
-                    .foregroundStyle(Palette.ink)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: player.score)
+        Group {
+            if crowded {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    HStack(spacing: 3) {
+                        FrogView(look: player.look, showsBelly: false).frame(width: 16, height: 16)
+                        points
+                    }
+                }
+            } else {
+                HStack(spacing: isTight ? 5 : 8) {
+                    FrogView(look: player.look, showsBelly: false)
+                        .frame(width: isTight ? 22 : 28)
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        points
+                    }
+                }
             }
         }
-        .padding(.horizontal, isTight ? 7 : 10)
-        .frame(minWidth: isTight ? 60 : 112, maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
+        .padding(.horizontal, crowded ? 5 : (isTight ? 7 : 10))
+        .frame(minWidth: crowded ? nil : (isTight ? 60 : 112), maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
         // Embaixo do cartão: em cima, a moldura da lagoa cortava a etiqueta e ela cobria o nome.
@@ -569,6 +576,24 @@ private struct PairsCard: View {
         .animation(.spring(duration: 0.3), value: isTurn)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name), \(player.score) pares" + (isTurn ? ", é a vez" : ""))
+    }
+
+    private var name: some View {
+        Text(label)
+            .font(AppFont.bodyFixed(13, weight: 800))
+            .foregroundStyle(Palette.ink.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(crowded ? 0.6 : 0.7)
+    }
+
+    private var points: some View {
+        Text(score)
+            .font(AppFont.displayFixed(19))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+            .lineLimit(1)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: player.score)
     }
 }
 

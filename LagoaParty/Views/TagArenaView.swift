@@ -122,6 +122,8 @@ struct TagArenaView: View {
         }
         .foregroundStyle(Palette.cream)
         .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 8)
         .frame(width: isCompact ? 92 : 116, height: isCompact ? 48 : 58)
         .background(ending ? Palette.actionStrong : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
@@ -323,7 +325,7 @@ private struct TagScoreCard: View {
                     .font(AppFont.bodyFixed(compact ? 13 : 15, weight: 800))
                     .foregroundStyle(Palette.inkMid)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(crowded ? 0.6 : 0.8)
                 Text("\(player.score)")
                     .font(AppFont.displayFixed(compact ? 19 : 24))
                     .monospacedDigit()
@@ -334,7 +336,7 @@ private struct TagScoreCard: View {
             }
         }
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, compact || crowded ? 8 : 12)
+        .padding(.horizontal, crowded ? 10 : (compact ? 8 : 12))
         .frame(maxWidth: compact ? 130 : 180, minHeight: compact ? 48 : 58, alignment: .leading)
         .background(isCroc ? Color(hex: "#E6F4D7") : .white, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint, lineWidth: isLocal ? 5 : 3))
