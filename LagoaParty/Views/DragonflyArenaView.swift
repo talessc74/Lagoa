@@ -81,7 +81,6 @@ struct DragonflyArenaView: View {
                 break
             }
         }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 

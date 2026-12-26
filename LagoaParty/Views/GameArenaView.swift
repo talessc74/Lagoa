@@ -61,7 +61,6 @@ struct GameArenaView: View {
         // O cliente recebe fim e pausa por foto do host, às vezes com o relógio parado.
         .onChange(of: engine.phase) { feedback.update(with: engine) }
         .onChange(of: engine.isPaused) { feedback.update(with: engine) }
-        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }
 
