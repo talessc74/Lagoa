@@ -36,7 +36,8 @@ struct WholeItemsRow<Item, ID: Hashable, Content: View>: View {
     /// Recebe o item e a largura que ele deve ocupar.
     let content: (Item, CGFloat) -> Content
 
-    @State private var firstVisible: ID?
+    /// Quanto a fileira já andou para o lado.
+    @State private var scrolled: CGFloat = 0
 
     init(
         _ items: [Item], id: KeyPath<Item, ID>, minWidth: CGFloat, spacing: CGFloat, height: CGFloat,
@@ -58,10 +59,12 @@ struct WholeItemsRow<Item, ID: Hashable, Content: View>: View {
                     ForEach(items, id: id) { content($0, layout.itemWidth) }
                 }
                 .scrollTargetLayout()
+                // No alto: centrada, a sombra dos botões passava da borda de baixo e saía cortada.
+                .frame(height: height, alignment: .top)
+                .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .scrollView).minX } action: { scrolled = $0 }
             }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $firstVisible)
             .scrollDisabled(layout.pages == 1)
             // Na folga entre as fileiras, para a conversa não perder altura.
             .overlay(alignment: .bottom) {
@@ -72,8 +75,7 @@ struct WholeItemsRow<Item, ID: Hashable, Content: View>: View {
     }
 
     private func dots(_ layout: WholeItemsLayout) -> some View {
-        let first = items.firstIndex { $0[keyPath: id] == firstVisible } ?? 0
-        let current = layout.page(first: first)
+        let current = layout.page(first: Int((scrolled / (layout.itemWidth + spacing)).rounded()))
         return HStack(spacing: 4) {
             ForEach(0..<layout.pages, id: \.self) { page in
                 Circle()

@@ -72,7 +72,7 @@ struct LeafDanceArenaView: View {
             .background(Palette.cream)
             .clipShape(RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.wood, lineWidth: 4))
-            .padding(.vertical, 6)
+            .padding([.vertical, .trailing], 6)
             .transition(.move(edge: .trailing).combined(with: .opacity))
     }
 

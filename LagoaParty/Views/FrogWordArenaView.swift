@@ -637,6 +637,7 @@ private struct FrogWordScoreCard: View {
                 .monospacedDigit()
                 .foregroundStyle(Palette.ink)
             }
+            .trimsBelowDigits(20)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }

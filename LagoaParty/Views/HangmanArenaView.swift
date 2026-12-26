@@ -818,6 +818,7 @@ private struct HangmanScoreCard: View {
                         score
                     }
                 }
+                .trimsBelowDigits(20)
             } else {
                 HStack(spacing: isTight ? 4 : 8) {
                     icon(size: 18).frame(width: isTight ? 20 : 30, height: 30)
@@ -825,6 +826,7 @@ private struct HangmanScoreCard: View {
                         name
                         score
                     }
+                    .trimsBelowDigits(20)
                 }
             }
         }

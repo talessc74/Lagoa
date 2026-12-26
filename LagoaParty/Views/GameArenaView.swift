@@ -89,7 +89,7 @@ struct GameArenaView: View {
                     .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.wood, lineWidth: 4))
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                     .shadow(color: Palette.ink.opacity(0.25), radius: 16, x: -4)
-                    .padding(.vertical, 6)
+                    .padding([.vertical, .trailing], 6)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }

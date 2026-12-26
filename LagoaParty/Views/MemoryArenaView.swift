@@ -551,6 +551,7 @@ private struct PairsCard: View {
                         points
                     }
                 }
+                .trimsBelowDigits(19)
             } else {
                 HStack(spacing: isTight ? 5 : 8) {
                     FrogView(look: player.look, showsBelly: false)
@@ -559,6 +560,7 @@ private struct PairsCard: View {
                         name
                         points
                     }
+                    .trimsBelowDigits(19)
                 }
             }
         }

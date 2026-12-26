@@ -582,6 +582,7 @@ private struct HideSeekScoreCard: View {
                         score
                     }
                 }
+                .trimsBelowDigits(20)
             } else {
                 HStack(spacing: isTight ? 4 : 8) {
                     icon.frame(width: isTight ? 22 : 30, height: 30)
@@ -589,6 +590,7 @@ private struct HideSeekScoreCard: View {
                         name
                         score
                     }
+                    .trimsBelowDigits(20)
                 }
             }
         }
