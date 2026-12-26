@@ -752,7 +752,8 @@ private struct HangmanHUDView: View {
                     isChooser: player.id == engine.chooserId,
                     isTurn: player.id == engine.turnId,
                     compact: compact,
-                    isTight: isTight
+                    isTight: isTight,
+                    crowded: compact && engine.players.count > 4
                 )
             }
             Spacer(minLength: 0)
@@ -798,33 +799,27 @@ private struct HangmanScoreCard: View {
     let isTurn: Bool
     let compact: Bool
     let isTight: Bool
+    /// iPhone com 5: o nome ocupa a largura toda, e o sapo desce para o lado dos pontos.
+    let crowded: Bool
 
     var body: some View {
-        HStack(spacing: isTight ? 4 : 8) {
-            Group {
-                if isChooser {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Palette.ink)
-                } else {
-                    FrogView(look: player.look, showsBelly: false)
+        Group {
+            if crowded {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    HStack(spacing: 3) {
+                        icon(size: 16).frame(width: 16, height: 16)
+                        score
+                    }
                 }
-            }
-            .frame(width: isTight ? 20 : 30, height: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
-                    .font(AppFont.bodyFixed(13, weight: 800))
-                    .foregroundStyle(Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text("\(player.score)")
-                    .font(AppFont.displayFixed(20))
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: player.score)
+            } else {
+                HStack(spacing: isTight ? 4 : 8) {
+                    icon(size: 18).frame(width: isTight ? 20 : 30, height: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        score
+                    }
+                }
             }
         }
         .padding(.horizontal, isTight ? 6 : 10)
@@ -839,6 +834,36 @@ private struct HangmanScoreCard: View {
             "\(player.name), \(player.score) \(player.score == 1 ? "ponto" : "pontos")"
                 + (isChooser ? ", escolheu a palavra" : "") + (isTurn ? ", é a vez dele" : "")
         )
+    }
+
+    @ViewBuilder
+    private func icon(size: CGFloat) -> some View {
+        if isChooser {
+            Image(systemName: "pencil")
+                .font(.system(size: size, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        } else {
+            FrogView(look: player.look, showsBelly: false)
+        }
+    }
+
+    private var name: some View {
+        Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
+            .font(AppFont.bodyFixed(13, weight: 800))
+            .foregroundStyle(Palette.ink.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+
+    private var score: some View {
+        Text("\(player.score)")
+            .font(AppFont.displayFixed(20))
+            .monospacedDigit()
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: player.score)
     }
 }
 
