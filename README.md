@@ -182,7 +182,7 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 ### Forca da Lagoa
 
 Um escolhe a palavra no próprio aparelho e os outros chutam as letras, um de cada vez e em
-segredo: dos outros só aparece quantas letras acharam. Letra certa vale +2 por vez que aparece e
+segredo: quem chuta vê dos outros só quantas letras acharam, e quem escolheu vê tudo. Letra certa vale +2 por vez que aparece e
 joga de novo; letra errada afunda uma folha de quem chutou e passa a vez. Quem completa a palavra
 primeiro ganha +5; se as folhas de todos acabarem, quem escolheu ganha +5.
 Sozinho, o computador escolhe. Regras em `Design/ForcaDaLagoa.md`; motor em

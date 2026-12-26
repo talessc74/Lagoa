@@ -163,9 +163,17 @@ enum HangmanMove: Codable, Equatable {
     case guess(letter: String)
 }
 
+/// O que um jogador já fez na rodada. Os outros que chutam não veem; quem escolheu vê.
+struct HangmanBoard: Codable, Equatable {
+    /// Teclas já tocadas, na ordem.
+    var guessed: [String] = []
+    var misses = 0
+}
+
 /// Foto da partida para UM jogador. A palavra só vai para quem escolheu
 /// (ou para todos, no fim da rodada). As letras chutadas, a palavra em tracinhos e as
-/// folhas são só as deste jogador; dos outros vai apenas quantas letras acharam.
+/// folhas são só as deste jogador; dos outros vai apenas quantas letras acharam. Quem
+/// escolheu a palavra recebe também os chutes de todos, em `boards`.
 struct HangmanSnapshot: Codable, Equatable {
     var matchId: Int
     var sequence: Int
@@ -188,6 +196,8 @@ struct HangmanSnapshot: Codable, Equatable {
     var found: [String: Int]
     /// Letras que a palavra tem.
     var letterTotal: Int
+    /// Os chutes de cada um. Só vai para quem escolheu a palavra.
+    var boards: [String: HangmanBoard]?
     var chances: Int
     var hint: String?
     var word: String?

@@ -8,8 +8,8 @@ Um jogador escolhe a palavra e os outros tentam acertar, de 1 a 4 sapos. Os núm
 - Vale de 3 a 16 letras, até 3 palavras, com acento, espaço e hífen. Número e sinal não valem.
 - Os outros chutam uma letra de cada vez, na ordem da sala, começando por quem vem depois de
   quem escolheu. O chute é segredo: cada um tem a própria palavra em tracinhos, o próprio
-  teclado e as próprias folhas. Dos outros aparece só quantas letras acharam ("3 de 7").
-  Quem escolheu também vê só essa contagem. A tecla sem acento acha a letra com acento (A acha Ã, C acha Ç).
+  teclado e as próprias folhas. Quem chuta vê dos outros só quantas letras acharam ("3 de 7").
+  Quem escolheu vê as letras de cada um, certas e erradas, e as folhas que restam. A tecla sem acento acha a letra com acento (A acha Ã, C acha Ç).
 - Letra certa: +2 cada vez que ela aparece, e o mesmo jogador chuta de novo.
 - Letra errada: uma folha da ponte de quem chutou afunda e a vez passa. Sem folhas, ele
   espera a próxima rodada e os outros continuam.
@@ -33,6 +33,7 @@ o começo não há relógio.
 
 A palavra fica só no anfitrião e no aparelho de quem escolheu. Cada um
 recebe só as próprias letras no lugar, os próprios chutes e as próprias folhas, mais o
-tamanho da palavra e quantas letras cada jogador achou. A palavra inteira vai para todos no fim da rodada.
+tamanho da palavra e quantas letras cada jogador achou. Só o aparelho de quem escolheu recebe
+os chutes de todos. A palavra inteira vai para todos no fim da rodada.
 O cliente só pede "escolhi esta palavra", "sorteia" ou "chuto esta letra": quem confere a
 palavra, decide os pontos e passa a vez é o anfitrião.

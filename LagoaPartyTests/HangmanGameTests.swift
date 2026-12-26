@@ -323,16 +323,30 @@ struct HangmanGameTests {
         let game = engine(["a", "b", "c"])
         game.choose(word: "SAPO", hint: "", by: "a")
         for key in ["A", "S", "Z"] { game.guess(key, by: "b") }
-        for id in ["a", "c", "z"] {
+        for id in ["c", "z"] {
             let view = game.snapshot(for: id, matchId: 1, sequence: 1)
             #expect(view.guessed.isEmpty && view.misses == 0)
             #expect(view.pattern == [nil, nil, nil, nil])
             #expect(view.found == ["b": 2, "c": 0] && view.letterTotal == 4)
+            #expect(view.boards == nil)
         }
         let mirror = HangmanEngine(players: [], isMirror: true)
         mirror.apply(game.snapshot(for: "c", matchId: 1, sequence: 1), for: "c")
         #expect(mirror.found(by: "b") == 2 && mirror.letterTotal == 4)
         #expect(mirror.guessed(by: "b").isEmpty && mirror.wasHit("A", by: "c") == nil)
+    }
+
+    @Test func quemEscolheuVeOsChutesDeTodos() {
+        let game = engine(["a", "b", "c"])
+        game.choose(word: "SAPO", hint: "", by: "a")
+        for key in ["A", "Z"] { game.guess(key, by: "b") }
+        game.guess("S", by: "c")
+        let mirror = HangmanEngine(players: [], isMirror: true)
+        mirror.apply(game.snapshot(for: "a", matchId: 1, sequence: 1), for: "a")
+        #expect(mirror.guessed(by: "b") == ["A", "Z"] && mirror.guessed(by: "c") == ["S"])
+        #expect(mirror.misses(of: "b") == 1 && mirror.misses(of: "c") == 0)
+        #expect(mirror.wasHit("A", by: "b") == true && mirror.wasHit("Z", by: "b") == false)
+        #expect(mirror.wasHit("S", by: "c") == true)
     }
 
     @Test func rodadaNovaNaoCarregaAPalavraNova() {

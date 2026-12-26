@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Forca da Lagoa: a palavra em tracinhos, a ponte de folhas (as chances) e o
 /// teclado, tudo só deste jogador. Quem escolhe escreve a palavra no próprio aparelho;
-/// os outros chutam letras, um de cada vez, e dos outros só aparece quantas acharam. Mesma moldura do Esconde-esconde, com o chat à direita
-/// quando há sala.
+/// os outros chutam letras, um de cada vez, e dos outros só aparece quantas acharam.
+/// Quem escolheu vê as letras de cada um. Mesma moldura do Esconde-esconde, com o chat
+/// à direita quando há sala.
 struct HangmanArenaView: View {
     @Environment(MultipeerManager.self) private var multipeer
     let engine: HangmanEngine
@@ -88,7 +89,7 @@ struct HangmanArenaView: View {
 
     private var isLocalChooser: Bool { engine.chooserId == localPlayerId }
     private var isLocalTurn: Bool { engine.turnId == localPlayerId }
-    /// Quem escolheu e quem assiste não chutam: veem só a contagem de cada um.
+    /// Quem escolheu e quem assiste não chutam: veem um cartão de cada um.
     private var isLocalGuesser: Bool { engine.guessers.contains { $0.id == localPlayerId } }
 
     // MARK: Lagoa
@@ -186,14 +187,16 @@ struct HangmanArenaView: View {
                     }
                 }
             } else {
-                HStack(spacing: compact ? 8 : 16) {
+                HStack(alignment: .top, spacing: compact ? 8 : 16) {
                     ForEach(engine.guessers) { player in
                         HangmanFoundCard(
                             player: player,
                             found: engine.found(by: player.id),
                             total: engine.letterTotal,
                             isTurn: player.id == engine.turnId,
-                            compact: compact
+                            compact: compact,
+                            letters: isLocalChooser ? letters(of: player.id) : nil,
+                            leaves: max(0, engine.chances - engine.misses(of: player.id))
                         )
                     }
                 }
@@ -217,6 +220,13 @@ struct HangmanArenaView: View {
                 HangmanKeyboardView(engine: engine, localPlayerId: localPlayerId, compact: compact)
                     .frame(maxWidth: min(width, 720))
             }
+        }
+    }
+
+    /// Os chutes de um jogador, para quem escolheu a palavra.
+    private func letters(of playerId: String) -> [HangmanGuessedLetter] {
+        engine.guessed(by: playerId).map {
+            HangmanGuessedLetter(key: $0, hit: engine.wasHit($0, by: playerId) ?? false)
         }
     }
 
@@ -506,13 +516,23 @@ private struct HangmanFoundChip: View {
     }
 }
 
+private struct HangmanGuessedLetter: Identifiable {
+    let key: String
+    let hit: Bool
+    var id: String { key }
+}
+
 /// O mesmo, em tamanho grande, para quem escolheu a palavra ou está assistindo.
+/// Quem escolheu vê também as letras chutadas e as folhas que restam.
 private struct HangmanFoundCard: View {
     let player: PlayerState
     let found: Int
     let total: Int
     let isTurn: Bool
     let compact: Bool
+    /// `nil` para quem só está assistindo.
+    let letters: [HangmanGuessedLetter]?
+    let leaves: Int
 
     var body: some View {
         VStack(spacing: compact ? 2 : 6) {
@@ -530,6 +550,12 @@ private struct HangmanFoundCard: View {
                 .lineLimit(1)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: found)
+            if let letters {
+                Label("\(leaves)", systemImage: "leaf.fill")
+                    .font(AppFont.bodyFixed(compact ? 12 : 15, weight: 800))
+                    .foregroundStyle(Palette.ink.opacity(0.8))
+                chips(letters)
+            }
         }
         .padding(compact ? 8 : 16)
         .frame(width: compact ? 116 : 170)
@@ -540,6 +566,29 @@ private struct HangmanFoundCard: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name) achou \(found) de \(total) letras" + (isTurn ? ", é a vez dele" : ""))
+        .accessibilityValue(spoken)
+    }
+
+    /// Verde se a letra está na palavra, cinza se não, como no teclado.
+    private func chips(_ letters: [HangmanGuessedLetter]) -> some View {
+        let side: CGFloat = compact ? 15 : 22
+        let columns = Array(repeating: GridItem(.fixed(side), spacing: 2), count: 6)
+        return LazyVGrid(columns: columns, spacing: 2) {
+            ForEach(letters) { letter in
+                Text(letter.key)
+                    .font(AppFont.displayFixed(side * 0.7))
+                    .foregroundStyle(letter.hit ? Color.white : Palette.ink.opacity(0.55))
+                    .frame(width: side, height: side)
+                    .background(letter.hit ? Palette.go : Palette.lineStrong, in: RoundedRectangle(cornerRadius: 4))
+            }
+        }
+    }
+
+    private var spoken: String {
+        guard let letters else { return "" }
+        let hits = letters.filter(\.hit).map(\.key).joined(separator: ", ")
+        let misses = letters.filter { !$0.hit }.map(\.key).joined(separator: ", ")
+        return "Acertou \(hits.isEmpty ? "nenhuma" : hits). Errou \(misses.isEmpty ? "nenhuma" : misses). Folhas: \(leaves)"
     }
 }
 

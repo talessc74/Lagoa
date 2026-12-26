@@ -25,7 +25,8 @@ enum HangmanTapOutcome: Equatable {
 ///
 /// Um jogador escolhe a palavra secreta no aparelho dele. Os outros chutam letras,
 /// um de cada vez e em segredo: cada um tem a própria palavra em tracinhos, o próprio
-/// teclado e as próprias folhas, e dos outros só se sabe quantas letras acharam.
+/// teclado e as próprias folhas, e dos outros só se sabe quantas letras acharam. Quem
+/// escolheu a palavra vê os chutes de todos.
 /// Letra certa vale pontos e joga de novo; letra errada afunda uma folha de quem
 /// chutou e passa a vez. Quem completa a palavra primeiro ganha um bônus; se as folhas
 /// de todos acabarem antes, o bônus vai para quem escolheu. Depois, outro escolhe.
@@ -33,6 +34,7 @@ enum HangmanTapOutcome: Equatable {
 ///
 /// Roda em modo autoridade (host ou treino) ou espelho (cliente). O espelho de
 /// quem chuta nunca recebe a palavra nem os chutes dos outros.
+/// O de quem escolheu recebe os dois.
 @MainActor
 @Observable
 final class HangmanEngine: Identifiable {
@@ -74,15 +76,8 @@ final class HangmanEngine: Identifiable {
 
     /// O segredo. Fora do motor, só sai por `word(for:)`.
     private var secretWord: String?
-    /// O que um jogador já fez na rodada. É segredo dele.
-    private struct Board {
-        /// Teclas já tocadas, na ordem.
-        var guessed: [String] = []
-        var misses = 0
-    }
-
-    /// Host: o de todos. Cliente: só o deste aparelho.
-    private var boards: [String: Board] = [:]
+    /// Host: o de todos. Cliente: só o deste aparelho, ou o de todos se ele escolheu a palavra.
+    private var boards: [String: HangmanBoard] = [:]
     /// Cliente: as letras que o host deixou ver.
     private var hostPattern: [String?] = []
     /// Cliente: quantas letras cada um achou e quantas a palavra tem.
@@ -272,7 +267,7 @@ final class HangmanEngine: Identifiable {
 
     /// Afunda uma folha deste jogador e passa a vez. Ninguém mais com folhas: fim da rodada.
     private func loseLeaf(_ playerId: String) {
-        boards[playerId, default: Board()].misses += 1
+        boards[playerId, default: HangmanBoard()].misses += 1
         if guessers.allSatisfy({ isOut($0.id) }) {
             endRound(solverId: nil)
         } else {
@@ -381,7 +376,7 @@ final class HangmanEngine: Identifiable {
             return .requested
         }
         guard let secretWord else { return .notNow }
-        boards[playerId, default: Board()].guessed.append(letterKey)
+        boards[playerId, default: HangmanBoard()].guessed.append(letterKey)
         let count = HangmanWord.count(of: letterKey, in: secretWord)
         guard count > 0 else {
             loseLeaf(playerId)
@@ -458,14 +453,15 @@ final class HangmanEngine: Identifiable {
     // MARK: Rede
 
     /// Foto para este jogador: a palavra só vai se ele puder saber, e dos chutes dos
-    /// outros vai só a contagem de letras achadas.
+    /// outros vai só a contagem de letras achadas, menos para quem escolheu.
     func snapshot(for playerId: String, matchId: Int, sequence: Int) -> HangmanSnapshot {
         HangmanSnapshot(
             matchId: matchId, sequence: sequence, phase: phase, stage: stage, players: players,
             chooserId: chooserId, turnId: turnId, round: round, roundCount: roundCount, timeLeft: timeLeft,
             pattern: pattern(for: playerId), guessed: guessed(by: playerId), misses: misses(of: playerId),
             found: Dictionary(uniqueKeysWithValues: guessers.map { ($0.id, found(by: $0.id)) }),
-            letterTotal: letterTotal, chances: chances, hint: hint,
+            letterTotal: letterTotal, boards: playerId == chooserId ? boards : nil,
+            chances: chances, hint: hint,
             word: word(for: playerId), lastResult: lastResult, hits: hits, difficulty: difficulty
         )
     }
@@ -485,7 +481,7 @@ final class HangmanEngine: Identifiable {
         roundCount = snapshot.roundCount
         timeLeft = snapshot.timeLeft
         hostPattern = snapshot.pattern
-        boards = [playerId: Board(guessed: snapshot.guessed, misses: snapshot.misses)]
+        boards = snapshot.boards ?? [playerId: HangmanBoard(guessed: snapshot.guessed, misses: snapshot.misses)]
         hostFound = snapshot.found
         hostLetterTotal = snapshot.letterTotal
         hint = snapshot.hint
