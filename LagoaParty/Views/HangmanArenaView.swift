@@ -811,28 +811,30 @@ private struct HangmanScoreCard: View {
     var body: some View {
         Group {
             if crowded {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: -4) {
                     name
                     HStack(spacing: 3) {
                         icon(size: 16).frame(width: 16, height: 16)
                         score
                     }
                 }
+                .trimsBelowDigits(20)
             } else {
                 HStack(spacing: isTight ? 4 : 8) {
                     icon(size: 18).frame(width: isTight ? 20 : 30, height: 30)
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: compact ? -4 : 0) {
                         name
                         score
                     }
+                    .trimsBelowDigits(20)
                 }
             }
         }
-        .padding(.horizontal, crowded ? 5 : (isTight ? 6 : 10))
+        .padding(.horizontal, isTight ? 6 : 10)
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
-        .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
+        .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: crowded ? 12 : 16)
                 .stroke(isTurn ? Palette.gold : Color(hex: player.colorHex), lineWidth: isTurn ? 5 : 3)
         )
         .accessibilityElement(children: .ignore)

@@ -181,6 +181,7 @@ struct ScoreCard: View {
                     name
                     score
                 }
+                .trimsBelowDigits(compact ? 19 : 21)
             }
         }
         .padding(.horizontal, compact || crowded ? 8 : 10)

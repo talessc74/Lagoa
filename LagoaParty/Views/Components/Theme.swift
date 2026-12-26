@@ -288,3 +288,11 @@ enum FrogDrawing {
         }
     }
 }
+
+extension View {
+    /// Baloo 2 guarda embaixo do número uma folga que nenhum algarismo usa, e no cartão
+    /// de placar ela empurrava o nome para a borda de cima. Tira a sobra da altura.
+    func trimsBelowDigits(_ fontSize: CGFloat) -> some View {
+        padding(.bottom, -fontSize * 0.32)
+    }
+}

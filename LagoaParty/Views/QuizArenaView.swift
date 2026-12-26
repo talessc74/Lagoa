@@ -81,7 +81,7 @@ struct QuizArenaView: View {
                     .background(Palette.cream, in: RoundedRectangle(cornerRadius: 24))
                     .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.wood, lineWidth: 4))
                     .clipShape(RoundedRectangle(cornerRadius: 24))
-                    .padding(.vertical, 6)
+                    .padding([.vertical, .trailing], 6)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
@@ -351,6 +351,7 @@ private struct QuizHUDView: View {
                     .contentTransition(.numericText())
                     .animation(.snappy, value: player.score)
             }
+            .trimsBelowDigits(isRow ? 0 : (isRail ? 17 : 20))
             Spacer(minLength: 0)
             if jumped, !crowded { answeredMark }
         }

@@ -41,6 +41,8 @@ struct ChatDockView: View {
             Spacer(minLength: 0)
         }
         .frame(width: Self.width)
+        // Atrás do painel aberto, uma pontinha dos botões sobrava no canto arredondado.
+        .opacity(isPanelOpen ? 0 : 1)
         // Frases e balão ficam à esquerda da coluna, por cima da água.
         .overlay(alignment: .topLeading) {
             VStack(alignment: .trailing, spacing: 8) {
