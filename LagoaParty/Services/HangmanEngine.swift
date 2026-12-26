@@ -161,6 +161,8 @@ final class HangmanEngine: Identifiable {
     /// Letra certa sempre aparece nas letras da tela dele, então serve também no cliente.
     func wasHit(_ letterKey: String, by playerId: String) -> Bool? {
         guard guessed(by: playerId).contains(letterKey) else { return nil }
+        // Quem tem a palavra (host e quem escolheu) confere nela.
+        if let secretWord { return HangmanWord.count(of: letterKey, in: secretWord) > 0 }
         return pattern(for: playerId).contains { slot in
             guard let character = slot?.first else { return false }
             return HangmanWord.key(of: character) == letterKey
