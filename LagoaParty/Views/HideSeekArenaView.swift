@@ -504,8 +504,12 @@ struct HideSeekHUDView: View {
     let localPlayerId: String
     let onExit: () -> Void
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// iPhone com 3 ou mais jogadores e o chat ao lado, ou iPad com 5: só cabem nomes curtos e números.
+    private var isTight: Bool { engine.players.count > (verticalSizeClass == .compact ? 2 : 4) }
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 6 : 8) {
             Button(action: onExit) {
                 Image(systemName: "pause.fill")
                     .font(.system(size: 20, weight: .bold))
@@ -521,11 +525,12 @@ struct HideSeekHUDView: View {
                 HideSeekScoreCard(
                     player: player,
                     isLocal: player.id == localPlayerId,
-                    isHider: player.id == engine.hiderId
+                    isHider: player.id == engine.hiderId,
+                    isTight: isTight
                 )
             }
             Spacer(minLength: 0)
-            badge("\(engine.round) de \(engine.roundCount)", icon: "moon.stars.fill")
+            badge(isTight ? "\(engine.round)/\(engine.roundCount)" : "\(engine.round) de \(engine.roundCount)", icon: "moon.stars.fill")
                 .accessibilityLabel("Rodada \(engine.round) de \(engine.roundCount)")
             if engine.stage == .seeking || (engine.stage == .hiding && engine.hiderId != nil) {
                 badge("\(engine.secondsLeft)", icon: "timer")
@@ -535,15 +540,18 @@ struct HideSeekHUDView: View {
     }
 
     private func badge(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(AppFont.bodyFixed(15, weight: 800))
-            .monospacedDigit()
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Palette.stagePill.opacity(0.88), in: Capsule())
+        HStack(spacing: isTight ? 4 : 6) {
+            Image(systemName: icon)
+            Text(text)
+        }
+        .font(AppFont.bodyFixed(15, weight: 800))
+        .monospacedDigit()
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, isTight ? 8 : 12)
+        .frame(height: 40)
+        .background(Palette.stagePill.opacity(0.88), in: Capsule())
     }
 }
 
@@ -551,9 +559,15 @@ private struct HideSeekScoreCard: View {
     let player: PlayerState
     let isLocal: Bool
     let isHider: Bool
+    let isTight: Bool
+
+    private var label: String {
+        guard isLocal else { return player.name }
+        return isTight ? "Você" : "\(player.name) (você)"
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isTight ? 4 : 8) {
             Group {
                 if isHider {
                     FireflyView()
@@ -561,12 +575,13 @@ private struct HideSeekScoreCard: View {
                     FrogView(look: player.look, showsBelly: false)
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: isTight ? 22 : 30, height: 30)
             VStack(alignment: .leading, spacing: 0) {
-                Text(isLocal ? "\(player.name) (você)" : player.name)
+                Text(label)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.ink.opacity(0.8))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text("\(player.score)")
                     .font(AppFont.displayFixed(20))
                     .monospacedDigit()
@@ -577,8 +592,8 @@ private struct HideSeekScoreCard: View {
                     .animation(.snappy, value: player.score)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 52, alignment: .leading)
+        .padding(.horizontal, isTight ? 7 : 10)
+        .frame(maxWidth: isTight ? 120 : nil, minHeight: 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(isHider ? Palette.gold : Color(hex: player.colorHex), lineWidth: isHider ? 5 : 3))
         .accessibilityElement(children: .ignore)

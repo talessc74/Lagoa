@@ -3,7 +3,7 @@ import Testing
 @testable import LagoaParty
 
 private func frogs(_ count: Int) -> [PlayerState] {
-    let names = ["Ana", "Bia", "Caio", "Davi"]
+    let names = ["Ana", "Bia", "Caio", "Davi", "Enzo"]
     return (0..<count).map { PlayerState(id: names[$0].lowercased(), name: names[$0], colorHex: FrogColor.allCases[$0].hex) }
 }
 
@@ -177,7 +177,7 @@ struct TagGameTests {
         #expect(Set(game.state.frogs.map(\.playerId)) == ["ana", "caio"])
     }
 
-    @Test(arguments: 2...4)
+    @Test(arguments: 2...5)
     func todosSaoJacareOMesmoNumeroDeVezes(count: Int) {
         var game = TagGame(players: frogs(count), difficulty: .calm, duration: 120, firstCroc: 1, seed: 3)
         #expect(game.state.isCroc("bia"))

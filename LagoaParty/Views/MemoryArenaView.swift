@@ -477,8 +477,8 @@ struct MemoryHUDView: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
-    /// iPhone com 3 ou 4 jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    /// iPhone com 3 ou mais jogadores e o chat ao lado, ou iPad com 5: só cabem nomes curtos e números.
+    private var isTight: Bool { engine.players.count > (compact ? 2 : 4) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {

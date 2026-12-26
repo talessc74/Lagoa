@@ -95,7 +95,7 @@ struct DragonflyArenaView: View {
                     menuButton(size: 44)
                     TimerBadge(seconds: engine.secondsRemaining, compact: true)
                 }
-                ForEach(engine.players) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId, compact: true) }
+                ForEach(engine.players) { card($0, compact: true) }
             } footer: {
                 EmptyView()
             }
@@ -126,6 +126,13 @@ struct DragonflyArenaView: View {
         .animation(.spring(duration: 0.3), value: isChatPanelOpen)
     }
 
+    private func card(_ player: PlayerState, compact: Bool) -> some View {
+        ScoreCard(
+            player: player, isLocal: player.id == localPlayerId, compact: compact,
+            crowded: ScoreCard.isCrowded(engine.players.count)
+        )
+    }
+
     private var frameWidth: CGFloat { isCompact ? 8 : 12 }
     private var frameRadius: CGFloat { isCompact ? 20 : 26 }
 
@@ -137,7 +144,7 @@ struct DragonflyArenaView: View {
                 if !isCompact {
                     HStack(spacing: 8) {
                         menuButton(size: 48)
-                        ForEach(engine.players) { ScoreCard(player: $0, isLocal: $0.id == localPlayerId) }
+                        ForEach(engine.players) { card($0, compact: false) }
                         Spacer(minLength: 0)
                         TimerBadge(seconds: engine.secondsRemaining)
                     }

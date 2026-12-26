@@ -1,6 +1,6 @@
 # Pesca de Libélulas: regras
 
-Todos jogam ao mesmo tempo, de 1 a 4 sapos. Os números ficam em
+Todos jogam ao mesmo tempo, de 1 a 5 sapos. Os números ficam em
 `LagoaParty/Models/DragonflyModels.swift`.
 
 - Ponha o dedo na lagoa, arraste para mirar e solte: a língua vai até ali e volta.

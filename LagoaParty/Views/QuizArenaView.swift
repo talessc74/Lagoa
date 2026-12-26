@@ -319,36 +319,53 @@ private struct QuizHUDView: View {
         }
     }
 
+    private var answeredMark: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 18, weight: .bold))
+            .foregroundStyle(Palette.goText)
+            .transition(.scale)
+    }
+
     private func card(_ player: PlayerState) -> some View {
         let jumped = engine.view.step == .answering && engine.view.answered.contains(player.id)
         let isLocal = player.id == engine.localPlayerId
+        let crowded = ScoreCard.isCrowded(engine.view.players.count)
+        // Cinco sapos no iPhone: nome e pontos na mesma linha, para caber na altura.
+        let isRow = isRail && crowded
+        let text = isRow ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
         return HStack(spacing: 6) {
             FrogView(look: player.look, showsBelly: false)
-                .frame(width: isRail ? 24 : 30)
-            VStack(alignment: .leading, spacing: 0) {
+                .frame(width: isRail || crowded ? 24 : 30)
+            text {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(13, weight: 800))
                     .foregroundStyle(Palette.inkMid)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text("\(player.score)")
                     .font(AppFont.displayFixed(isRail ? 17 : 20))
                     .foregroundStyle(Palette.ink)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .layoutPriority(1)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: player.score)
             }
             Spacer(minLength: 0)
-            if jumped {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Palette.goText)
-                    .transition(.scale)
-            }
+            if jumped, !crowded { answeredMark }
         }
         .padding(.horizontal, 8)
-        .frame(maxWidth: isRail ? .infinity : 160, minHeight: isRail ? 44 : 52)
+        .frame(maxWidth: isRail ? .infinity : 160, minHeight: isRow ? 32 : (isRail ? 44 : 52), maxHeight: isRow ? 32 : nil)
         .background(Palette.cream.opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: player.colorHex), lineWidth: isLocal ? 4 : 2))
+        // Sem largura sobrando, o "já pulou" vai no canto do cartão.
+        .overlay(alignment: .topTrailing) {
+            if jumped, crowded {
+                answeredMark
+                    .background(Palette.cream, in: Circle())
+                    .offset(x: 4, y: -6)
+            }
+        }
         .animation(.spring(duration: 0.3), value: jumped)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(isLocal ? "Você" : player.name), \(player.score) pontos" + (jumped ? ", já pulou" : ""))

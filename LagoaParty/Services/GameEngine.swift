@@ -70,19 +70,27 @@ struct GameConfig: Equatable {
 }
 
 extension GameConfig {
-    func fireflyInterval(in stage: MatchStage) -> TimeInterval {
+    /// Duas folhas a mais por sapo além de quatro.
+    func initialPadCount(extraFrogs: Int) -> Int { initialPadCount + 2 * extraFrogs }
+    func maxPadCount(extraFrogs: Int) -> Int { maxPadCount + 2 * extraFrogs }
+
+    /// Com mais de quatro sapos, os vaga-lumes vêm mais perto um do outro: a
+    /// quantidade por sapo continua a mesma.
+    func fireflyInterval(in stage: MatchStage, extraFrogs: Int = 0) -> TimeInterval {
+        let base: TimeInterval
         switch stage {
-        case .calm: return fireflyIntervalCalm
-        case .current: return fireflyIntervalCurrent
-        case .finalStretch: return fireflyIntervalFinal
+        case .calm: base = fireflyIntervalCalm
+        case .current: base = fireflyIntervalCurrent
+        case .finalStretch: base = fireflyIntervalFinal
         }
+        return base * 4 / Double(4 + extraFrogs)
     }
 
-    func maxFireflies(in stage: MatchStage) -> Int {
+    func maxFireflies(in stage: MatchStage, extraFrogs: Int = 0) -> Int {
         switch stage {
-        case .calm: return fireflyMaxCalm
-        case .current: return fireflyMaxCurrent
-        case .finalStretch: return fireflyMaxFinal
+        case .calm: return fireflyMaxCalm + extraFrogs
+        case .current: return fireflyMaxCurrent + extraFrogs
+        case .finalStretch: return fireflyMaxFinal + extraFrogs
         }
     }
 
@@ -250,6 +258,10 @@ final class GameEngine: Identifiable {
     @ObservationIgnored private var nextFireflyAt: TimeInterval = 0
     @ObservationIgnored private var nextFireflyId = 0
     @ObservationIgnored private var currentStartedAt: TimeInterval?
+    /// Balanço das folhas nesta partida. Com mais de quatro sapos elas balançam menos:
+    /// assim ficam mais perto uma da outra sem se encostar, e cabem mais na mesma lagoa.
+    /// Fica fixo até o fim, mesmo se alguém sair.
+    @ObservationIgnored private var driftAmplitude: CGFloat = 0
     /// Espelho: efeitos criados aqui (toque na água, tremida) têm id negativo
     /// para não colidir com os do host.
     @ObservationIgnored private var nextLocalEffectId = -1
@@ -304,6 +316,10 @@ final class GameEngine: Identifiable {
     /// Placar somado do modo Equipe.
     var teamScore: Int { players.reduce(0) { $0 + $1.score } }
 
+    /// Sapos além de quatro: cada um traz mais folhas e mais vaga-lumes, para a
+    /// lagoa cheia não virar espera.
+    private var extraFrogs: Int { max(0, players.count - 4) }
+
     /// Quantos sapos cabem na folha: a flor gigante leva dois.
     func capacity(of padId: Int) -> Int {
         self.pad(padId)?.type == .giant ? 2 : 1
@@ -340,7 +356,7 @@ final class GameEngine: Identifiable {
         // As primeiras folhas são comuns: uma para cada sapo começar.
         let plainPads = max(3, players.count)
         var placed = 0
-        while placed < config.initialPadCount {
+        while placed < config.initialPadCount(extraFrogs: extraFrogs) {
             if spawnPad(allowSpecial: placed >= plainPads) == nil { break }
             placed += 1
         }
@@ -586,7 +602,7 @@ final class GameEngine: Identifiable {
             let pad = pads[index]
             guard let anchor = padAnchors[pad.id] else { continue }
             let wave = sin(CGFloat(clock) * 0.6 + CGFloat(pad.id) * 1.7)
-            pads[index].position.x = anchor.x + config.driftAmplitude * wave * ramp
+            pads[index].position.x = anchor.x + driftAmplitude * wave * ramp
         }
     }
 
@@ -752,12 +768,12 @@ final class GameEngine: Identifiable {
 
         // Primeiro, socorre quem ficou sem nenhuma folha livre ao alcance.
         for player in players where !player.isInWater && !player.isJumping {
-            if !hasReachableFreePad(player), pads.count < config.maxPadCount + 2 {
+            if !hasReachableFreePad(player), pads.count < config.maxPadCount(extraFrogs: extraFrogs) + 2 {
                 spawnPad(near: player.position, maxDistance: reach(for: player.id) * 0.9, allowSpecial: false)
                 return
             }
         }
-        guard pads.count < config.maxPadCount else { return }
+        guard pads.count < config.maxPadCount(extraFrogs: extraFrogs) else { return }
         spawnPad(allowSpecial: true)
     }
 
@@ -811,7 +827,7 @@ final class GameEngine: Identifiable {
     /// Um vaga-lume novo entra voando pela borda, num ritmo que acelera a cada fase.
     /// Não depende de folha nova nascer (a lagoa cheia não fica sem vaga-lume).
     private func releaseFireflyIfDue() {
-        guard clock >= nextFireflyAt, fireflies.count < config.maxFireflies(in: stage) else { return }
+        guard clock >= nextFireflyAt, fireflies.count < config.maxFireflies(in: stage, extraFrogs: extraFrogs) else { return }
         let side: CGFloat = Bool.random(using: &rng) ? -0.05 : 1.05
         let entry = CGPoint(x: side, y: CGFloat.random(in: 0.3...0.9, using: &rng))
         guard let target = fireflyTarget(from: entry, avoiding: nil) else { return }
@@ -822,7 +838,7 @@ final class GameEngine: Identifiable {
         )
         nextFireflyId += 1
         fireflies.append(firefly)
-        nextFireflyAt = clock + config.fireflyInterval(in: stage)
+        nextFireflyAt = clock + config.fireflyInterval(in: stage, extraFrogs: extraFrogs)
         revision += 1
     }
 
@@ -931,10 +947,10 @@ final class GameEngine: Identifiable {
     /// Dentro da lagoa (fora da faixa do placar) e sem encostar em outra folha,
     /// contando com o balanço da correnteza.
     private func fits(_ point: CGPoint, radius: CGFloat) -> Bool {
-        let marginX = radius / PondGeometry.aspect + config.driftAmplitude + 0.02
+        let marginX = radius / PondGeometry.aspect + driftAmplitude + 0.02
         guard point.x >= marginX, point.x <= 1 - marginX,
               point.y >= 0.17 + radius, point.y <= 0.97 - radius else { return false }
-        let gap = 0.03 + config.driftAmplitude * 2 * PondGeometry.aspect
+        let gap = 0.03 + driftAmplitude * 2 * PondGeometry.aspect
         return pads.allSatisfy { other in
             let anchor = padAnchors[other.id] ?? other.position
             return PondGeometry.distance(anchor, point) >= other.radius + radius + gap
@@ -944,6 +960,7 @@ final class GameEngine: Identifiable {
     // MARK: Utilitários
 
     private func resetMatch() {
+        driftAmplitude = config.driftAmplitude / (1 + 0.6 * CGFloat(extraFrogs))
         clock = 0
         isPaused = false
         pads = []

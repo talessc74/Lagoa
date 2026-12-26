@@ -33,7 +33,9 @@ enum DanceTapOutcome: Equatable {
 final class LeafDanceEngine: Identifiable {
     static let readyDuration: TimeInterval = 1.8
     static let revealDuration: TimeInterval = 2.6
-    static let leafCount = 8
+    /// Folhas de cada dança. Quando a música para, as que ficam precisam estar vazias,
+    /// então tem de haver folha para todos e mais uma para quase todos.
+    static func leafCount(for frogs: Int) -> Int { max(8, frogs * 2) }
     /// Quantos sapos dançam no treino, contando com a criança.
     static let practiceFrogs = 4
     /// O host manda uma foto pelo menos neste intervalo, para acertar os relógios.
@@ -146,9 +148,16 @@ final class LeafDanceEngine: Identifiable {
     /// Duas fileiras de folhas, um pouco desalinhadas. Fica livre a faixa do meio,
     /// onde aparece o aviso, e o alto, onde fica o placar.
     private func makeLeaves() -> [DanceLeaf] {
-        let columns = Self.leafCount / 2
-        return (0..<Self.leafCount).map { index in
-            let x: CGFloat = 0.14 + 0.24 * CGFloat(index % columns) + .random(in: -0.025...0.025, using: &rng)
+        let count = Self.leafCount(for: dancing.count)
+        let columns = count / 2
+        // Quatro colunas têm folga; com cinco, as folhas vão até mais perto da borda e
+        // desalinham menos, para uma não subir na outra.
+        let isCrowded = columns > 4
+        let margin: CGFloat = isCrowded ? 0.115 : 0.14
+        let step = (1 - 2 * margin) / CGFloat(columns - 1)
+        let jitter: CGFloat = isCrowded ? 0.008 : 0.025
+        return (0..<count).map { index in
+            let x: CGFloat = margin + step * CGFloat(index % columns) + .random(in: -jitter...jitter, using: &rng)
             let y: CGFloat = (index < columns ? 0.33 : 0.78) + .random(in: -0.03...0.03, using: &rng)
             return DanceLeaf(id: index, position: CGPoint(x: x, y: y))
         }

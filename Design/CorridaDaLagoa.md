@@ -1,6 +1,6 @@
 # Corrida da Lagoa
 
-Corrida de pulos da margem até a flor gigante. De 2 a 4 sapos em rede, ou uma
+Corrida de pulos da margem até a flor gigante. De 2 a 5 sapos em rede, ou uma
 criança sozinha contra três sapos do computador (Pipoca, Bolota e Pingo).
 
 ## Regras

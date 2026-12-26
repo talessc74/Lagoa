@@ -9,7 +9,7 @@ valid-from: 2026-12-22
 
 ## Context and Problem Statement
 
-Até 4 aparelhos próximos jogam a mesma partida. Se cada um calculasse o próprio resultado, os placares divergiriam e seria fácil trapacear.
+Até 5 aparelhos próximos jogam a mesma partida. Se cada um calculasse o próprio resultado, os placares divergiriam e seria fácil trapacear.
 
 Question: Como os aparelhos se conectam e quem decide o que aconteceu na partida?
 
@@ -33,9 +33,11 @@ O cliente deve trocar pacotes só com o anfitrião, que retransmite o chat com o
 
 Informação escondida (sapinhos do adversário, figuras viradas, resposta certa, esconderijo do vaga-lume) nunca deve ir para um aparelho antes da hora de aparecer nele. Quando cada jogador vê algo diferente, o anfitrião deve montar uma foto por jogador.
 
-#### 04-room-must-have-at-most-four-players
+#### 04-room-must-have-at-most-five-players
 
-A sala deve ter no máximo 4 jogadores: o anfitrião e 3 clientes. Cada jogo pode exigir menos.
+A sala deve ter no máximo 5 jogadores: o anfitrião e 4 clientes. Cada jogo pode exigir menos. O número deve vir só de `MultipeerManager.maxPlayers`, e deve haver uma cor de sapo para cada lugar.
+
+Passar de 5 exige nova decisão do dono do projeto e os passos de [Sala para 8](../../../../Design/SalaPara8.md). O teto da Apple para esta rede é 8 aparelhos, contando o anfitrião.
 
 #### 05-sessions-must-be-encrypted-and-bounded
 
@@ -65,4 +67,5 @@ O lembrete ao sair da sala deve começar desligado. A permissão de notificaçõ
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
 - [PR 19](https://github.com/talessc74/Lagoa/pull/19) - um jogo por vez
+- [MCSession](https://developer.apple.com/documentation/multipeerconnectivity/mcsession) - teto de 8 aparelhos
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)

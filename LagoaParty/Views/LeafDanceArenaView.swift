@@ -122,7 +122,8 @@ struct LeafDanceArenaView: View {
                     player: player,
                     isLocal: player.id == localPlayerId,
                     isOut: engine.frog(player.id)?.isOut ?? false,
-                    showsName: !isCompact
+                    showsName: !isCompact,
+                    crowded: ScoreCard.isCrowded(engine.players.count)
                 )
             }
             Spacer(minLength: 0)
@@ -343,19 +344,22 @@ private struct DancerChip: View {
     let isLocal: Bool
     let isOut: Bool
     let showsName: Bool
+    /// Mais de quatro na sala: cartão mais justo.
+    let crowded: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            FrogView(look: player.look, showsBelly: false).frame(width: 32)
+        HStack(spacing: crowded ? 4 : 6) {
+            FrogView(look: player.look, showsBelly: false).frame(width: crowded ? 26 : 32)
             if showsName {
                 Text(isLocal ? "Você" : player.name)
                     .font(AppFont.bodyFixed(15, weight: 800))
                     .foregroundStyle(Palette.ink)
                     .strikethrough(isOut)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, crowded ? 7 : 10)
         .frame(minHeight: 52)
         .background(Palette.cream.opacity(isOut ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(isLocal ? .white : Color(hex: player.colorHex), lineWidth: 3))

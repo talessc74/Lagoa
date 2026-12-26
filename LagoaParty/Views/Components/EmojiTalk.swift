@@ -52,8 +52,8 @@ struct EmojiPicker: View {
 // MARK: - Na barra lateral
 
 /// Coluna de placar do iPhone com os emojis embaixo dos nomes, fora da lagoa.
-/// Os seis ficam sempre à vista; se a coluna não tiver altura (4 jogadores em
-/// alguns jogos), viram um botão que abre os seis por cima dos nomes.
+/// Os seis ficam sempre à vista; se a coluna não tiver altura (4 ou 5 jogadores
+/// em alguns jogos), viram um botão que abre os seis por cima dos nomes.
 struct RailWithEmojis<Content: View, Footer: View>: View {
     @Environment(MultipeerManager.self) private var multipeer
     /// O rodapé é só enfeite e pode sair para os emojis caberem.

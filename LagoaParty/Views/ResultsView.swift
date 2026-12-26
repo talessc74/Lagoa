@@ -89,13 +89,21 @@ struct ResultsView: View {
                         HStack(spacing: 8) {
                             Text("\(placement.rank)º").font(AppFont.display(18))
                             FrogView(look: placement.player.look, showsBelly: false).frame(width: 30)
-                            Text(placement.player.name).font(AppFont.body(16, weight: 800))
-                            Text("\(placement.player.score) \(summary.scoreUnit)").font(AppFont.body(15, weight: 700)).monospacedDigit()
+                            Text(placement.player.name)
+                                .font(AppFont.body(16, weight: 800))
+                                .minimumScaleFactor(0.7)
+                            Text("\(placement.player.score) \(summary.scoreUnit)")
+                                .font(AppFont.body(15, weight: 700))
+                                .monospacedDigit()
+                                .fixedSize()
                         }
+                        // 4º e 5º dividem a mesma linha: nome comprido encolhe em vez de quebrar.
+                        .lineLimit(1)
                         .foregroundStyle(Palette.ink)
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .padding(.horizontal, 12)
                 .padding(.bottom, 10)
             }
         }
