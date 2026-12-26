@@ -545,7 +545,7 @@ private struct FrogWordHUDView: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
-    /// iPhone com 3 ou 4 jogadores e o chat ao lado: só cabem nomes curtos e números.
+    /// iPhone com 3 ou mais jogadores e o chat ao lado: só cabem nomes curtos e números.
     private var isTight: Bool { compact && engine.players.count > 2 }
 
     var body: some View {
@@ -567,7 +567,8 @@ private struct FrogWordHUDView: View {
                     progress: engine.progress(of: player.id),
                     isLocal: player.id == localPlayerId,
                     compact: compact,
-                    isTight: isTight
+                    isTight: isTight,
+                    crowded: compact && engine.players.count > 4
                 )
             }
             Spacer(minLength: 0)
@@ -604,11 +605,15 @@ private struct FrogWordScoreCard: View {
     let isLocal: Bool
     let compact: Bool
     let isTight: Bool
+    let crowded: Bool
 
     var body: some View {
         HStack(spacing: isTight ? 4 : 8) {
-            FrogView(look: player.look, showsBelly: false)
-                .frame(width: isTight ? 20 : 30, height: 30)
+            // Com 5 no iPhone falta largura: a borda na cor do sapo diz de quem é o cartão.
+            if !crowded {
+                FrogView(look: player.look, showsBelly: false)
+                    .frame(width: isTight ? 20 : 30, height: 30)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(isLocal && !isTight ? "\(player.name) (você)" : player.name)
                     .font(AppFont.bodyFixed(13, weight: 800))
