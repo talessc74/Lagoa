@@ -564,7 +564,7 @@ private struct PairsCard: View {
                 }
             }
         }
-        .padding(.horizontal, crowded ? 7 : (isTight ? 7 : 10))
+        .padding(.horizontal, crowded ? 6 : (isTight ? 7 : 10))
         .frame(minWidth: crowded ? nil : (isTight ? 60 : 112), maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream.opacity(isTurn ? 1 : 0.8), in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(RoundedRectangle(cornerRadius: crowded ? 12 : 16).stroke(tint, lineWidth: isTurn ? 5 : 2))
@@ -578,7 +578,8 @@ private struct PairsCard: View {
                     .padding(.vertical, 2)
                     .background(Palette.goText, in: Capsule())
                     .overlay(Capsule().stroke(Palette.cream, lineWidth: 2))
-                    .offset(x: 4, y: 14)
+                    // No iPhone o cartão é baixo: desce mais, para não cobrir o "pares".
+                    .offset(x: 4, y: compact ? 18 : 14)
                     .transition(.scale.combined(with: .opacity))
             }
         }

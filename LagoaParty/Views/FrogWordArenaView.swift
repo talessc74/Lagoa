@@ -100,7 +100,7 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId) { confirmingExit = true }
+                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { confirmingExit = true }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -541,12 +541,14 @@ struct FrogWordEmblem: View {
 private struct FrogWordHUDView: View {
     let engine: FrogWordEngine
     let localPlayerId: String
+    /// iPhone SE com o chat ao lado: nem dois cartões cabem por extenso.
+    let isNarrow: Bool
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var compact: Bool { verticalSizeClass == .compact }
     /// iPhone com 3 ou mais jogadores e o chat ao lado: só cabem nomes curtos e números.
-    private var isTight: Bool { compact && engine.players.count > 2 }
+    private var isTight: Bool { compact && (isNarrow || engine.players.count > 2) }
 
     var body: some View {
         HStack(spacing: isTight ? 6 : 8) {
@@ -641,7 +643,7 @@ private struct FrogWordScoreCard: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, crowded ? 7 : (isTight ? 6 : 10))
+        .padding(.horizontal, crowded ? 6 : (isTight ? 6 : 10))
         .frame(maxWidth: isTight ? 120 : nil, minHeight: compact ? 44 : 52, alignment: .leading)
         .background(Palette.cream, in: RoundedRectangle(cornerRadius: crowded ? 12 : 16))
         .overlay(
