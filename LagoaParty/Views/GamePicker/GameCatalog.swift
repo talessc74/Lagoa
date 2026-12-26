@@ -294,7 +294,7 @@ extension GameMode {
                 scene: HangmanPreview.self,
                 rules: [
                     GameRule(icon: .symbol("pencil"), title: "Escolha", detail: "Um jogador escreve a palavra secreta no aparelho dele e, se quiser, uma dica."),
-                    GameRule(icon: .symbol("textformat.abc"), title: "Chute letras", detail: "Os outros tocam numa letra, cada um na sua vez. Quem chuta não vê a letra do outro, só quantas ele já achou. Quem escolheu vê tudo."),
+                    GameRule(icon: .symbol("textformat.abc"), title: "Chute letras", detail: "Um de cada vez, em segredo: dos outros você vê só quantas letras acharam."),
                     GameRule(icon: .symbol("checkmark"), title: "Letra certa", detail: "+\(HangmanScoring.letter) cada vez que ela aparece, e você joga de novo."),
                     GameRule(icon: .symbol("drop.fill"), title: "Letra errada", detail: "Uma folha da sua ponte afunda e passa a vez."),
                     GameRule(icon: .pad(.golden), title: "Descobriu!", detail: "Quem completar a palavra primeiro ganha +\(HangmanScoring.solved)."),
