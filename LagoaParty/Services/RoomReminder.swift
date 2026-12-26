@@ -46,13 +46,17 @@ enum RoomReminder {
 }
 
 /// Saiu do app no meio da sala: agenda o lembrete. Voltou: tira o lembrete e procura a sala.
+/// Na sala, a tela não apaga sozinha: apagada, o iOS corta a conexão.
 struct RoomPresence: ViewModifier {
     @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.scenePhase) private var scenePhase
     @State private var wasAway = false
 
     func body(content: Content) -> some View {
-        content.onChange(of: scenePhase) {
+        content.onChange(of: multipeer.needsScreenOn, initial: true) { _, needsScreenOn in
+            UIApplication.shared.isIdleTimerDisabled = needsScreenOn
+        }
+        .onChange(of: scenePhase) {
             switch scenePhase {
             case .background:
                 wasAway = true

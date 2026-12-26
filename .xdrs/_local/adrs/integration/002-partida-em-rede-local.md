@@ -69,7 +69,7 @@ Campo novo em `PlayerState` ou em pacote que já existe deve ser opcional. Apare
 
 #### 12-room-must-survive-a-short-absence
 
-O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinho na mesma sala, com a conversa de antes, ou ser avisado de que ela fechou. Se quem saiu foi o anfitrião, os convidados devem esperar por ele por um tempo limitado. Quem caiu no meio de uma partida deve assistir até a próxima.
+O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinho na mesma sala, com a conversa de antes, ou ser avisado de que ela fechou. Se quem saiu foi o anfitrião, os convidados devem esperar por ele por um tempo limitado. Quem caiu no meio de uma partida deve continuar nela se voltar dentro do prazo da regra 16; depois disso, deve assistir até a próxima.
 
 #### 13-room-must-not-be-announced-during-a-match
 
@@ -83,6 +83,18 @@ Foto enviada várias vezes por segundo deve ir sem garantia de entrega e, com a 
 
 O cliente deve corrigir aos poucos a diferença pequena entre o relógio dele e o da foto, com `MirrorClock` ou regra equivalente do motor. Copiar o relógio de cada foto faz o sapo ir e voltar.
 
+#### 16-seat-must-be-held-after-a-signal-drop
+
+Quando um convidado perde o sinal no meio de uma partida, o anfitrião deve guardar o lugar, os pontos e a vez dele por 30 segundos (`MultipeerManager.seatHold`). O lugar deve voltar só para o mesmo aparelho com o mesmo id de jogador, contar no limite da regra 04 e ser solto quando a partida fecha. O anfitrião não distingue queda de saída, então quem sai de propósito também deixa o lugar guardado por esse tempo.
+
+#### 17-guest-must-retry-with-a-new-connection
+
+A entrada na sala deve ter prazo e ser repetida até 3 vezes, cada uma com uma `MCSession` nova, antes de mostrar erro. Sem rede em comum, o Multipeer pode recusar o primeiro convite ou ficar preso em "conectando" sem avisar.
+
+#### 18-screen-must-stay-on-in-the-room
+
+A tela não deve apagar sozinha enquanto o aparelho está na sala, entrando ou esperando para voltar. Com a tela apagada, o iOS corta a rede local.
+
 ## References
 
 - [PR 3](https://github.com/talessc74/Lagoa/pull/3) - anfitrião no comando
@@ -92,4 +104,6 @@ O cliente deve corrigir aos poucos a diferença pequena entre o relógio dele e 
 - [PR 42](https://github.com/talessc74/Lagoa/pull/42) - sala para 5
 - [MCSession](https://developer.apple.com/documentation/multipeerconnectivity/mcsession) - teto de 8 aparelhos
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/8114) - parar a descoberta depois de conectar
+- [Apple Developer Forums](https://developer.apple.com/forums/thread/811978) - conexão presa em "conectando" fora de uma rede Wi-Fi
+- [Apple Developer Forums](https://developer.apple.com/forums/thread/803339) - convite que falha e passa ao repetir
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)

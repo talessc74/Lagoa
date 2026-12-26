@@ -40,6 +40,9 @@ protocol NearbyTransport: RoomTransport {
     func host(name: String)
     func browse(name: String)
     func join(_ peer: Peer)
+    /// Convidado: larga a conexão que caiu ou travou e prepara outra para o próximo `join`.
+    /// Nada da antiga chega mais em `onEvent`.
+    func resetConnection()
     /// Anfitrião: para de anunciar a sala (e volta). Quem já entrou continua conectado.
     func pauseHosting()
     func resumeHosting()

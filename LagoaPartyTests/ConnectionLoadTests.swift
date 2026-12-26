@@ -21,6 +21,7 @@ private final class MeteredNearby: NearbyTransport {
     func resumeHosting() { hosting.append("resume") }
     func browse(name: String) {}
     func join(_ peer: Peer) {}
+    func resetConnection() {}
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}

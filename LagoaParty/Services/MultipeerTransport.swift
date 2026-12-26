@@ -40,6 +40,12 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         browser.invitePeer(peerID, to: session, withContext: nil, timeout: Self.inviteTimeout)
     }
 
+    func resetConnection() {
+        guard let old = session else { return }
+        startSession(as: old.myPeerID)
+        old.disconnect()
+    }
+
     func pauseHosting() { advertiser?.stopAdvertisingPeer() }
 
     func resumeHosting() { advertiser?.startAdvertisingPeer() }
@@ -66,10 +72,14 @@ final class MultipeerTransport: NSObject, NearbyTransport {
 
     private func openSession(name: String) -> MCPeerID {
         let peer = PeerIdentityStore.peerID(for: name)
+        startSession(as: peer)
+        return peer
+    }
+
+    private func startSession(as peer: MCPeerID) {
         let session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .required)
         session.delegate = self
         self.session = session
-        return peer
     }
 
     /// O mesmo MCPeerID vira sempre o mesmo Peer. Dois aparelhos podem ter o mesmo

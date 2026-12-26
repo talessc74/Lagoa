@@ -20,6 +20,7 @@ private final class RecordingNearby: NearbyTransport {
     func join(_ peer: Peer) {}
     func pauseHosting() {}
     func resumeHosting() {}
+    func resetConnection() {}
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}
