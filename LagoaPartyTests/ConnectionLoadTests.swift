@@ -60,13 +60,13 @@ struct ConnectionLoadTests {
     }
 
     /// Meio minuto de partida, com todo mundo pulando.
-    private func play(_ mode: GameMode) {
+    private func play(_ mode: GameMode, startingAt start: TimeInterval = 0) {
         match.startMatch(settings: MatchSettings(mode: mode, duration: 60))
         nearby.forget()
         var rng = SeededGenerator(seed: 7)
         let ids = room.roster.map(\.id)
         for frame in 0..<1800 {
-            let now = Double(frame) / 60
+            let now = start + Double(frame) / 60
             let id = ids[frame / 12 % ids.count]
             if let engine = match.engine {
                 engine.tick(now: now)
@@ -87,9 +87,13 @@ struct ConnectionLoadTests {
     @Test(arguments: [GameMode.versus, .team, .tag])
     func aFotoDaPartidaCabeEmUmPedacoDeWiFi(mode: GameMode) throws {
         for number in 1..<MultipeerManager.maxPlayers { try enter(number) }
-        play(mode)
-        let photos = nearby.sent.filter { !$0.reliable }
-        #expect(photos.count > 300)
+        // A lagoa é sorteada; várias partidas, para uma muito cheia não decidir sozinha.
+        var photos: [MeteredNearby.Shipment] = []
+        for number in 0..<6 {
+            play(mode, startingAt: Double(number) * 60)
+            photos += nearby.sent.filter { !$0.reliable }
+        }
+        #expect(photos.count > 1800)
         let sizes = photos.map(\.data.count).sorted()
         // Quase todas; uma ou outra, no auge da festa, pode passar.
         #expect(sizes[sizes.count * 95 / 100] <= Self.onePieceBytes, "95% até \(sizes[sizes.count * 95 / 100]) bytes")
