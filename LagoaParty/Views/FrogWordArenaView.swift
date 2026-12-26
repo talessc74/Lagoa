@@ -126,16 +126,21 @@ struct FrogWordArenaView: View {
     }
 
     private func board(in size: CGSize, compact: Bool) -> some View {
-        let gap: CGFloat = compact ? 4 : 8
-        let keyboard = min(560, max(FrogWordKeyboardView.minWidth, size.width * 0.54))
+        // iPhone SE com o chat ao lado: teclado mais estreito e mais alto, para as casas crescerem.
+        let narrow = size.width < 500
+        let columns = narrow ? 6 : 7
+        let gap: CGFloat = narrow ? 3 : (compact ? 4 : 8)
+        let spacing: CGFloat = narrow ? 8 : 12
+        let minKeyboard = CGFloat(columns) * FrogWordKeyboardView.minKey
+        let keyboard = narrow ? minKeyboard : min(560, max(minKeyboard, size.width * 0.54))
         let letters = CGFloat(max(1, engine.length))
         let rows = CGFloat(FrogWordRules.chances)
         let tile = max(16, min(
             76,
-            (size.width - keyboard - 12 - (letters - 1) * gap) / letters,
+            (size.width - keyboard - spacing - (letters - 1) * gap) / letters,
             (size.height - (rows - 1) * gap) / rows
         ))
-        return HStack(spacing: 12) {
+        return HStack(spacing: spacing) {
             FrogWordGridView(
                 guesses: engine.guesses(of: localPlayerId),
                 draft: draft,
@@ -151,26 +156,31 @@ struct FrogWordArenaView: View {
                 if engine.stage == .reveal, let result = engine.lastResult {
                     answer(result, compact: compact)
                 } else {
-                    messages
+                    messages(oneLine: narrow)
                 }
-                FrogWordKeyboardView(
-                    engine: engine,
-                    localPlayerId: localPlayerId,
-                    isFull: draft.count == engine.length,
-                    compact: compact,
-                    onLetter: type,
-                    onDelete: { if !draft.isEmpty { draft.removeLast() } },
-                    onSend: send
-                )
+                // Na tela estreita, a resposta só cabe no lugar do teclado.
+                if !(narrow && engine.stage == .reveal) {
+                    FrogWordKeyboardView(
+                        engine: engine,
+                        localPlayerId: localPlayerId,
+                        isFull: draft.count == engine.length,
+                        columns: columns,
+                        compact: compact,
+                        onLetter: type,
+                        onDelete: { if !draft.isEmpty { draft.removeLast() } },
+                        onSend: send
+                    )
+                }
                 Spacer(minLength: 0)
             }
             .frame(width: keyboard)
         }
     }
 
-    private var messages: some View {
-        VStack(spacing: 6) {
-            if let hint = engine.hint(for: localPlayerId) {
+    private func messages(oneLine: Bool) -> some View {
+        let hint = engine.hint(for: localPlayerId)
+        return VStack(spacing: 6) {
+            if let hint, !oneLine {
                 Label("Dica: \(hint)", systemImage: "lightbulb.fill")
                     .font(AppFont.body(15, weight: 800))
                     .foregroundStyle(Palette.ink)
@@ -180,10 +190,10 @@ struct FrogWordArenaView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Dica: \(hint)")
             }
-            Pill(text: warning ?? status)
+            Pill(text: warning ?? (oneLine ? hint.map { "Dica: \($0) · \(status)" } : nil) ?? status)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .minimumScaleFactor(oneLine ? 0.6 : 0.7)
     }
 
     private var status: String {
@@ -387,12 +397,14 @@ private struct FrogWordTile: View {
     let look: FrogLook?
     let column: Int
     let side: CGFloat
+    /// Tamanho em que as setinhas cabem sem encostar na letra.
+    private static let arrowsFrom: CGFloat = 40
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: mark == .correct ? side / 2 : side * 0.2)
         ZStack {
             shape.fill(mark?.fill ?? Palette.cream.opacity(letter != nil ? 1 : (isCurrent ? 0.45 : 0.18)))
-            shape.strokeBorder(mark?.edge ?? Palette.cream.opacity(isCurrent ? 1 : 0.45), lineWidth: 2)
+            shape.strokeBorder(mark?.edge ?? Palette.cream.opacity(isCurrent ? 1 : 0.45), lineWidth: mark == .misplaced && side < Self.arrowsFrom ? 3 : 2)
             if let look {
                 FrogView(look: look)
                     .frame(width: side * 0.7)
@@ -400,12 +412,13 @@ private struct FrogWordTile: View {
             }
             if let letter {
                 Text(letter)
-                    .font(AppFont.displayFixed(side * 0.62))
+                    .font(AppFont.displayFixed(side * (side < Self.arrowsFrom ? 0.72 : 0.62)))
                     .foregroundStyle(mark?.ink ?? Palette.ink)
             }
-            if mark == .misplaced {
+            // Em casa pequena as setinhas cobririam a letra; ali o contorno grosso faz o papel delas.
+            if mark == .misplaced, side >= Self.arrowsFrom {
                 Image(systemName: "arrow.left.arrow.right")
-                    .font(.system(size: max(7, side * 0.2), weight: .black))
+                    .font(.system(size: side * 0.2, weight: .black))
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(side * 0.08)
@@ -419,14 +432,15 @@ private struct FrogWordTile: View {
 
 // MARK: - Teclado
 
-/// De A a Z, com apagar e enviar: 4 fileiras de 7. O vão entre as teclas também conta
+/// De A a Z, com apagar e enviar: 4 fileiras de 7 (5 de 6 na tela estreita). O vão entre as teclas também conta
 /// como toque, então cada alvo tem pelo menos 44 pt.
 private struct FrogWordKeyboardView: View {
-    static let minWidth: CGFloat = 7 * 44
+    static let minKey: CGFloat = 44
 
     let engine: FrogWordEngine
     let localPlayerId: String
     let isFull: Bool
+    let columns: Int
     let compact: Bool
     let onLetter: (String) -> Void
     let onDelete: () -> Void
@@ -434,7 +448,7 @@ private struct FrogWordKeyboardView: View {
 
     var body: some View {
         let enabled = engine.canGuess(localPlayerId)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: 0) {
             ForEach(HangmanWord.alphabet, id: \.self) { key in
                 letterKey(key)
             }
@@ -612,6 +626,8 @@ private struct FrogWordScoreCard: View {
                         }
                     }
                     .font(AppFont.bodyFixed(13, weight: 800))
+                    // O nome encolhe antes; a contagem de palpites aparece sempre.
+                    .fixedSize()
                 }
                 .monospacedDigit()
                 .foregroundStyle(Palette.ink)
