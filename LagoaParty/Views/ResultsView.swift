@@ -393,10 +393,12 @@ private struct PodiumScene: View {
     private func lowColumn(_ placement: RoundSummary.Placement, width: CGFloat, sceneHeight: CGFloat) -> some View {
         let rank = placement.rank
         let delay = riseDelay(rank: rank)
-        let height = blockHeight(rank: rank, max: sceneHeight * 0.25)
+        // O que sobra depois da etiqueta, dos vãos e da folga de baixo e de cima.
+        let room = max(60, sceneHeight - 76)
+        let height = blockHeight(rank: rank, max: room * 0.38)
         let (base, top) = wood(rank: rank)
-        let frog = min(width * 0.6, sceneHeight * (rank == 1 ? 0.28 : 0.25))
-        let crown = sceneHeight * 0.1
+        let frog = min(width * 0.6, room * (rank == 1 ? 0.44 : 0.4))
+        let crown = room * 0.16
         return VStack(spacing: 3) {
             if rank == 1 {
                 Crown()
