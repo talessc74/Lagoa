@@ -40,6 +40,9 @@ protocol NearbyTransport: RoomTransport {
     func host(name: String)
     func browse(name: String)
     func join(_ peer: Peer)
+    /// Convidado: larga a conexão que caiu ou travou e prepara outra para o próximo `join`.
+    /// Nada da antiga chega mais em `onEvent`.
+    func resetConnection()
     /// Anfitrião: para de anunciar a sala (e volta). Quem já entrou continua conectado.
     func pauseHosting()
     func resumeHosting()
@@ -58,4 +61,12 @@ protocol OnlineTransport: RoomTransport {
     func prepare()
     /// Abre a tela de convite, ou entra pelo convite que acabou de ser aceito.
     func openRoom()
+}
+
+/// Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada, e há jogos em
+/// que ninguém manda nada por muitos segundos. Uma batida pequena mantém a conexão viva.
+enum KeepAlive {
+    static let interval: Duration = .seconds(1)
+    /// Não é um pacote do jogo: versões anteriores do app não conseguem ler e ignoram.
+    static let beat = Data([0])
 }

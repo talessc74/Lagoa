@@ -89,6 +89,7 @@ private final class FakeNearby: NearbyTransport {
     func join(_ peer: Peer) { calls.append("join \(peer.name)") }
     func pauseHosting() { calls.append("pauseHosting") }
     func resumeHosting() { calls.append("resumeHosting") }
+    func resetConnection() {}
     func pauseBrowsing() { calls.append("pause") }
     func resumeBrowsing() { calls.append("resume") }
     func stop() { calls.append("stop") }

@@ -432,7 +432,10 @@ extension NetworkPacket {
     func encodedCompact() throws -> Data {
         var packet = self
         if case .stateUpdate(let snapshot) = self { packet = .stateUpdate(snapshot.shortened) }
-        let json = try packet.encoded()
+        // Chaves sempre na mesma ordem repetem mais, e a compressão rende mais.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = try encoder.encode(packet)
         return CompactPacket.pack(json) ?? json
     }
 

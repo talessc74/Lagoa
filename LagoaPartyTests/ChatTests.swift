@@ -21,6 +21,7 @@ private final class ChatNearby: NearbyTransport {
     func join(_ peer: Peer) { joined.append(peer) }
     func pauseHosting() {}
     func resumeHosting() {}
+    func resetConnection() {}
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}
