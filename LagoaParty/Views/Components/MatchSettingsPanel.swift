@@ -5,6 +5,7 @@ enum MatchSettingsKeys {
     static let mode = "matchMode"
     static let duration = "matchDuration"
     static let difficulty = "matchDifficulty"
+    static let frogWordSolo = "frogWordSoloDifficulty"
 }
 
 /// Anfitrião: jogo (escolhido na tela de escolha), duração e ritmo da próxima partida.

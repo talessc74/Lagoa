@@ -9,6 +9,8 @@ struct FrogWordArenaView: View {
     let localPlayerId: String
     /// "Jogar de novo". Sem ela, o motor recomeça sozinho (treino).
     var onRestart: (() -> Void)? = nil
+    /// Sozinho: guarda o tamanho de palavra escolhido. Sem ela (na sala), a escolha não aparece.
+    var onChooseLength: ((Difficulty) -> Void)? = nil
     let onExit: () -> Void
 
     @State private var confirmingExit = false
@@ -99,7 +101,12 @@ struct FrogWordArenaView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 420
                 VStack(spacing: compact ? 4 : 14) {
-                    FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { confirmingExit = true }
+                    HStack(spacing: 8) {
+                        FrogWordHUDView(engine: engine, localPlayerId: localPlayerId, isNarrow: geo.size.width < 500) { confirmingExit = true }
+                        if onChooseLength != nil, engine.canChooseLength {
+                            FrogWordLengthPicker(selected: engine.difficulty, onChoose: chooseLength)
+                        }
+                    }
                     if engine.player(localPlayerId) == nil {
                         Spacer(minLength: 0)
                         Pill(text: "Você está assistindo. Entra na próxima partida!")
@@ -231,6 +238,16 @@ struct FrogWordArenaView: View {
             return engine.players.count > 1 ? "Ninguém descobriu desta vez" : "Quase! Vamos para outra"
         }
         return "\(engine.player(firstId)?.name ?? "Alguém") descobriu primeiro"
+    }
+
+    private func chooseLength(_ difficulty: Difficulty) {
+        guard difficulty != engine.difficulty else { return }
+        engine.chooseLength(difficulty)
+        onChooseLength?(difficulty)
+        draft = []
+        warning = nil
+        SoundManager.shared.play(.drip)
+        AccessibilityNotification.Announcement("Nova palavra, de \(engine.length) letras").post()
     }
 
     // MARK: Teclado
@@ -492,6 +509,42 @@ private struct FrogWordKeyboardView: View {
             .padding(2)
             .frame(height: compact ? 44 : 60)
             .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Tamanho da palavra
+
+/// Sozinho, antes do primeiro palpite: quantas letras a palavra tem.
+private struct FrogWordLengthPicker: View {
+    let selected: Difficulty
+    let onChoose: (Difficulty) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Letras")
+                .font(AppFont.bodyFixed(15, weight: 800))
+                .foregroundStyle(Palette.ink)
+                .padding(.leading, 12)
+                .padding(.trailing, 2)
+                .accessibilityHidden(true)
+            ForEach(Difficulty.allCases) { difficulty in
+                let isSelected = difficulty == selected
+                Button { onChoose(difficulty) } label: {
+                    Text("\(FrogWordRules.length(for: difficulty))")
+                        .font(AppFont.displayFixed(20))
+                        .foregroundStyle(isSelected ? .white : Palette.ink)
+                        .frame(width: 44, height: 44)
+                        .background(isSelected ? Palette.goText : .white, in: Circle())
+                        .overlay(Circle().strokeBorder(isSelected ? Palette.goShadow : Palette.line, lineWidth: 3))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Palavra de \(FrogWordRules.title(for: difficulty))")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .fixedSize()
+        .background(Palette.cream, in: Capsule())
     }
 }
 
