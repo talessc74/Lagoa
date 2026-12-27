@@ -132,6 +132,47 @@ struct FrogWordGameTests {
         #expect(words.count == FrogWordEngine.rounds && Set(words).count == words.count)
     }
 
+    @Test(arguments: Difficulty.allCases)
+    func sozinhoEscolheQuantasLetrasAntesDoPrimeiroPalpite(choice: Difficulty) {
+        let game = engine(["a"], difficulty: choice == .calm ? .current : .calm)
+        game.chooseLength(choice)
+        let length = FrogWordRules.length(for: choice)
+        #expect(game.difficulty == choice && game.length == length)
+        #expect(game.round == 1 && game.canChooseLength && game.guesses(of: "a").isEmpty)
+        // A dica continua a do ritmo.
+        #expect((game.hint(for: "a") != nil) == (FrogWordRules.guessesBeforeHint(for: choice) == 0))
+        // As três palavras da partida têm o tamanho escolhido.
+        while game.phase == .playing {
+            for index in 0..<FrogWordRules.chances { game.submit(wrong(index, length: length), by: "a") }
+            #expect(game.lastResult?.word.count == length)
+            game.advance(by: FrogWordEngine.revealTime + 0.1)
+        }
+        // "Jogar de novo" mantém o tamanho e deixa escolher outra vez.
+        game.start()
+        #expect(game.length == length && game.canChooseLength)
+    }
+
+    @Test func depoisDoPrimeiroPalpiteOTamanhoNaoMuda() {
+        let game = engine(["a"])
+        game.submit(wrong(0), by: "a")
+        game.chooseLength(.current)
+        #expect(!game.canChooseLength && game.length == 4 && game.progress(of: "a").attempts == 1)
+        // Nem na segunda palavra, para a partida inteira ter um tamanho só.
+        for index in 1..<FrogWordRules.chances { game.submit(wrong(index), by: "a") }
+        game.advance(by: FrogWordEngine.revealTime + 0.1)
+        #expect(game.round == 2 && !game.canChooseLength)
+    }
+
+    @Test func comMaisGenteOuNoEspelhoNaoSeEscolheOTamanho() {
+        let game = engine()
+        game.chooseLength(.current)
+        #expect(!game.canChooseLength && game.length == 4)
+        let mirror = FrogWordEngine(players: [], isMirror: true)
+        mirror.apply(engine(["a"]).snapshot(for: "a", matchId: 1, sequence: 1), for: "a")
+        mirror.chooseLength(.current)
+        #expect(!mirror.canChooseLength && mirror.length == 4)
+    }
+
     @Test func dicaApareceNaHoraDeCadaRitmo() {
         #expect(engine(difficulty: .calm).hint(for: "a") != nil)
         let game = engine(difficulty: .breeze)

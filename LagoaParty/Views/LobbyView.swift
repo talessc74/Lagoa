@@ -23,6 +23,8 @@ struct LobbyView: View {
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
     @AppStorage(MatchSettingsKeys.duration) private var matchDuration = 120
     @AppStorage(MatchSettingsKeys.difficulty) private var matchDifficulty = Difficulty.breeze
+    /// Palavra do Sapo sozinho: tamanho escolhido dentro do jogo. `nil`: segue o ritmo dos ajustes.
+    @AppStorage(MatchSettingsKeys.frogWordSolo) private var frogWordSoloDifficulty: Difficulty?
 
     var body: some View {
         ZStack {
@@ -191,9 +193,12 @@ struct LobbyView: View {
                 onExit: { match.closeArena() }
             )
         case .frogWord(let engine) where engine === practiceFrogWord:
-            FrogWordArenaView(engine: engine, localPlayerId: Self.practicePlayerId) {
-                practiceFrogWord = nil
-            }
+            FrogWordArenaView(
+                engine: engine,
+                localPlayerId: Self.practicePlayerId,
+                onChooseLength: { frogWordSoloDifficulty = $0 },
+                onExit: { practiceFrogWord = nil }
+            )
         case .frogWord(let engine):
             FrogWordArenaView(
                 engine: engine,
@@ -368,9 +373,9 @@ struct LobbyView: View {
         )
     }
 
-    /// Palavra do Sapo sozinho, sem relógio, com o tamanho de palavra escolhido nos ajustes.
+    /// Palavra do Sapo sozinho, sem relógio, com o último tamanho de palavra escolhido no próprio jogo.
     private func startFrogWordPractice() {
-        practiceFrogWord = FrogWordEngine(players: [practicePlayer], difficulty: matchDifficulty)
+        practiceFrogWord = FrogWordEngine(players: [practicePlayer], difficulty: frogWordSoloDifficulty ?? matchDifficulty)
     }
 
     /// Forca sozinho: o computador escolhe as palavras, do tamanho escolhido nos ajustes.

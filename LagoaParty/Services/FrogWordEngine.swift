@@ -137,6 +137,19 @@ final class FrogWordEngine: Identifiable {
         difficulty = newDifficulty
     }
 
+    /// Jogando sozinho, dá para trocar o tamanho da palavra até o primeiro palpite da partida.
+    var canChooseLength: Bool {
+        !isMirror && players.count == 1 && phase == .playing && stage == .guessing
+            && round == 1 && progress.isEmpty
+    }
+
+    /// Troca o tamanho da palavra (cada ritmo tem o seu) e sorteia outra na hora.
+    func chooseLength(_ newDifficulty: Difficulty) {
+        guard canChooseLength, newDifficulty != difficulty else { return }
+        setDifficulty(newDifficulty)
+        start()
+    }
+
     func start() {
         guard !isMirror, !players.isEmpty else { return }
         for index in players.indices { players[index].score = 0 }

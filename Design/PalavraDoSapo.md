@@ -21,6 +21,10 @@ Jogo de descobrir a palavra, de 1 a 5 sapos. Os números ficam em
 | Brisa | 5 letras | depois do 2º palpite |
 | Correnteza | 6 letras | depois do 3º palpite |
 
+Na sala, o ritmo vem dos ajustes. Sozinho, o jogador escolhe 4, 5 ou 6 letras no alto da
+tela, até o primeiro palpite da partida: a troca sorteia outra palavra na hora, e a dica segue a
+tabela. A escolha fica guardada para a próxima vez e não muda o ritmo dos outros jogos.
+
 Tempos: 180 s por palavra com mais de um jogador. Quando alguém descobre, os outros têm no
 máximo 45 s. Sozinho não há relógio.
 

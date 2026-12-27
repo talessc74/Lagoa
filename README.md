@@ -184,7 +184,8 @@ Regras no `HideSeekEngine`; lagoa, brilho e foto de rede no `HideSeekModels`.
 Todos tentam descobrir a mesma palavra, ao mesmo tempo, cada um com 6 palpites. Letra verde está
 no lugar, amarela está em outro lugar, apagada não está. Descobrir no primeiro palpite vale 10, e
 cada palpite a mais tira 1; o primeiro que descobre ganha +3. O ritmo muda o tamanho da palavra
-(4, 5 ou 6 letras). Regras em `Design/PalavraDoSapo.md`; motor em `Services/FrogWordEngine.swift`;
+(4, 5 ou 6 letras); sozinho, escolhe-se o tamanho no alto da tela, antes do primeiro palpite.
+Regras em `Design/PalavraDoSapo.md`; motor em `Services/FrogWordEngine.swift`;
 palavras em `FrogWordList`. A palavra e as letras de cada um ficam só no host e com o dono.
 
 ### Forca da Lagoa
