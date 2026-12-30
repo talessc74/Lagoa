@@ -116,10 +116,12 @@ As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, cop
 ```
 
 - `nivel`: `calmaria`, `brisa` ou `correnteza`. `tema`: `bichos`, `cores`, `contas`, `natureza`,
-  `palavras`, `corpo`, `mundo` ou `cotidiano`.
+  `palavras`, `corpo`, `mundo`, `cotidiano` ou `historias`.
 - Pergunta com até 70 letras e resposta com até 18, para caber na placa e na folha.
 - Três respostas erradas. A ordem das folhas é sorteada pelo jogo.
 - Uma figura (emoji) e um espaço no começo da resposta aparecem grandes na folha.
+- Texto escrito para o app, sem copiar de livro ou site. Fábula, lenda e adivinha só da tradição
+  popular ou em domínio público, sem personagem de filme.
 - Contas simples ("Quanto é 3 + 2?") não precisam entrar: o jogo monta na hora, uma em cada
   quatro perguntas da partida (`QuizSums`).
 

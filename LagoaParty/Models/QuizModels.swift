@@ -12,13 +12,14 @@ enum QuizTopic: String, Codable, CaseIterable {
     case corpo
     case mundo
     case cotidiano
+    case historias
 
     /// Os temas que toda versão do app conhece. Um aparelho com versão anterior descarta
     /// o pacote inteiro se receber outro, então os novos viajam só como título.
     var onNetwork: QuizTopic {
         switch self {
         case .bichos, .cores, .contas, .natureza: return self
-        case .palavras, .corpo, .mundo, .cotidiano: return .natureza
+        case .palavras, .corpo, .mundo, .cotidiano, .historias: return .natureza
         }
     }
 
@@ -32,6 +33,7 @@ enum QuizTopic: String, Codable, CaseIterable {
         case .corpo: return "Corpo"
         case .mundo: return "Mundo"
         case .cotidiano: return "Dia a dia"
+        case .historias: return "Histórias"
         }
     }
 }
