@@ -90,6 +90,8 @@ private final class FakeNearby: NearbyTransport {
     func pauseHosting() { calls.append("pauseHosting") }
     func resumeHosting() { calls.append("resumeHosting") }
     func resetConnection() {}
+    func takeOverHosting(name: String) {}
+    func stopAfterSending() { stop() }
     func pauseBrowsing() { calls.append("pause") }
     func resumeBrowsing() { calls.append("resume") }
     func stop() { calls.append("stop") }

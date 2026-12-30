@@ -46,6 +46,10 @@ protocol NearbyTransport: RoomTransport {
     /// Anfitrião: para de anunciar a sala (e volta). Quem já entrou continua conectado.
     func pauseHosting()
     func resumeHosting()
+    /// Convidado que assume a sala: passa a anunciá-la sem largar quem já está conectado.
+    func takeOverHosting(name: String)
+    /// Como `stop`, mas dá tempo de o último pacote chegar aos outros.
+    func stopAfterSending()
     func pauseBrowsing()
     func resumeBrowsing()
 }

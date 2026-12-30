@@ -85,6 +85,7 @@ final class MatchController {
         multipeer.onGamePacket = { [weak self] packet, peer in self?.handle(packet, from: peer) }
         multipeer.onRosterChanged = { [weak self] in self?.rosterChanged() }
         multipeer.onRoomClosed = { [weak self] in self?.reset() }
+        multipeer.onHostChanged = { [weak self] in self?.hostChanged() }
     }
 
     var localPlayerId: String { multipeer.localPlayerId }
@@ -608,7 +609,7 @@ final class MatchController {
         case .hangmanState(let snapshot):
             guard !isHost else { return }
             applyHangman(snapshot)
-        case .chat, .chatSignal, .hello:
+        case .chat, .chatSignal, .hello, .roomHandover, .roomTakeover:
             break
         }
     }
@@ -971,6 +972,17 @@ final class MatchController {
         broadcast(reliable: true)
     }
 
+    /// A sala trocou de anfitrião: a partida acaba, mas o jogo escolhido e a lista ficam.
+    /// As contagens recomeçam, porque o novo anfitrião numera as fotos do zero.
+    private func hostChanged() {
+        var kept = room
+        kept?.vote = nil
+        kept?.secondsToNext = nil
+        reset()
+        room = kept
+        if isHost, room != nil { startRoomClock() }
+    }
+
     private func reset() {
         closeGames()
         room = nil
@@ -1018,11 +1030,15 @@ extension MatchController {
             || frogWord?.phase == .finished || hangman?.phase == .finished
     }
 
-    /// Host: abre a sala com este jogo escolhido.
+    /// Host: abre a sala com este jogo escolhido. Quem assumiu a sala de outro já tem um.
     func openRoom(with mode: GameMode) {
-        guard isHost else { return }
+        guard isHost, room == nil else { return }
         room = RoomState(game: mode)
         sendRoom()
+        startRoomClock()
+    }
+
+    private func startRoomClock() {
         roomTask?.cancel()
         roomTask = Task { [weak self] in
             var last = Date.timeIntervalSinceReferenceDate
@@ -1131,8 +1147,9 @@ private extension MatchController {
             updateRoom { $0.queue.removeAll { $0 == mode } }
             multipeer.announce("\(name) tirou da lista: \(mode.title)")
         case .openVote:
-            // Ninguém interrompe quem está jogando.
-            guard room.vote == nil, !isArenaOpen || isMatchOver else { return }
+            // Ninguém interrompe quem está jogando, nem a lista que a sala montou.
+            guard room.vote == nil, !isArenaOpen || isMatchOver,
+                  room.allowsVote(byHost: playerId == localPlayerId) else { return }
             voteClock = Self.voteDuration
             nextClock = nil
             updateRoom {

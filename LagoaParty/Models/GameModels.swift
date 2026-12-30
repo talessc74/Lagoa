@@ -389,6 +389,10 @@ enum NetworkPacket: Codable, Equatable {
     case roomState(RoomState)
     /// Cliente → host: escolher um jogo, mexer na lista ou votar.
     case roomMove(playerId: String, move: RoomMove)
+    /// O anfitrião está saindo e diz quem assume a sala.
+    case roomHandover(heirId: String)
+    /// Quem assumiu a sala se apresenta aos outros. Só vale para quem ouviu o mesmo nome no `roomHandover`.
+    case roomTakeover(playerId: String)
     /// Conversa: digitando, entregue, visto e reação no balão. O cliente fala do
     /// próprio jogador; o host confere e repassa a quem interessa.
     case chatSignal(playerId: String, signal: ChatSignal)
@@ -415,13 +419,17 @@ extension NetworkPacket {
         if localIsHost {
             switch self {
             case .chat, .chatSignal, .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .frogWordMove, .hangmanMove: return true
-            case .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .frogWordState, .hangmanState: return false
+            case .stateUpdate, .startGame, .roomState, .roomHandover, .roomTakeover, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .frogWordState, .hangmanState: return false
             }
         }
-        guard senderIsHost else { return false }
+        guard senderIsHost else {
+            // O novo anfitrião ainda é um convidado para quem recebe.
+            if case .roomTakeover = self { return true }
+            return false
+        }
         switch self {
-        case .chat, .chatSignal, .stateUpdate, .startGame, .roomState, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .frogWordState, .hangmanState: return true
-        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .frogWordMove, .hangmanMove: return false
+        case .chat, .chatSignal, .stateUpdate, .startGame, .roomState, .roomHandover, .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState, .hideSeekState, .dragonflyState, .frogWordState, .hangmanState: return true
+        case .playerJump, .hello, .battleMove, .memoryFlip, .quizJump, .quizReady, .roomMove, .roomTakeover, .danceHop, .raceJump, .tagMove, .hideSeekMove, .dragonflyTongue, .frogWordMove, .hangmanMove: return false
         }
     }
 
