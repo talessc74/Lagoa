@@ -232,7 +232,7 @@ private struct QuizSign: View {
         let view = engine.view
         VStack(spacing: compact ? 2 : 8) {
             HStack {
-                Text(view.topic.title)
+                Text(view.signTitle)
                     .foregroundStyle(Palette.goText)
                 Spacer(minLength: 8)
                 if view.step == .answering {

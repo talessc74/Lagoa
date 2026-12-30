@@ -553,8 +553,9 @@ final class MatchController {
         case .quizJump(let playerId, let question, let leaf):
             guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
             quiz.remoteJump(to: leaf, question: question, by: playerId)
-        case .quizReady(let playerId, let question):
+        case .quizReady(let playerId, let question, let seen):
             guard isHost, let quiz, multipeer.playerId(for: peer) == playerId else { return }
+            if let seen { quiz.avoid(seen, seenBy: playerId) }
             quiz.markReady(question: question, by: playerId)
         case .roomState(let state):
             guard !isHost else { return }
@@ -1221,14 +1222,16 @@ private extension MatchController {
 
     func showQuiz(_ snapshot: QuizSnapshot) {
         if quiz == nil {
-            let mirror = QuizEngine(players: [], localPlayerId: localPlayerId, bank: [], isMirror: true)
+            let mirror = QuizEngine(players: [], localPlayerId: localPlayerId, bank: [], history: .onDevice, isMirror: true)
             mirror.onJumpRequest = { [weak self] question, leaf in
                 guard let self else { return }
                 self.multipeer.send(.quizJump(playerId: self.localPlayerId, question: question, leaf: leaf))
             }
             mirror.onQuestionShown = { [weak self] question in
                 guard let self else { return }
-                self.multipeer.send(.quizReady(playerId: self.localPlayerId, question: question))
+                // Uma vez por partida basta: na sala, todos anotam as mesmas perguntas.
+                let seen = question == 1 ? QuizHistory.onDevice.digest : nil
+                self.multipeer.send(.quizReady(playerId: self.localPlayerId, question: question, seen: seen))
             }
             quiz = mirror
         }

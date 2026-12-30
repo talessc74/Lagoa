@@ -39,7 +39,7 @@ Todos usam sapos, folhas e a mesma sala. A quantidade de jogadores abaixo vale p
 Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 
 - **Disputa e Equipe:** folha ocupada bloqueia outro sapo, exceto a flor gigante do modo Equipe, onde cabem dois. Folhas novas surgem durante a partida. O vaga-lume voa e pousa em folhas aleatórias, e só vale pontos pousado. Ele é o objetivo: pular sem mirar não deve render mais do que ir atrás dele.
-- **Quiz do Brejo:** as folhas com as respostas só devem subir quando a pergunta já apareceu em todos os aparelhos. Quem demora demais deixa de segurar os outros.
+- **Quiz do Brejo:** as folhas com as respostas só devem subir quando a pergunta já apareceu em todos os aparelhos. Quem demora demais deixa de segurar os outros. Nenhuma pergunta do banco deve voltar antes de todas as do mesmo ritmo saírem, contando o que cada um da sala já viu no próprio aparelho.
 - **Esconde-esconde de Vaga-lume:** quanto menos saltos até achar o vaga-lume, mais pontos.
 - **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo. A dica e o "Como jogar" ficam como na versão `2740`: a dica aparece conforme o ritmo, no momento definido em [Palavra do Sapo](../../../../Design/PalavraDoSapo.md).
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.

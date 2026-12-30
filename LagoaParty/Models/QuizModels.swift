@@ -8,6 +8,20 @@ enum QuizTopic: String, Codable, CaseIterable {
     case cores
     case contas
     case natureza
+    case palavras
+    case corpo
+    case mundo
+    case cotidiano
+    case historias
+
+    /// Os temas que toda versão do app conhece. Um aparelho com versão anterior descarta
+    /// o pacote inteiro se receber outro, então os novos viajam só como título.
+    var onNetwork: QuizTopic {
+        switch self {
+        case .bichos, .cores, .contas, .natureza: return self
+        case .palavras, .corpo, .mundo, .cotidiano, .historias: return .natureza
+        }
+    }
 
     var title: String {
         switch self {
@@ -15,6 +29,11 @@ enum QuizTopic: String, Codable, CaseIterable {
         case .cores: return "Cores"
         case .contas: return "Continhas"
         case .natureza: return "Natureza"
+        case .palavras: return "Palavras"
+        case .corpo: return "Corpo"
+        case .mundo: return "Mundo"
+        case .cotidiano: return "Dia a dia"
+        case .historias: return "Histórias"
         }
     }
 }
@@ -179,6 +198,8 @@ struct QuizSnapshot: Codable, Equatable {
     var questionNumber = 0
     var questionCount = 0
     var topic: QuizTopic = .bichos
+    /// Título de um tema mais novo que `topic` (ver `QuizTopic.onNetwork`).
+    var topicTitle: String?
     var text = ""
     /// Vazio durante a leitura.
     var options: [String] = []
@@ -197,6 +218,9 @@ struct QuizSnapshot: Codable, Equatable {
 }
 
 extension QuizSnapshot {
+    /// O tema que aparece na placa.
+    var signTitle: String { topicTitle ?? topic.title }
+
     enum LeafState: Equatable {
         case open
         case right

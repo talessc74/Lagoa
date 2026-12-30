@@ -70,9 +70,10 @@ struct QuizGameTests {
     }
 
     @Test(arguments: Difficulty.allCases)
-    func cadaNivelTemPerguntasParaDuasPartidasETodosOsTemas(level: Difficulty) {
+    func cadaNivelTemPerguntasParaQuarentaPartidasETodosOsTemas(level: Difficulty) {
         let questions = QuizBank.bundled.filter { $0.level == level }
-        #expect(questions.count >= QuizRules(difficulty: level).questionCount * 2)
+        let perGame = QuizRules(difficulty: level).questionCount
+        #expect(questions.count >= (perGame - QuizSums.count(in: perGame)) * 40)
         #expect(Set(questions.map(\.topic)) == Set(QuizTopic.allCases))
     }
 
@@ -331,6 +332,161 @@ struct QuizGameTests {
             }
             #expect(seen.count == 8 && Set(seen).count == 8)
         }
+    }
+
+    // MARK: Sorteio
+
+    /// Joga uma partida inteira sozinho e devolve as perguntas que apareceram.
+    private func playedTexts(_ game: QuizEngine) -> [String] {
+        game.start()
+        var texts: [String] = []
+        while game.view.phase == .playing {
+            if game.view.step == .reading { texts.append(game.view.text) }
+            game.advance(by: 25)
+        }
+        return texts
+    }
+
+    /// Sair da sala ou trocar de jogo cria outro motor; fechar o app cria outra memória.
+    @Test func perguntasVistasNaoVoltamDepoisDeFecharOApp() throws {
+        let suite = "quiz-historico-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var seen: [String] = []
+        for seed in 1...3 {
+            let game = QuizEngine(
+                players: [frog("a")], localPlayerId: "a", difficulty: .calm, bank: bank(24),
+                history: QuizHistory(defaults: defaults), seed: UInt64(seed)
+            )
+            seen += playedTexts(game)
+        }
+        #expect(seen.count == 24 && Set(seen).count == 24)
+    }
+
+    @Test func depoisDeVerTudoAsRecentesEsperamEAOrdemMuda() {
+        let history = QuizHistory()
+        let pool = bank(20)
+        pool.forEach { history.record($0.text) }
+        let recent = Set(pool.suffix(10).map(\.text))
+        var orders: Set<[String]> = []
+        for seed in 1...5 {
+            var rng = SeededGenerator(seed: UInt64(seed))
+            let drawn = history.draw(8, from: pool, using: &rng).map(\.text)
+            #expect(Set(drawn).count == 8 && recent.isDisjoint(with: drawn))
+            orders.insert(drawn)
+        }
+        #expect(orders.count > 1)
+    }
+
+    // MARK: Memória da sala
+
+    @Test func resumoDoQueFoiVistoVaiEVolta() throws {
+        let history = QuizHistory()
+        ["Quem coaxa?", "Quanto é 2 + 2?"].forEach { history.record($0) }
+        #expect(history.digest.count == 8)
+        #expect(QuizHistory.codes(from: history.digest) == Set(history.seen.map(QuizHistory.code)))
+        #expect(QuizHistory.codes(from: Data([1, 2, 3])) == nil)
+        #expect(QuizHistory.codes(from: Data(count: (QuizHistory.limit + 1) * 4)) == nil)
+        let texts = QuizBank.bundled.map(\.text)
+        #expect(Set(texts.map(QuizHistory.code)).count == texts.count, "Duas perguntas com o mesmo número")
+        // Com a memória cheia, o aviso ainda cabe num pacote.
+        let full = NetworkPacket.quizReady(playerId: "b", question: 1, seen: Data(count: QuizHistory.limit * 4))
+        #expect(try full.encoded().count < NetworkPacket.maxPayloadBytes)
+        #expect(try NetworkPacket.decode(full.encoded()) == full)
+        let old = Data(#"{"quizReady":{"playerId":"b","question":1}}"#.utf8)
+        #expect(try NetworkPacket.decode(old) == .quizReady(playerId: "b", question: 1))
+    }
+
+    /// O convidado treinou sozinho no aparelho dele e viu 20 das 30 perguntas.
+    @Test func salaNaoRepeteOQueOConvidadoJaViuSozinho() {
+        let guest = QuizHistory()
+        bank().prefix(20).forEach { guest.record($0.text) }
+        for seed in 1...5 {
+            let game = QuizEngine(players: [frog("a"), frog("b")], localPlayerId: "a", difficulty: .calm, bank: bank(), seed: UInt64(seed))
+            game.start()
+            game.avoid(guest.digest, seenBy: "b")
+            var texts: [String] = []
+            while game.view.phase == .playing {
+                if game.view.step == .reading, texts.last != game.view.text { texts.append(game.view.text) }
+                game.advance(by: 25)
+            }
+            #expect(texts.count == 8 && Set(texts).count == 8)
+            #expect(texts.dropFirst().allSatisfy { !guest.seen.contains($0) })
+        }
+    }
+
+    @Test func salaComecaComContinhaAteSaberOQueOConvidadoViu() {
+        let sums = Set(QuizSums.all(for: .calm).map(\.text))
+        for seed in 1...5 {
+            let game = QuizEngine(
+                players: [frog("a"), frog("b")], localPlayerId: "a", difficulty: .calm, history: QuizHistory(), seed: UInt64(seed)
+            )
+            game.start()
+            #expect(sums.contains(game.view.text))
+        }
+    }
+
+    @Test func temaNovoViajaComoTituloParaVersoesAnteriores() {
+        let known: Set<QuizTopic> = [.bichos, .cores, .contas, .natureza]
+        for topic in QuizTopic.allCases {
+            let question = QuizQuestion(level: .calm, topic: topic, text: "Pergunta?", correct: "certa", wrong: ["a", "b"])
+            let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: .calm, bank: [question], seed: 1)
+            game.start()
+            #expect(known.contains(game.view.topic) && game.view.signTitle == topic.title)
+        }
+    }
+
+    /// Joga o banco inteiro do app, partida depois de partida, num ritmo só.
+    @Test(arguments: Difficulty.allCases)
+    func nadaDoBancoSeRepeteAteEsgotar(level: Difficulty) {
+        let written = Set(QuizBank.bundled.filter { $0.level == level }.map(\.text))
+        let history = QuizHistory()
+        let perGame = QuizRules(difficulty: level).questionCount
+        var seen: [String] = []
+        for seed in 1...written.count / (perGame - QuizSums.count(in: perGame)) {
+            let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: level, history: history, seed: UInt64(seed))
+            seen += playedTexts(game).filter(written.contains)
+        }
+        #expect(Set(seen).count == seen.count && seen.count > written.count - perGame)
+    }
+
+    /// Só conta como vista a pergunta que apareceu: sair no meio não gasta as outras.
+    @Test func sairNoMeioNaoGastaAsOutrasPerguntas() {
+        let history = QuizHistory()
+        let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: .calm, bank: bank(), history: history, seed: 2)
+        game.start()
+        #expect(history.seen == [game.view.text])
+    }
+
+    @Test func convidadoTambemAnotaOQueViu() {
+        let host = waitingGame(["a", "b"])
+        let history = QuizHistory()
+        let mirror = QuizEngine(players: [], localPlayerId: "b", bank: [], history: history, isMirror: true)
+        mirror.apply(host.snapshot(for: "b", matchId: 1, sequence: 1))
+        mirror.advance(by: 0.03)
+        #expect(history.seen == [host.view.text])
+    }
+
+    @Test(arguments: Difficulty.allCases)
+    func continhasEstaoCertasESaoMuitas(level: Difficulty) throws {
+        let sums = QuizSums.all(for: level)
+        #expect(sums.count >= 30 && Set(sums.map(\.text)).count == sums.count)
+        for sum in sums {
+            #expect(sum.isPlayable && sum.level == level, "\(sum.text)")
+            let parts = sum.text.dropFirst("Quanto é ".count).dropLast().split(separator: " ")
+            let first = try #require(Int(parts[0])), second = try #require(Int(parts[2]))
+            let result = parts[1] == "+" ? first + second : parts[1] == "-" ? first - second : first * second
+            #expect(sum.correct == "\(result)", "\(sum.text)")
+        }
+    }
+
+    @Test(arguments: Difficulty.allCases)
+    func partidaDoAppMisturaBancoEContinhas(level: Difficulty) {
+        let game = QuizEngine(players: [frog("a")], localPlayerId: "a", difficulty: level, history: QuizHistory(), seed: 4)
+        let texts = playedTexts(game)
+        let sums = Set(QuizSums.all(for: level).map(\.text))
+        #expect(texts.count == game.rules.questionCount && Set(texts).count == texts.count)
+        #expect(texts.filter(sums.contains).count == QuizSums.count(in: texts.count))
     }
 
     @Test func semPerguntasAcabaEmVezDeTravar() {

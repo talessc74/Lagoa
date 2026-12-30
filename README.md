@@ -115,10 +115,21 @@ As perguntas ficam em `LagoaParty/Resources/perguntas.json`. Para somar uma, cop
 {"nivel": "calmaria", "tema": "bichos", "pergunta": "Qual bicho faz \"miau\"?", "certa": "🐱 Gato", "erradas": ["🐶 Cachorro", "🐷 Porco", "🐔 Galinha"]}
 ```
 
-- `nivel`: `calmaria`, `brisa` ou `correnteza`. `tema`: `bichos`, `cores`, `contas` ou `natureza`.
+- `nivel`: `calmaria`, `brisa` ou `correnteza`. `tema`: `bichos`, `cores`, `contas`, `natureza`,
+  `palavras`, `corpo`, `mundo`, `cotidiano` ou `historias`.
 - Pergunta com até 70 letras e resposta com até 18, para caber na placa e na folha.
 - Três respostas erradas. A ordem das folhas é sorteada pelo jogo.
 - Uma figura (emoji) e um espaço no começo da resposta aparecem grandes na folha.
+- Texto escrito para o app, sem copiar de livro ou site. Fábula, lenda e adivinha só da tradição
+  popular ou em domínio público, sem personagem de filme.
+- Contas simples ("Quanto é 3 + 2?") não precisam entrar: o jogo monta na hora, uma em cada
+  quatro perguntas da partida (`QuizSums`).
+
+Para ninguém decorar, o aparelho guarda as perguntas que já mostrou (`QuizHistory`), mesmo
+trocando de jogo ou fechando o app. O sorteio dá preferência às que nunca saíram e depois às vistas
+há mais tempo: nenhuma pergunta do banco volta antes de todas as do ritmo saírem. Na sala, cada
+convidado conta ao host o que já viu (`seen`, no aviso da primeira pergunta), e o host troca as
+repetidas. Até saber, ele abre a partida com uma continha.
 
 `QuizGameTests` confere o arquivo todo. No app, uma linha com erro fica de fora e as outras
 continuam valendo.
