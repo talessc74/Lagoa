@@ -1221,7 +1221,7 @@ private extension MatchController {
 
     func showQuiz(_ snapshot: QuizSnapshot) {
         if quiz == nil {
-            let mirror = QuizEngine(players: [], localPlayerId: localPlayerId, bank: [], isMirror: true)
+            let mirror = QuizEngine(players: [], localPlayerId: localPlayerId, bank: [], history: .onDevice, isMirror: true)
             mirror.onJumpRequest = { [weak self] question, leaf in
                 guard let self else { return }
                 self.multipeer.send(.quizJump(playerId: self.localPlayerId, question: question, leaf: leaf))
