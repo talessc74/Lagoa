@@ -355,7 +355,8 @@ enum NetworkPacket: Codable, Equatable {
     /// Cliente → host: "meu sapinho quer pular nesta folha, nesta pergunta".
     case quizJump(playerId: String, question: Int, leaf: Int)
     /// Cliente → host: "esta pergunta já apareceu na minha tela".
-    case quizReady(playerId: String, question: Int)
+    /// `seen`: perguntas que esse aparelho já mostrou (`QuizHistory.digest`), para o host não repetir.
+    case quizReady(playerId: String, question: Int, seen: Data? = nil)
     /// Host → clientes: estado da Dança das Folhas.
     case danceState(DanceSnapshot)
     /// Cliente → host: "meu sapo quer pular para cá".

@@ -60,6 +60,8 @@ final class QuizEngine: Identifiable {
     @ObservationIgnored private let hasSums: Bool
     /// O que já apareceu, para não repetir tão cedo.
     @ObservationIgnored private let history: QuizHistory
+    /// Host: o que cada convidado contou que já viu no aparelho dele.
+    @ObservationIgnored private var guestSeen: [String: Set<UInt32>] = [:]
     @ObservationIgnored private var round: [QuizQuestion] = []
     @ObservationIgnored private var phase: GamePhase = .lobby
     @ObservationIgnored private var step: QuizStep = .reading
@@ -156,8 +158,38 @@ final class QuizEngine: Identifiable {
     /// Perguntas do banco e continhas, misturadas. Nunca duas iguais na mesma partida.
     private func drawQuestions(_ count: Int) -> [QuizQuestion] {
         let sums = hasSums ? history.draw(QuizSums.count(in: count), from: QuizSums.all(for: difficulty), using: &rng) : []
-        let written = history.draw(count - sums.count, from: bank.filter { $0.level == difficulty }, using: &rng)
-        return (written + sums).shuffled(using: &rng)
+        let written = history.draw(
+            count - sums.count, from: bank.filter { $0.level == difficulty }, seenByGuests: seenByGuests, using: &rng
+        )
+        var drawn = (written + sums).shuffled(using: &rng)
+        // Convidado que ainda não contou o que já viu: abre com uma continha, para a
+        // primeira pergunta do banco já vir conferida.
+        if players.contains(where: { $0.id != localPlayerId && guestSeen[$0.id] == nil }),
+           let sum = sums.first, let index = drawn.firstIndex(of: sum) {
+            drawn.swapAt(0, index)
+        }
+        return drawn
+    }
+
+    private var seenByGuests: Set<UInt32> {
+        players.reduce(into: []) { $0.formUnion(guestSeen[$1.id] ?? []) }
+    }
+
+    /// Host: um convidado contou o que já viu. Troca as próximas perguntas da partida que
+    /// ele conhece por outras novas para todos, enquanto houver.
+    func avoid(_ digest: Data, seenBy playerId: String) {
+        guard !isMirror, players.contains(where: { $0.id == playerId }),
+              let codes = QuizHistory.codes(from: digest) else { return }
+        guestSeen[playerId] = codes
+        guard phase == .playing else { return }
+        let everyone = seenByGuests
+        let isKnown = { (question: QuizQuestion) in everyone.contains(QuizHistory.code(question.text)) }
+        let written = Set(bank.map(\.text)), used = Set(round.map(\.text)), alreadySeen = Set(history.seen)
+        let repeated = round.indices.filter { $0 > questionIndex && written.contains(round[$0].text) && isKnown(round[$0]) }
+        let fresh = bank.filter {
+            $0.level == view.difficulty && !used.contains($0.text) && !alreadySeen.contains($0.text) && !isKnown($0)
+        }.shuffled(using: &rng)
+        for (index, question) in zip(repeated, fresh) { round[index] = question }
     }
 
     private func ask() {
@@ -392,7 +424,9 @@ final class QuizEngine: Identifiable {
         guard round.indices.contains(questionIndex) else { return snapshot }
         let revealed = step == .reveal
         snapshot.questionNumber = questionIndex + 1
-        snapshot.topic = round[questionIndex].topic
+        let topic = round[questionIndex].topic
+        snapshot.topic = topic.onNetwork
+        snapshot.topicTitle = topic == topic.onNetwork ? nil : topic.title
         snapshot.text = round[questionIndex].text
         snapshot.options = step == .reading ? [] : options
         snapshot.step = step

@@ -9,7 +9,7 @@ final class QuizHistory {
     static let onDevice = QuizHistory(defaults: .standard)
     static let key = "quiz.perguntasVistas"
     /// Folga sobre o banco inteiro mais as continhas.
-    static let limit = 1000
+    static let limit = 4000
 
     private let defaults: UserDefaults?
     private(set) var seen: [String]
@@ -27,16 +27,45 @@ final class QuizHistory {
         defaults?.set(seen, forKey: Self.key)
     }
 
-    /// Sorteia `count` perguntas diferentes. Primeiro as que nunca saíram; depois, a
-    /// metade vista há mais tempo, embaralhada para a sequência não se repetir; as
-    /// vistas há pouco só entram se faltar pergunta.
-    func draw(_ count: Int, from pool: [QuizQuestion], using rng: inout SeededGenerator) -> [QuizQuestion] {
+    /// Sorteia `count` perguntas diferentes. Primeiro as que nunca saíram aqui nem estão
+    /// em `seenByGuests`; depois, as novas só para este aparelho; depois, a metade vista
+    /// há mais tempo, embaralhada para a sequência não se repetir; as vistas há pouco só
+    /// entram se faltar pergunta.
+    func draw(
+        _ count: Int, from pool: [QuizQuestion], seenByGuests: Set<UInt32> = [], using rng: inout SeededGenerator
+    ) -> [QuizQuestion] {
         let age = Dictionary(uniqueKeysWithValues: seen.enumerated().map { ($1, $0) })
-        let fresh = pool.filter { age[$0.text] == nil }.shuffled(using: &rng)
+        let unseen = pool.filter { age[$0.text] == nil }.shuffled(using: &rng)
+        let fresh = unseen.filter { !seenByGuests.contains(Self.code($0.text)) }
+            + unseen.filter { seenByGuests.contains(Self.code($0.text)) }
         let known = pool.filter { age[$0.text] != nil }.sorted { age[$0.text, default: 0] < age[$1.text, default: 0] }
         let recentCount = min(known.count, pool.count / 2)
         let old = known.dropLast(recentCount).shuffled(using: &rng)
         return Array((fresh + old + known.suffix(recentCount)).prefix(count))
+    }
+
+    // MARK: Na sala
+
+    /// Número curto de uma pergunta (FNV-1a), igual em todos os aparelhos.
+    static func code(_ text: String) -> UInt32 {
+        text.utf8.reduce(2_166_136_261) { ($0 ^ UInt32($1)) &* 16_777_619 }
+    }
+
+    /// O que este aparelho já viu, em 4 bytes por pergunta, para mandar ao host.
+    var digest: Data {
+        Data(seen.flatMap { text in
+            let code = Self.code(text)
+            return [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> UInt32($0)) }
+        })
+    }
+
+    /// `nil` se veio estragado ou grande demais.
+    static func codes(from digest: Data) -> Set<UInt32>? {
+        guard digest.count % 4 == 0, digest.count <= limit * 4 else { return nil }
+        let bytes = [UInt8](digest)
+        return Set(stride(from: 0, to: bytes.count, by: 4).map { start in
+            bytes[start..<start + 4].reduce(0) { $0 << 8 | UInt32($1) }
+        })
     }
 }
 
