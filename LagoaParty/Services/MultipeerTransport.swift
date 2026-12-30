@@ -11,6 +11,9 @@ final class MultipeerTransport: NSObject, NearbyTransport {
     /// e as duas usam o mesmo rádio.
     private static let browsingTail: Duration = .seconds(5)
 
+    /// Desconectar logo depois de enviar pode perder o pacote.
+    private static let farewellTime: Duration = .seconds(1)
+
     var onEvent: ((TransportEvent) -> Void)?
 
     private var session: MCSession?
@@ -21,7 +24,18 @@ final class MultipeerTransport: NSObject, NearbyTransport {
     private var pausingBrowser: Task<Void, Never>?
 
     func host(name: String) {
-        let peer = openSession(name: name)
+        startAdvertising(as: openSession(name: name), name: name)
+    }
+
+    func takeOverHosting(name: String) {
+        guard let session else { return }
+        pausingBrowser?.cancel()
+        browser?.stopBrowsingForPeers()
+        browser = nil
+        startAdvertising(as: session.myPeerID, name: name)
+    }
+
+    private func startAdvertising(as peer: MCPeerID, name: String) {
         let advertiser = MCNearbyServiceAdvertiser(
             peer: peer,
             discoveryInfo: ["host": name],
@@ -86,6 +100,17 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         browser = nil
         session = nil
         peers = [:]
+    }
+
+    func stopAfterSending() {
+        let old = session
+        // Sem a sessão guardada, nada da sala antiga chega mais em `onEvent`.
+        session = nil
+        stop()
+        Task {
+            try? await Task.sleep(for: Self.farewellTime)
+            old?.disconnect()
+        }
     }
 
     // MARK: - Internos

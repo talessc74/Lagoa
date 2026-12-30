@@ -20,10 +20,12 @@ struct NextGamesStrip: View {
                 games(room)
                 let iconOnly = isNarrow && !room.queue.isEmpty
                 button("Somar jogo", icon: "plus", iconOnly: iconOnly, action: onAdd)
-                button("Votação", icon: "hand.raised.fill", iconOnly: iconOnly) { match.ask(.openVote) }
-                    // Fechou a partida e os outros ainda jogam: a votação espera.
-                    .disabled(match.canRejoin)
-                    .opacity(match.canRejoin ? 0.45 : 1)
+                if room.allowsVote(byHost: match.isHost) {
+                    button("Votação", icon: "hand.raised.fill", iconOnly: iconOnly) { match.ask(.openVote) }
+                        // Fechou a partida e os outros ainda jogam: a votação espera.
+                        .disabled(match.canRejoin)
+                        .opacity(match.canRejoin ? 0.45 : 1)
+                }
             }
             .frame(minHeight: 44)
         }

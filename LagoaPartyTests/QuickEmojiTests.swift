@@ -21,6 +21,8 @@ private final class RecordingNearby: NearbyTransport {
     func pauseHosting() {}
     func resumeHosting() {}
     func resetConnection() {}
+    func takeOverHosting(name: String) {}
+    func stopAfterSending() { stop() }
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}

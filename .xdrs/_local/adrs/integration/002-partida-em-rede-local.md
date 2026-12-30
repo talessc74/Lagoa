@@ -27,7 +27,7 @@ Tempo, pontos, folhas, sorteios e capturas devem ser decididos só no anfitrião
 
 #### 02-clients-must-talk-only-to-the-host
 
-O cliente deve trocar pacotes só com o anfitrião, que retransmite o chat com o remetente conferido. Todo pacote novo deve ser classificado em `NetworkPacket.isAccepted`, que recusa os que vêm do lado errado.
+O cliente deve trocar pacotes só com o anfitrião, que retransmite o chat com o remetente conferido. Todo pacote novo deve ser classificado em `NetworkPacket.isAccepted`, que recusa os que vêm do lado errado. A única exceção é a apresentação do novo anfitrião, na regra 20.
 
 #### 03-secrets-must-stay-on-the-host
 
@@ -98,6 +98,10 @@ A tela não deve apagar sozinha enquanto o aparelho está na sala, entrando ou e
 #### 19-idle-connection-must-be-kept-alive
 
 Cada aparelho conectado na rede local deve mandar uma batida (`KeepAlive`) por segundo, sem garantia de entrega. Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada. O convidado deve esperar alguns segundos depois de entrar antes de parar a procura da regra 13.
+
+#### 20-room-must-pass-to-the-next-player-when-the-host-leaves
+
+O anfitrião que sai de propósito deve avisar quem assume: o próximo jogador da lista. Quem assume deve manter a mesma sessão, o jogo escolhido, a lista de próximos e a conversa, e voltar a anunciar a sala. Os outros devem aceitar como novo anfitrião só quem o antigo indicou. Partida ou votação aberta acaba na troca. Se ninguém se apresentar em 5 segundos, a sala deve fechar como numa queda. Queda sem aviso não passa a sala: vale a espera da regra 12. Vale só para a rede local.
 
 ## References
 

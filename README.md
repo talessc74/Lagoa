@@ -83,7 +83,10 @@ aparece para todos, e quem começa a partida é o anfitrião.
 **Próximos** é a lista de jogos da sala. Aparece na sala e embaixo do pódio, e qualquer jogador
 soma ou tira jogos. Acabou uma partida, o primeiro da lista começa sozinho em 10 segundos.
 **Votação** abre uma tela para todos por 20 segundos: o mais votado vira o próximo, e empate é
-sorteado. As regras ficam no `MatchController`, em "Sala: jogo escolhido, próximos e votação".
+sorteado. Com jogos na lista, só o anfitrião abre votação; com a lista vazia, qualquer um. As regras ficam no `MatchController`, em "Sala: jogo escolhido, próximos e votação".
+
+Quando o anfitrião toca em **Sair da sala**, o próximo jogador da lista assume, com o jogo
+escolhido, a lista e a conversa. Se a conexão dele só caiu, a sala espera por ele, como antes.
 
 Para pôr um jogo novo:
 

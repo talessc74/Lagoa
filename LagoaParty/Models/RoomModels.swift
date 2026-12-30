@@ -12,6 +12,9 @@ struct RoomState: Codable, Equatable {
     var vote: RoomVote?
     /// Fim de partida: segundos até o próximo da lista começar sozinho.
     var secondsToNext: Int?
+
+    /// Com jogos na lista, só o anfitrião abre votação: ninguém corta a sequência sem querer.
+    func allowsVote(byHost: Bool) -> Bool { byHost || queue.isEmpty }
 }
 
 /// Votação aberta. Cada jogador tem um voto e pode mudar até o fim.

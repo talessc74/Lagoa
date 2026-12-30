@@ -15,6 +15,8 @@ private final class ShakyNearby: NearbyTransport {
     func resetConnection() { calls.append("reset") }
     func pauseHosting() {}
     func resumeHosting() {}
+    func takeOverHosting(name: String) {}
+    func stopAfterSending() { stop() }
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}

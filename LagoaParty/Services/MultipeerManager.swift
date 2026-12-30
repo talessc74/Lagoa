@@ -102,6 +102,8 @@ final class MultipeerManager {
     @ObservationIgnored var onRosterChanged: (() -> Void)?
     /// A sala acabou para este aparelho (saiu, ou o host sumiu).
     @ObservationIgnored var onRoomClosed: (() -> Void)?
+    /// A sala continua, com outro anfitrião (que pode ser este aparelho).
+    @ObservationIgnored var onHostChanged: (() -> Void)?
 
     /// Host: id de jogador de cada cliente, vindo do `hello`.
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
@@ -138,6 +140,13 @@ final class MultipeerManager {
     @ObservationIgnored private var heldSeats: [HeldSeat] = []
     /// Quanto tempo o lugar espera. Dá para a sala reaparecer e o convite ser aceito.
     @ObservationIgnored var seatHold: Duration = .seconds(30)
+    /// Convidado: quem o anfitrião, ao sair, disse que assume a sala.
+    @ObservationIgnored private var heirId: String?
+    /// Convidado: alguém se apresentou como novo anfitrião antes de o aviso do antigo chegar.
+    @ObservationIgnored private var earlyTakeover: (peer: Peer, playerId: String)?
+    @ObservationIgnored private var takeoverTask: Task<Void, Never>?
+    /// Quanto tempo o convidado espera o novo anfitrião se apresentar.
+    @ObservationIgnored var takeoverWait: Duration = .seconds(5)
     /// Escolhas da área dos responsáveis.
     @ObservationIgnored var familySettings: () -> FamilySettings = { .load() }
 
@@ -275,7 +284,12 @@ final class MultipeerManager {
 
     private func leave(keepingTransport: Bool) {
         let wasInRoom = role != .idle
-        if !(keepingTransport && isOnline) { transport?.stop() }
+        if handOverRoom() {
+            nearby.stopAfterSending()
+        } else if !(keepingTransport && isOnline) {
+            transport?.stop()
+        }
+        forgetHandover()
         isOnline = false
         hostPeer = nil
         role = .idle
@@ -539,7 +553,7 @@ final class MultipeerManager {
             stopJoining()
             if !isOnline { nearby.pauseBrowsing() }
             roster = [localPlayer]
-            send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory, readsCompact: true), to: [peer])
+            introduceMyself(to: peer)
         }
         if role == .host {
             peerReturned()
@@ -561,18 +575,9 @@ final class MultipeerManager {
                 joinFailed()
                 return
             }
-            hostPeer = nil
-            status = .failed(dropped)
-            roster = []
-            clearTyping()
-            // Voltar pela conexão que caiu costuma falhar; a próxima entrada usa uma nova.
-            nearby.resetConnection()
-            connectedPeers = []
-            waitForHost(Room(peer: peer, hostName: discoveredRooms.first { $0.peer == peer }?.hostName ?? peer.name))
-            // A lista de salas é refeita: a que caiu só volta se aparecer de novo.
-            discoveredRooms = []
-            nearby.resumeBrowsing()
-            onRoomClosed?()
+            // Ele avisou que ia sair: outro jogador já vai se apresentar.
+            guard heirId == nil else { return }
+            hostLost(peer, reason: dropped)
         } else if role == .host, wasConnected {
             let player = peerPlayers.removeValue(forKey: peer)
             if let player { setTyping(false, player.id) }
@@ -587,6 +592,21 @@ final class MultipeerManager {
             rebuildHostRoster()
             announce("\(peer.name) saiu da sala")
         }
+    }
+
+    private func hostLost(_ peer: Peer, reason: String) {
+        hostPeer = nil
+        status = .failed(reason)
+        roster = []
+        clearTyping()
+        // Voltar pela conexão que caiu costuma falhar; a próxima entrada usa uma nova.
+        nearby.resetConnection()
+        connectedPeers = []
+        waitForHost(Room(peer: peer, hostName: discoveredRooms.first { $0.peer == peer }?.hostName ?? peer.name))
+        // A lista de salas é refeita: a que caiu só volta se aparecer de novo.
+        discoveredRooms = []
+        nearby.resumeBrowsing()
+        onRoomClosed?()
     }
 
     /// Mensagem de sistema criada pelo host e repassada a todos.
@@ -637,6 +657,10 @@ final class MultipeerManager {
         case .hello(let playerId, let colorHex, let accessory, let readsCompact):
             if localIsHost, readsCompact == true { compactPeers.insert(peer) }
             registerPlayer(peer: peer, playerId: playerId, colorHex: colorHex, accessory: accessory)
+        case .roomHandover(let heirId):
+            hostIsLeaving(peer, heirId: heirId)
+        case .roomTakeover(let playerId):
+            newHostArrived(peer, playerId: playerId)
         case .stateUpdate(let snapshot):
             updateRoster(from: snapshot)
             onGamePacket?(packet, peer)
@@ -904,6 +928,95 @@ final class MultipeerManager {
         guard role == .host, !isOnline, shouldAdvertise != isAdvertising else { return }
         isAdvertising = shouldAdvertise
         if shouldAdvertise { nearby.resumeHosting() } else { nearby.pauseHosting() }
+    }
+
+    // MARK: Troca de anfitrião
+
+    /// Host que está saindo: passa a sala para o próximo da lista. A sessão do Multipeer
+    /// liga todos a todos, então ela continua de pé sem este aparelho.
+    private func handOverRoom() -> Bool {
+        guard role == .host, !isOnline,
+              let heir = connectedPeers.lazy.compactMap({ self.peerPlayers[$0] }).first else { return false }
+        return send(.roomHandover(heirId: heir.id), to: connectedPeers)
+    }
+
+    /// Convidado: o anfitrião avisou que está saindo.
+    private func hostIsLeaving(_ host: Peer, heirId: String) {
+        guard !isOnline else { return }
+        if heirId == localPlayerId {
+            takeOverRoom(from: host)
+            return
+        }
+        self.heirId = heirId
+        if let early = earlyTakeover, early.playerId == heirId {
+            follow(early.peer)
+            return
+        }
+        takeoverTask?.cancel()
+        takeoverTask = Task { [weak self, takeoverWait] in
+            try? await Task.sleep(for: takeoverWait)
+            guard !Task.isCancelled, let self else { return }
+            self.forgetHandover()
+            // Ninguém assumiu (app antigo ou sinal perdido): vale o caminho de sala fechada.
+            guard self.role == .client, !self.connectedPeers.contains(host) else { return }
+            self.hostLost(host, reason: "A sala foi fechada ou a conexão caiu.")
+        }
+    }
+
+    private func takeOverRoom(from oldHost: Peer) {
+        forgetHandover()
+        connectedPeers.removeAll { $0 == oldHost }
+        hostPeer = nil
+        role = .host
+        status = .hosting
+        isMatchRunning = false
+        isAdvertising = true
+        // Para confirmar reenvios e levar o "visto" das mensagens de antes da troca.
+        authors = Dictionary(messages.compactMap { message in message.senderId.map { (message.id, $0) } }) { first, _ in first }
+        clearTyping()
+        nearby.takeOverHosting(name: localName)
+        send(.roomTakeover(playerId: localPlayerId))
+        onHostChanged?()
+        rebuildHostRoster()
+        noteNewHost(from: oldHost, to: localName)
+    }
+
+    private func newHostArrived(_ peer: Peer, playerId: String) {
+        guard playerId == heirId else {
+            earlyTakeover = (peer, playerId)
+            return
+        }
+        follow(peer)
+    }
+
+    private func follow(_ newHost: Peer) {
+        forgetHandover()
+        if let hostPeer {
+            connectedPeers.removeAll { $0 == hostPeer }
+            noteNewHost(from: hostPeer, to: newHost.name)
+        }
+        hostPeer = newHost
+        status = .connected(hostName: newHost.name)
+        clearTyping()
+        onHostChanged?()
+        introduceMyself(to: newHost)
+    }
+
+    /// Cada aparelho escreve o aviso por conta própria: o do novo anfitrião poderia chegar
+    /// antes de o antigo dizer quem assume, e seria recusado.
+    private func noteNewHost(from oldHost: Peer, to name: String) {
+        messages.append(.system("\(oldHost.name) saiu. Agora a sala é de \(name)."))
+    }
+
+    private func introduceMyself(to host: Peer) {
+        send(.hello(playerId: localPlayerId, colorHex: localColorHex, accessory: localAccessory, readsCompact: true), to: [host])
+    }
+
+    private func forgetHandover() {
+        takeoverTask?.cancel()
+        takeoverTask = nil
+        heirId = nil
+        earlyTakeover = nil
     }
 
     // MARK: Voltar para a sala

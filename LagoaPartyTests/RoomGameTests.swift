@@ -17,6 +17,8 @@ private final class LinkedNearby: NearbyTransport {
     func pauseHosting() {}
     func resumeHosting() {}
     func resetConnection() {}
+    func takeOverHosting(name: String) {}
+    func stopAfterSending() { stop() }
     func pauseBrowsing() {}
     func resumeBrowsing() {}
     func stop() {}
@@ -213,7 +215,7 @@ struct RoomGameTests {
     @Test func votacaoAcabaQuandoTodosVotamEVemPrimeiroNaLista() throws {
         host.match.ask(.enqueue(.tag))
         try playToTheEnd()
-        guest.match.ask(.openVote)
+        host.match.ask(.openVote)
         #expect(host.match.room?.vote != nil && guest.match.room?.vote != nil)
         // Com a votação aberta, o próximo não começa.
         host.match.advanceRoom(by: MatchController.nextGameDelay + 1)
@@ -264,5 +266,143 @@ struct RoomGameTests {
         host.match.startMatch(settings: MatchSettings(mode: .memory))
         guest.match.ask(.openVote)
         #expect(host.match.room?.vote == nil)
+    }
+
+    @Test func comJogosNaListaSoOAnfitriaoAbreVotacao() throws {
+        guest.match.ask(.enqueue(.race))
+        guest.match.ask(.openVote)
+        #expect(host.match.room?.vote == nil)
+        // No pódio também não: a contagem do próximo segue.
+        try playToTheEnd()
+        host.match.advanceRoom(by: 1)
+        guest.match.ask(.openVote)
+        #expect(host.match.room?.vote == nil && host.match.room?.secondsToNext != nil)
+        // Sugerir jogo continua valendo para todos, e votar também.
+        guest.match.ask(.enqueue(.quiz))
+        #expect(host.match.room?.queue == [.race, .quiz])
+        host.match.ask(.openVote)
+        guest.match.ask(.vote(.tag))
+        #expect(host.match.room?.vote?.votes == [guest.match.localPlayerId: .tag])
+    }
+
+    @Test func listaVaziaDeixaQualquerUmAbrirVotacao() {
+        #expect(guest.match.room?.allowsVote(byHost: guest.match.isHost) == true)
+        guest.match.ask(.enqueue(.race))
+        #expect(guest.match.room?.allowsVote(byHost: guest.match.isHost) == false)
+        #expect(host.match.room?.allowsVote(byHost: host.match.isHost) == true)
+        host.match.ask(.dequeue(.race))
+        guest.match.ask(.openVote)
+        #expect(host.match.room?.vote != nil)
+    }
+
+    // MARK: O anfitrião sai
+
+    /// Põe mais um na sala, com os convidados ligados entre si como na sessão do Multipeer.
+    private func enterThird() -> Device {
+        let third = Device("Caio")
+        enter(third)
+        guest.link.others.append(third.link)
+        third.link.others.append(guest.link)
+        guest.link.onEvent?(.connected(third.link.peer))
+        third.link.onEvent?(.connected(guest.link.peer))
+        return third
+    }
+
+    private func hostLeaves(_ others: [Device]) {
+        host.room.leave()
+        for device in others {
+            device.link.others.removeAll { $0 === host.link }
+            device.link.onEvent?(.disconnected(host.link.peer))
+        }
+    }
+
+    @Test func anfitriaoSaiEOProximoAssumeASala() throws {
+        let third = enterThird()
+        host.match.ask(.choose(.memory))
+        guest.match.ask(.enqueue(.race))
+        third.match.ask(.enqueue(.quiz))
+        hostLeaves([guest, third])
+
+        #expect(host.room.role == .idle && host.match.room == nil)
+        #expect(guest.match.isHost && !third.match.isHost)
+        #expect(guest.room.isInRoom && third.room.isInRoom)
+        #expect(third.room.status == .connected(hostName: "Beto"))
+        let ids = [guest.match.localPlayerId, third.match.localPlayerId]
+        #expect(guest.room.roster.map(\.id) == ids && third.room.roster.map(\.id) == ids)
+        // Jogo escolhido, lista e conversa continuam.
+        let kept = RoomState(game: .memory, queue: [.race, .quiz])
+        #expect(guest.match.room == kept && third.match.room == kept)
+        #expect(third.room.messages.last?.text == "Ana saiu. Agora a sala é de Beto.")
+        // A tela pede para abrir a sala nova: não pode apagar a lista.
+        guest.match.openRoom(with: .versus)
+        #expect(guest.match.room == kept)
+
+        // Agora quem abre a votação é o Beto, e a partida funciona com ele no comando.
+        third.match.ask(.openVote)
+        #expect(guest.match.room?.vote == nil)
+        guest.match.ask(.openVote)
+        #expect(third.match.room?.vote != nil)
+        guest.match.startMatch(settings: MatchSettings(mode: .memory))
+        #expect(guest.match.memory != nil && third.match.memory != nil)
+    }
+
+    @Test func anfitriaoSaiNoPodioDepoisDeVariasPartidas() throws {
+        let third = enterThird()
+        try playToTheEnd()
+        try playToTheEnd()
+        host.match.ask(.openVote)
+        hostLeaves([guest, third])
+        #expect(!guest.match.isArenaOpen && !third.match.isArenaOpen)
+        #expect(guest.match.room?.vote == nil && third.match.room?.vote == nil)
+        // As fotos do novo anfitrião começam do zero e não podem parecer velhas.
+        guest.match.startMatch(settings: MatchSettings(mode: .race))
+        #expect(third.match.race != nil)
+    }
+
+    @Test func soSobrouUmEleFicaComASala() {
+        guest.match.ask(.enqueue(.race))
+        hostLeaves([guest])
+        #expect(guest.match.isHost && guest.room.isInRoom)
+        #expect(guest.match.room?.queue == [.race])
+    }
+
+    @Test func novoAnfitriaoPodeSeApresentarAntesDoAviso() throws {
+        let third = enterThird()
+        let takeover = NetworkPacket.roomTakeover(playerId: guest.match.localPlayerId)
+        third.link.onEvent?(.received(try takeover.encoded(), from: guest.link.peer))
+        // Sem o aviso do anfitrião, ninguém toma a sala.
+        #expect(third.room.status == .connected(hostName: "Ana"))
+        let handover = NetworkPacket.roomHandover(heirId: guest.match.localPlayerId)
+        third.link.onEvent?(.received(try handover.encoded(), from: host.link.peer))
+        #expect(third.room.status == .connected(hostName: "Beto"))
+    }
+
+    @Test func outroConvidadoNaoTomaASala() throws {
+        let third = enterThird()
+        third.room.takeoverWait = .seconds(60)
+        let handover = NetworkPacket.roomHandover(heirId: "outra-pessoa")
+        third.link.onEvent?(.received(try handover.encoded(), from: host.link.peer))
+        let takeover = NetworkPacket.roomTakeover(playerId: guest.match.localPlayerId)
+        third.link.onEvent?(.received(try takeover.encoded(), from: guest.link.peer))
+        #expect(third.room.status == .connected(hostName: "Ana"))
+        // Convidado também não anuncia herdeiro.
+        third.link.onEvent?(.received(try NetworkPacket.roomHandover(heirId: third.match.localPlayerId).encoded(), from: guest.link.peer))
+        #expect(!third.match.isHost)
+    }
+
+    @Test func seNinguemAssumeASalaFecha() async throws {
+        guest.room.takeoverWait = .milliseconds(20)
+        let handover = NetworkPacket.roomHandover(heirId: "app-antigo")
+        guest.link.onEvent?(.received(try handover.encoded(), from: host.link.peer))
+        guest.link.onEvent?(.disconnected(host.link.peer))
+        #expect(guest.room.isInRoom)
+        let limit = ContinuousClock.now + .seconds(60)
+        while guest.room.isInRoom, ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!guest.room.isInRoom && guest.room.isWaitingForHost)
+    }
+
+    @Test func quedaSemAvisoContinuaEsperandoOAnfitriao() {
+        guest.link.onEvent?(.disconnected(host.link.peer))
+        #expect(!guest.match.isHost && guest.room.isWaitingForHost)
     }
 }
