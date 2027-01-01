@@ -44,7 +44,6 @@ struct ArenaSignal: View {
             if multipeer.signal == .weak {
                 showsWeak = true
             } else if showsWeak {
-                // Embaixo, longe dos nomes e dos contadores do alto.
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled { showsWeak = false }
             }
