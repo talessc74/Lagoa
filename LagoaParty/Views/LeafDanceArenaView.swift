@@ -29,7 +29,7 @@ struct LeafDanceArenaView: View {
             // No topo: se a coluna ao lado passar da altura (teclado aberto), o campo do chat não desce junto.
             HStack(alignment: .top, spacing: 0) {
                 board.padding(isCompact ? 8 : 12)
-                if multipeer.isInRoom {
+                if multipeer.showsRoom {
                     if isCompact {
                         ChatDockView(isPanelOpen: $isChatPanelOpen).padding(.vertical, 8)
                     } else {
@@ -41,7 +41,7 @@ struct LeafDanceArenaView: View {
             // a conversa fica inteira acima do teclado.
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .overlay(alignment: .trailing) {
-                if isChatPanelOpen, isCompact, multipeer.isInRoom { chatPanel(width: min(320, geo.size.width * 0.44)) }
+                if isChatPanelOpen, isCompact, multipeer.showsRoom { chatPanel(width: min(320, geo.size.width * 0.44)) }
             }
             .animation(.spring(duration: 0.3), value: isChatPanelOpen)
         }

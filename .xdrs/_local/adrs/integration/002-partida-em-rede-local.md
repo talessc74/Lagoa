@@ -73,7 +73,7 @@ O iOS corta a rede local quando o app sai da tela. Quem volta deve entrar sozinh
 
 #### 13-room-must-not-be-announced-during-a-match
 
-O anfitrião deve parar de anunciar a sala enquanto houver uma partida aberta e voltar a anunciar quando ela fechar. Se alguém cair no meio, o anúncio deve voltar por tempo limitado, para cumprir a regra 12. O convidado deve parar de procurar salas assim que entra. A Apple avisa que essa descoberta disputa o rádio com o Wi-Fi da casa. Quem chega no meio de uma partida só encontra a sala depois dela.
+O anfitrião deve parar de anunciar a sala enquanto houver uma partida aberta e voltar a anunciar quando ela fechar. Se alguém cair no meio, ou ficar calado como na regra 22, o anúncio deve voltar por tempo limitado, para cumprir a regra 12. O convidado deve parar de procurar salas assim que entra. A Apple avisa que essa descoberta disputa o rádio com o Wi-Fi da casa. Quem chega no meio de uma partida só encontra a sala depois dela.
 
 #### 14-continuous-photos-must-fit-in-one-wifi-packet
 
@@ -89,7 +89,7 @@ Quando um convidado perde o sinal no meio de uma partida, o anfitrião deve guar
 
 #### 17-guest-must-retry-with-a-new-connection
 
-A entrada na sala deve ter prazo e ser repetida até 3 vezes, cada uma com uma `MCSession` nova, antes de mostrar erro. Sem rede em comum, o Multipeer pode recusar o primeiro convite ou ficar preso em "conectando" sem avisar.
+A entrada na sala deve ter prazo e ser repetida até 3 vezes, cada uma com uma `MCSession` nova, antes de mostrar erro. Quem está voltando depois de uma queda deve usar um prazo menor, porque o lugar dele expira. Sem rede em comum, o Multipeer pode recusar o primeiro convite ou ficar preso em "conectando" sem avisar.
 
 #### 18-screen-must-stay-on-in-the-room
 
@@ -97,11 +97,23 @@ A tela não deve apagar sozinha enquanto o aparelho está na sala, entrando ou e
 
 #### 19-idle-connection-must-be-kept-alive
 
-Cada aparelho conectado na rede local deve mandar uma batida (`KeepAlive`) por segundo, sem garantia de entrega. Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada. O convidado deve esperar alguns segundos depois de entrar antes de parar a procura da regra 13.
+Cada aparelho conectado na rede local deve mandar uma batida (`KeepAlive`) por segundo, sem garantia de entrega, e responder na hora às que recebe. A resposta mede a ida e volta. Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada. O convidado deve esperar alguns segundos depois de entrar antes de parar a procura da regra 13.
 
 #### 20-room-must-pass-to-the-next-player-when-the-host-leaves
 
 O anfitrião que sai de propósito deve avisar quem assume: o próximo jogador da lista. Quem assume deve manter a mesma sessão, o jogo escolhido, a lista de próximos e a conversa, e voltar a anunciar a sala. Os outros devem aceitar como novo anfitrião só quem o antigo indicou. Partida ou votação aberta acaba na troca. Se ninguém se apresentar em 5 segundos, a sala deve fechar como numa queda. Queda sem aviso não passa a sala: vale a espera da regra 12. Vale só para a rede local.
+
+#### 21-guest-game-must-stay-open-after-a-signal-drop
+
+Quando o convidado perde o sinal com um jogo aberto, o jogo deve continuar na tela, parado e sem aceitar toques, por até 40 segundos (`MultipeerManager.matchHold`), com um aviso e a opção de sair. Se a conexão voltar, a primeira foto do anfitrião acerta o jogo. Passado o prazo, o jogo fecha e vale a espera da regra 12. Não vale quando o anfitrião avisou que ia sair (regra 20).
+
+#### 22-silence-must-be-treated-as-a-drop
+
+O Multipeer pode demorar a avisar que a conexão caiu. Com 4 batidas seguidas sem ouvir um convidado, o anfitrião deve anunciar a sala, sem tirar ninguém. Com 8 batidas sem ouvir o anfitrião, o convidado deve largar a conexão e voltar por uma nova. Só conta o silêncio de aparelho que já respondeu a uma batida, para não derrubar versões anteriores do app.
+
+#### 23-connection-diary-must-stay-on-the-device
+
+O app deve anotar no aparelho entradas, quedas, voltas e sinal fraco (`ConnectionDiary`), com limite de linhas e sem nomes, mensagens ou endereços. O diário só deve sair do aparelho quando um adulto o compartilha, na área dos responsáveis.
 
 ## References
 
@@ -115,4 +127,5 @@ O anfitrião que sai de propósito deve avisar quem assume: o próximo jogador d
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/691072) - conexão direta parada cai; batida por segundo evita
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/811978) - conexão presa em "conectando" fora de uma rede Wi-Fi
 - [Apple Developer Forums](https://developer.apple.com/forums/thread/803339) - convite que falha e passa ao repetir
+- [TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework) - Multipeer descontinuado no Xcode 27; caminho para o Network framework
 - [_local-adr-policy-003 - Jogo pela internet](003-jogo-pela-internet.md)

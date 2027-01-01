@@ -17,6 +17,8 @@ enum TransportEvent {
     case connected(Peer)
     case disconnected(Peer)
     case received(Data, from: Peer)
+    /// Rede local: uma vez por segundo, como está a conexão com este aparelho.
+    case pulse(Peer, LinkPulse)
     case failed(String)
     /// O jogador fechou a tela de convite sem jogar.
     case cancelled
@@ -65,12 +67,4 @@ protocol OnlineTransport: RoomTransport {
     func prepare()
     /// Abre a tela de convite, ou entra pelo convite que acabou de ser aceito.
     func openRoom()
-}
-
-/// Sem um Wi-Fi em comum, o iOS derruba a conexão direta que fica parada, e há jogos em
-/// que ninguém manda nada por muitos segundos. Uma batida pequena mantém a conexão viva.
-enum KeepAlive {
-    static let interval: Duration = .seconds(1)
-    /// Não é um pacote do jogo: versões anteriores do app não conseguem ler e ignoram.
-    static let beat = Data([0])
 }

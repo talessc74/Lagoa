@@ -34,7 +34,7 @@ struct TagArenaView: View {
                 }
                 .padding(isCompact ? 6 : 12)
                 .frame(maxWidth: .infinity)
-                if multipeer.isInRoom {
+                if multipeer.showsRoom {
                     if isCompact {
                         ChatDockView(isPanelOpen: $isChatPanelOpen)
                             .padding(.vertical, 6)
@@ -48,7 +48,7 @@ struct TagArenaView: View {
             // a conversa fica inteira acima do teclado.
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .overlay(alignment: .trailing) {
-                if isChatPanelOpen, isCompact, multipeer.isInRoom {
+                if isChatPanelOpen, isCompact, multipeer.showsRoom {
                     ChatSidebarView(onClose: { isChatPanelOpen = false })
                         .frame(width: min(320, geo.size.width * 0.44))
                         .frame(maxHeight: .infinity)

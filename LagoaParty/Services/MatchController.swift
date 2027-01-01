@@ -86,6 +86,8 @@ final class MatchController {
         multipeer.onRosterChanged = { [weak self] in self?.rosterChanged() }
         multipeer.onRoomClosed = { [weak self] in self?.reset() }
         multipeer.onHostChanged = { [weak self] in self?.hostChanged() }
+        multipeer.isPlaying = { [weak self] in self?.isArenaOpen == true }
+        multipeer.onMatchResumed = { [weak self] in self?.resumed() }
     }
 
     var localPlayerId: String { multipeer.localPlayerId }
@@ -981,6 +983,14 @@ final class MatchController {
         reset()
         room = kept
         if isHost, room != nil { startRoomClock() }
+    }
+
+    /// Cliente: a conexão caiu e voltou com o jogo aberto. Ele continua na tela, e a próxima
+    /// foto acerta tudo. Se o anfitrião reabriu o app, a contagem dele recomeçou.
+    private func resumed() {
+        lastAppliedSequence = -1
+        dismissedMatchId = nil
+        quiz?.connectionReturned()
     }
 
     private func reset() {
