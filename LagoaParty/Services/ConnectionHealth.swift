@@ -86,17 +86,18 @@ final class ConnectionDiary {
     static let maxLines = 120
     private static let key = "connection.diary"
 
-    private let defaults: UserDefaults
+    private let defaults: UserDefaults?
+    private(set) var lines: [String]
     private let isOnWifi: @MainActor () -> Bool?
 
-    init(defaults: UserDefaults = .standard, isOnWifi: (@MainActor () -> Bool?)? = nil) {
+    /// Sem `defaults`, as anotações somem com o app: os testes não mexem no diário de verdade.
+    init(defaults: UserDefaults? = nil, isOnWifi: (@MainActor () -> Bool?)? = nil) {
         self.defaults = defaults
+        lines = defaults?.stringArray(forKey: Self.key) ?? []
         // Pergunta já ao sistema, para a primeira anotação ter a resposta.
         if isOnWifi == nil { _ = WifiWatch.shared }
         self.isOnWifi = isOnWifi ?? { WifiWatch.shared.isOnWifi }
     }
-
-    var lines: [String] { defaults.stringArray(forKey: Self.key) ?? [] }
 
     func note(_ text: String, now: Date = Date()) {
         let wifi = switch isOnWifi() {
@@ -105,7 +106,8 @@ final class ConnectionDiary {
         case nil: ""
         }
         let line = "\(Self.clock.string(from: now)) \(text)\(wifi)"
-        defaults.set(Array((lines + [line]).suffix(Self.maxLines)), forKey: Self.key)
+        lines = Array((lines + [line]).suffix(Self.maxLines))
+        defaults?.set(lines, forKey: Self.key)
     }
 
     /// Texto pronto para mandar a quem cuida do app.

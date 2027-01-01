@@ -413,6 +413,11 @@ struct HeldMatchTests {
         #expect(!text.contains("Ana") && !text.contains("Bento"))
     }
 
+    @Test func diarioContinuaDepoisDeFecharOApp() {
+        guest.diary.note("antes")
+        #expect(ConnectionDiary(defaults: defaults).lines == guest.diary.lines)
+    }
+
     @Test func diarioNaoCresceSemFim() {
         for number in 0..<(ConnectionDiary.maxLines + 30) { guest.diary.note("linha \(number)") }
         #expect(guest.diary.lines.count == ConnectionDiary.maxLines)

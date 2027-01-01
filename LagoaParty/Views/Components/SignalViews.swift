@@ -20,28 +20,31 @@ struct ArenaSignal: View {
     @State private var showsWeak = false
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack(alignment: .bottom) {
             if multipeer.isHoldingMatch {
                 returning
             } else if showsWeak {
-                Label("Sinal fraco. Cheguem mais perto!", systemImage: "wifi.exclamationmark")
-                    .font(AppFont.body(15, weight: 800))
+                // Embaixo, longe dos nomes e dos contadores do alto.
+                Label("Sinal fraco", systemImage: "wifi.exclamationmark")
+                    .font(AppFont.body(13, weight: 800))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
                     .background(Palette.actionDark, in: Capsule())
-                    .padding(.top, 6)
+                    .padding(.bottom, 4)
+                    .accessibilityHint("Cheguem mais perto um do outro.")
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(.easeOut(duration: 0.25), value: showsWeak)
         .animation(.easeOut(duration: 0.25), value: multipeer.isHoldingMatch)
         .task(id: multipeer.signal) {
             if multipeer.signal == .weak {
                 showsWeak = true
             } else if showsWeak {
+                // Embaixo, longe dos nomes e dos contadores do alto.
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled { showsWeak = false }
             }
