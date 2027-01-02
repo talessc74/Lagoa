@@ -254,8 +254,8 @@ extension GameMode {
                     GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda se você demorar em cima dela."),
                     GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola! Pise nela para subir o barranco."),
                     GameRule(icon: .snail, title: "Caracol", detail: "De lado, ele empurra. Caia em cima da casca para quicar!"),
-                    GameRule(icon: .firefly, title: "Vaga-lumes", detail: "Junte os \(TrailMaker.fireflyCount) da trilha. Não precisa de todos para chegar."),
-                    GameRule(icon: .symbol("flag.checkered"), title: "Chegada", detail: "Encoste na flor gigante no fim. Da próxima vez, o caminho é outro!"),
+                    GameRule(icon: .firefly, title: "Vaga-lumes", detail: "Há \(TrailMaker.fireflyCount) até cada flor gigante. Não precisa de todos para passar."),
+                    GameRule(icon: .symbol("flag.checkered"), title: "Flor gigante", detail: "Passou por ela, a trilha continua, um pouco mais difícil. Para parar, toque na pausa."),
                 ]
             )
         case .tag:

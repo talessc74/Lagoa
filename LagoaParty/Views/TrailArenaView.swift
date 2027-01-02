@@ -36,6 +36,8 @@ struct TrailArenaView: View {
                             .padding(.leading, insets.leading + 16)
                             .padding(.trailing, insets.trailing + 76)
                             .padding(.top, compact ? 12 : 24)
+                        flowerBanner(compact: compact)
+                            .padding(.top, compact ? 70 : 100)
                     }
                     .onChange(of: timeline.date) { _, date in frame(at: date, size: size) }
                 }
@@ -105,7 +107,7 @@ struct TrailArenaView: View {
     // MARK: Placar
 
     private func hud(compact: Bool) -> some View {
-        let caught = engine.run.caught.count
+        let caught = engine.run.fireflyCount
         return HStack(spacing: 16) {
             HStack(spacing: 8) {
                 FireflyView().frame(width: 30, height: 30)
@@ -141,7 +143,7 @@ struct TrailArenaView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Pausar ou sair")
+        .accessibilityLabel("Pausar ou terminar")
     }
 
     @ViewBuilder
@@ -153,6 +155,21 @@ struct TrailArenaView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, compact ? 6 : 10)
                 .background(Palette.stagePill.opacity(0.92), in: Capsule())
+        }
+    }
+
+    /// Passou por uma flor: a trilha segue, e este aviso some sozinho.
+    @ViewBuilder
+    private func flowerBanner(compact: Bool) -> some View {
+        let run = engine.run
+        if let last = run.lastFlowerAt, run.clock - last < 2.6 {
+            Text("\(run.flowers)ª flor! A trilha continua.")
+                .font(AppFont.displayFixed(compact ? 22 : 30))
+                .foregroundStyle(Palette.cream)
+                .padding(.horizontal, 20)
+                .padding(.vertical, compact ? 4 : 8)
+                .background(Palette.stagePill.opacity(0.92), in: Capsule())
+                .allowsHitTesting(false)
         }
     }
 
@@ -169,7 +186,7 @@ struct TrailArenaView: View {
             HStack(spacing: 12) {
                 Button("Recomeçar", action: restart)
                     .buttonStyle(ToyButtonStyle(kind: .secondary))
-                Button("Sair", action: onExit)
+                Button("Terminar") { engine.finish() }
                     .buttonStyle(ToyButtonStyle(kind: .secondary))
             }
         }
@@ -178,14 +195,14 @@ struct TrailArenaView: View {
     private var resultsCard: some View {
         let run = engine.run
         return card {
-            Text("Você chegou à flor!")
+            Text(Self.resultTitle(flowers: run.flowers))
                 .font(AppFont.display(32, relativeTo: .largeTitle))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
             FrogView(look: engine.player.look).frame(height: 64)
             HStack(spacing: 10) {
-                result("\(run.caught.count) de \(run.level.fireflies.count)", "vaga-lumes")
+                result("\(run.fireflyCount)", run.fireflyCount == 1 ? "vaga-lume" : "vaga-lumes")
                 result(Self.timeText(run.finishedAt ?? run.clock), "de trilha")
                 result("\(run.falls)", run.falls == 1 ? "tombo" : "tombos")
             }
@@ -221,6 +238,14 @@ struct TrailArenaView: View {
         }
     }
 
+    static func resultTitle(flowers: Int) -> String {
+        switch flowers {
+        case 0: "Boa caminhada!"
+        case 1: "Você chegou a 1 flor!"
+        default: "Você chegou a \(flowers) flores!"
+        }
+    }
+
     /// "42 s", "1 min 05 s".
     static func timeText(_ time: TimeInterval) -> String {
         let seconds = Int(time.rounded())
@@ -253,7 +278,6 @@ struct TrailArenaView: View {
             sound.play(.wobble)
             Haptics.play(.splash)
         case .arrived:
-            sound.setAmbient(false)
             sound.play(.fanfare)
             Haptics.play(.win)
         }

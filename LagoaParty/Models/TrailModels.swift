@@ -70,13 +70,23 @@ struct TrailLevel {
     let lotuses: [Double]
     let fireflies: [TrailPoint]
     let start: Double
+    /// Próxima flor gigante. Infinito enquanto ela ainda não nasceu (ver `TrailMaker`).
     let goal: Double
+    /// Todas as flores gigantes que existem, a última que passou inclusive.
+    let flowers: [Double]
+    /// Até onde dá para voltar.
+    let leftEdge: Double
+    /// Fim de cada tela já criada até a flor, inclusive. Serve para contar o caminho andado.
+    let milestones: [Double]
+    /// Quantas marcas haverá quando a flor nascer.
+    let milestoneCount: Int
     /// Mais fundo que isto, o sapo caiu no vale.
     let bottom: Double
 
     init(
         grounds: [[TrailPoint]], waters: [Water], leaves: [Leaf], logs: [Log], snails: [Snail],
-        lotuses: [Double], fireflies: [TrailPoint], start: Double, goal: Double, bottom: Double
+        lotuses: [Double], fireflies: [TrailPoint], start: Double, goal: Double, bottom: Double,
+        milestones: [Double]? = nil, milestoneCount: Int = 1, flowers: [Double]? = nil, leftEdge: Double = 20
     ) {
         self.grounds = grounds
         self.waters = waters
@@ -87,6 +97,10 @@ struct TrailLevel {
         self.fireflies = fireflies
         self.start = start
         self.goal = goal
+        self.milestones = milestones ?? [goal]
+        self.milestoneCount = milestoneCount
+        self.flowers = flowers ?? [goal]
+        self.leftEdge = leftEdge
         self.bottom = bottom
         for index in logs.indices {
             self.logs[index].top = (groundY(at: logs[index].x + logs[index].width / 2) ?? 0) - logs[index].height
@@ -104,6 +118,15 @@ struct TrailLevel {
             }
         }
         return nil
+    }
+
+    /// Quanto do caminho fica para trás em `x`, de 0 a 1. Conta por telas, porque o
+    /// tamanho das que ainda não nasceram não existe.
+    func progress(at x: Double) -> Double {
+        let done = milestones.firstIndex { x < $0 } ?? milestones.count
+        guard done < milestones.count else { return min(1, Double(done) / Double(milestoneCount)) }
+        let from = done == 0 ? start : milestones[done - 1]
+        return (Double(done) + max(0, (x - from) / (milestones[done] - from))) / Double(milestoneCount)
     }
 
     static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
@@ -167,7 +190,7 @@ struct TrailRun {
 
     static let step = 1.0 / 120
 
-    let level: TrailLevel
+    private(set) var level: TrailLevel
     let rules: TrailRules
 
     private(set) var clock = 0.0
@@ -178,9 +201,15 @@ struct TrailRun {
     private(set) var facing = 1.0
     private(set) var isGrounded = true
     private(set) var rescue: Rescue?
+    /// Vaga-lumes pegos, pelo lugar na lista da fase.
     private(set) var caught: Set<Int> = []
+    /// Os que ficaram em trechos já esquecidos.
+    private var caughtBefore = 0
+    /// Flores gigantes alcançadas, e a hora da última.
+    private(set) var flowers = 0
+    private(set) var lastFlowerAt: Double?
     private(set) var falls = 0
-    /// Hora da chegada; `nil` enquanto corre.
+    /// Hora da chegada, na trilha que tem fim; `nil` enquanto corre.
     private(set) var finishedAt: Double?
     /// Acontecimentos desde a última leitura (`takeEvents`).
     private(set) var events: [TrailEvent] = []
@@ -195,6 +224,11 @@ struct TrailRun {
     private var jumpHeld = false
     /// Impulso de mola: soltar o botão não encurta.
     private var isSprung = false
+    /// Quem cria as próximas telas; `nil` quando a trilha veio pronta e acaba na flor.
+    private var maker: TrailMaker?
+
+    /// Distância à frente do sapo que precisa existir: mais do que a tela mais larga mostra.
+    static let lookAhead = 1_000.0
 
     init(level: TrailLevel = .first, difficulty: Difficulty, startingAt start: Double? = nil) {
         self.level = level
@@ -205,10 +239,47 @@ struct TrailRun {
         weight = level.leaves.map { _ in 0 }
     }
 
+    /// Partida que cria a trilha enquanto o sapo anda, a partir da semente.
+    init(seed: UInt16, difficulty: Difficulty) {
+        let maker = TrailMaker(seed: seed)
+        self.init(level: maker.level, difficulty: difficulty)
+        self.maker = maker
+        growTrail()
+    }
+
+    /// Como no River Raid: a próxima tela só nasce quando está para aparecer.
+    private mutating func growTrail() {
+        guard var maker, x + Self.lookAhead > maker.horizon else { return }
+        while x + Self.lookAhead > maker.horizon { maker.addScreen() }
+        level = maker.level
+        weight += Array(repeating: 0, count: level.leaves.count - weight.count)
+        self.maker = maker
+    }
+
+    /// A flor é a ponte: dela em diante é outro trecho, e o que ficou longe atrás some.
+    private mutating func passFlower() {
+        flowers += 1
+        lastFlowerAt = clock
+        events.append(.arrived)
+        guard var maker else {
+            finishedAt = clock
+            return
+        }
+        let forgotten = maker.passFlower()
+        level = maker.level
+        weight.removeFirst(forgotten.leaves)
+        caughtBefore += caught.filter { $0 < forgotten.fireflies }.count
+        caught = Set(caught.filter { $0 >= forgotten.fireflies }.map { $0 - forgotten.fireflies })
+        safeX = max(safeX, level.leftEdge)
+        self.maker = maker
+    }
+
+    var fireflyCount: Int { caughtBefore + caught.count }
+
     var isFinished: Bool { finishedAt != nil }
 
     /// Quanto do caminho já foi, de 0 a 1.
-    var progress: Double { min(1, max(0, (x - level.start) / (level.goal - level.start))) }
+    var progress: Double { level.progress(at: x) }
 
     mutating func takeEvents() -> [TrailEvent] {
         defer { events = [] }
@@ -266,6 +337,7 @@ struct TrailRun {
         fall(from: previousY, by: dt)
         rememberSafePlace()
         touchThings()
+        growTrail()
     }
 
     private mutating func readJump(_ input: TrailInput, _ dt: Double) {
@@ -306,7 +378,7 @@ struct TrailRun {
             next = before < log.x + log.width / 2 ? log.x - TrailRules.halfWidth : log.x + log.width + TrailRules.halfWidth
             vx = 0
         }
-        x = max(20, next)
+        x = max(level.leftEdge, next)
     }
 
     private mutating func fall(from previousY: Double, by dt: Double) {
@@ -392,8 +464,7 @@ struct TrailRun {
             falls += 1
             rescue = Rescue(from: TrailPoint(x: x, y: min(y, level.bottom)))
         } else if !isFinished, x >= level.goal {
-            finishedAt = clock
-            events.append(.arrived)
+            passFlower()
         }
     }
 

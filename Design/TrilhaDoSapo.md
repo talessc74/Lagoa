@@ -1,7 +1,7 @@
 # Trilha do Sapo
 
 Percurso visto de lado: o sapinho anda, pula vales, atravessa lagoas de folha em folha e
-chega à flor gigante. O caminho é novo em cada partida. Para um jogador. A corrida em sala fica para depois.
+chega à flor gigante. Dali a trilha continua, sempre por um caminho novo. Para um jogador. A corrida em sala fica para depois.
 
 ## Regras
 
@@ -12,7 +12,9 @@ chega à flor gigante. O caminho é novo em cada partida. Para um jogador. A cor
 - **Folha rachada:** desce se o sapo demorar em cima dela e sobe de novo depois.
 - **Flor-de-lótus:** mola para subir o barranco.
 - **Caracol:** de lado, empurra, mas nunca para fora da margem; por cima, a casca faz quicar.
-- **Vaga-lumes:** são 20, todos opcionais.
+- **Vaga-lumes:** são 20 por trecho, todos opcionais.
+- **Flor gigante:** passou por ela, começa outro trecho, um pouco mais difícil. A partida acaba
+  em Pausa, "Terminar", que mostra flores, vaga-lumes, tempo e tombos.
 - Não há relógio na tela. O tempo só aparece no fim.
 
 | Ritmo | Folha rachada espera | Folhas da lagoa | Caracóis |
@@ -21,20 +23,36 @@ chega à flor gigante. O caminho é novo em cada partida. Para um jogador. A cor
 | Brisa | 0,6 s | balançam | andam |
 | Correnteza | 0,35 s | balançam mais | andam mais rápido |
 
-## Caminho novo a cada partida
+## Trilha criada ao vivo
 
-`TrailMaker` monta a trilha com uma semente de 16 bits, sorteada no começo de cada partida e em
-"Recomeçar" e "De novo". São 65.536 trilhas possíveis, e a mesma semente dá sempre a mesma.
+A ideia vem de River Raid (Atari, 1982), de Carol Shaw. O cartucho tinha 4 KB, e o rio não cabia
+nele: cada bloco de 32 linhas era calculado logo antes de aparecer.
 
-- São 10 telas. Cada uma tem a própria semente, tirada da semente da partida e do número dela, e
-  sorteia as suas medidas com uma recorrência de números inteiros (LCG).
-- Há cinco tipos: **obstáculo** (morro com tronco ou caracol), **vale**, **lagoa** (3 a 5 folhas),
-  **folhas altas** sobre um vale largo e **barranco** com flor-de-lótus. Cada metade da trilha traz
-  um de cada, embaralhados, e a primeira tela é sempre um obstáculo em terra.
-- Cada tela tem 2 vaga-lumes, 20 no total.
-- O ritmo não muda o caminho, só o que se mexe nele.
+| River Raid | Trilha do Sapo |
+|---|---|
+| Semente de 16 bits, igual em toda partida | Semente de 16 bits, sorteada em cada partida |
+| Guarda só as peças de transição do rio | Guarda só cinco tipos de tela |
+| O bloco nasce antes de rolar para a tela | A tela nasce 1.000 unidades à frente do sapo |
+| Seção de 32 blocos, com uma ponte no fim | Trecho de 10 telas, com uma flor gigante no fim |
+| Seções retas e com ilhas se alternam | Cada metade do trecho traz os cinco tipos, embaralhados |
+| O sorteio não muda; o rio pode estreitar mais | O sorteio não muda; os vãos podem abrir mais |
+| Quem perde volta ao começo da seção | Quem cai volta à última margem |
+
+Como funciona:
+
+- `TrailRun` pede a próxima tela a `TrailMaker` quando o fim do que existe chega perto. Depois de
+  cada flor, o que ficou longe atrás é esquecido: a memória não cresce com a distância.
+- A semente do trecho seguinte sai da atual por um registrador de deslocamento. São 65.535
+  trechos antes de repetir. Cada tela tira a sua semente da do trecho e do seu número.
+- Os tipos de tela são **obstáculo** (morro com tronco ou caracol), **vale**, **lagoa** (3 a 5
+  folhas), **folhas altas** sobre um vale largo e **barranco** com flor-de-lótus.
+- O aperto cresce até o fim do terceiro trecho: vãos mais largos, mais troncos, caracóis e folhas
+  rachadas. O ritmo escolhido não muda o caminho, só o que se mexe nele.
 - As medidas cabem no pulo: em terra plana ele alcança uns 108, e o vale mais largo tem 86.
-  Quem aumentar uma faixa de sorteio precisa conferir as trilhas de novo.
+  Quem aumentar uma faixa de sorteio precisa conferir os trechos de novo.
+
+Fontes: [entrevista de Carol Shaw](https://www.vintagecomputing.com/index.php/archives/800) e
+[análise do cartucho](https://plicerin.github.io/riverraid-rom-port/).
 
 `TrailLevel.first` é uma trilha desenhada à mão. Ela aparece na simulação da tela de escolha e
 serve de base aos testes da física.
@@ -58,5 +76,5 @@ serve de base aos testes da física.
 - `Views/TrailArenaView.swift`, `Views/Components/TrailSceneView.swift`
 - `Views/GamePicker/TrailPreview.swift`: simulação, gravada pelo próprio jogo
 
-`TrailMakerTests` percorre sozinho uma amostra de trilhas sorteadas até a flor, nos três ritmos, e
-falha se alguma ficar impossível.
+`TrailMakerTests` percorre sozinho uma amostra de trechos até a flor, nos três ritmos, e falha se
+algum ficar impossível.

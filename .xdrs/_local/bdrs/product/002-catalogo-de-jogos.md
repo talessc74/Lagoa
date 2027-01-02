@@ -30,7 +30,7 @@ Todos usam sapos e folhas, e todos jogam na mesma sala, menos a Trilha do Sapo, 
 | Quiz do Brejo | 1 a 5 | Sim | Pular na resposta certa |
 | Dança das Folhas | 2 a 5 | Contra o computador | Não ficar sem folha quando a música para |
 | Corrida da Lagoa | 2 a 5 | Contra o computador | Chegar primeiro à flor gigante |
-| Trilha do Sapo | 1 | Sim | Atravessar o percurso visto de lado e chegar à flor gigante |
+| Trilha do Sapo | 1 | Sim | Ir o mais longe que quiser no percurso visto de lado, de flor gigante em flor gigante |
 | Pega-pega do Jacaré | 2 a 5 | Contra o computador | Fugir do jacaré e juntar moedas; os papéis giram |
 | Esconde-esconde de Vaga-lume | 1 a 5 | Contra o computador | Achar o vaga-lume pelo brilho |
 | Pesca de Libélulas | 1 a 5 | Sim | Pegar libélulas com a língua |
@@ -45,7 +45,7 @@ Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 - **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo. A dica e o "Como jogar" ficam como na versão `2740`: a dica aparece conforme o ritmo, no momento definido em [Palavra do Sapo](../../../../Design/PalavraDoSapo.md).
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
 - **Forca da Lagoa:** um jogador inventa a palavra e os outros chutam em turnos. Quem está adivinhando não vê os chutes dos outros, só quantas letras cada um já acertou, sem saber quais. Quem inventou a palavra vê os chutes de todos.
-- **Trilha do Sapo:** setas do lado esquerdo e botão de pulo do direito, com o mesmo visual de brinquedo dos outros jogos. O caminho deve ser novo em cada partida, montado tela por tela a partir de sementes, no espírito dos cartuchos antigos. A mesma semente deve dar sempre a mesma trilha, e toda trilha deve poder ser terminada nos três ritmos. Enquanto for só para um, não deve aparecer na escolha, na lista de próximos nem na votação da sala.
+- **Trilha do Sapo:** setas do lado esquerdo e botão de pulo do direito, com o mesmo visual de brinquedo dos outros jogos. O caminho deve ser novo em cada partida, e cada tela deve ser criada a partir de uma semente enquanto a anterior acaba, como no River Raid do Atari. A mesma semente deve dar sempre a mesma trilha, e todo trecho deve poder ser atravessado nos três ritmos. A flor gigante faz o papel da ponte: a trilha continua em outro trecho, um pouco mais difícil, até a pessoa parar. Enquanto for só para um, não deve aparecer na escolha, na lista de próximos nem na votação da sala.
 
 Opção guardada para o futuro, fora do app:
 
@@ -63,6 +63,7 @@ Números finos (pontos, tempos, velocidades) ficam no código e nas regras de ca
 ## References
 
 - [Batalha dos Sapos](../../../../Design/BatalhaDosSapos.md), [Dança das Folhas](../../../../Design/DancaDasFolhas.md), [Corrida da Lagoa](../../../../Design/CorridaDaLagoa.md), [Pega-pega do Jacaré](../../../../Design/PegaPegaDoJacare.md), [Pesca de Libélulas](../../../../Design/PescaDeLibelulas.md), [Palavra do Sapo](../../../../Design/PalavraDoSapo.md), [Forca da Lagoa](../../../../Design/ForcaDaLagoa.md), [Trilha do Sapo](../../../../Design/TrilhaDoSapo.md) - regras detalhadas
+- [PR 56](https://github.com/talessc74/Lagoa/pull/56) - Trilha do Sapo com caminho criado ao vivo
 - [PR 25](https://github.com/talessc74/Lagoa/pull/25) - Quiz espera todos
 - [PR 27](https://github.com/talessc74/Lagoa/pull/27) - vaga-lume vale mais que pular sem mirar
 - [PR 30](https://github.com/talessc74/Lagoa/pull/30) - menos saltos, mais pontos

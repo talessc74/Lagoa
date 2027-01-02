@@ -29,14 +29,15 @@ struct TrailScene {
         drawBackdrop(in: world, view: view)
         world.translateBy(x: -camera.x, y: -camera.y)
         let seen = (camera.x - 90)...(camera.x + view.width + 90)
-        drawGoal(in: world)
+        for flower in level.flowers where seen.contains(flower) { drawFlower(at: flower, in: world) }
         for index in level.leaves.indices where level.leaves[index].kind == .stalk && seen.contains(level.leaves[index].x) {
             drawLeaf(index, in: world)
         }
         for water in level.waters where water.x < seen.upperBound && water.x + water.width > seen.lowerBound {
             drawWater(water, in: world)
         }
-        for (index, ground) in level.grounds.enumerated() { drawGround(ground, seed: index, seen: seen, in: world) }
+        // O enfeite sai do lugar de cada coisa, não da ordem na lista: a lista encolhe a cada flor.
+        for ground in level.grounds { drawGround(ground, seed: Int(ground.first?.x ?? 0) % 997, seen: seen, in: world) }
         for index in level.leaves.indices where level.leaves[index].kind != .stalk && seen.contains(level.leaves[index].x) {
             drawLeaf(index, in: world)
         }
@@ -44,7 +45,7 @@ struct TrailScene {
         for lotus in level.lotuses where seen.contains(lotus) { drawLotus(at: lotus, in: world) }
         for index in level.snails.indices where seen.contains(level.snails[index].x) { drawSnail(index, in: world) }
         for (index, firefly) in level.fireflies.enumerated() where seen.contains(firefly.x) && !run.caught.contains(index) {
-            drawFirefly(firefly, seed: Double(index), in: world)
+            drawFirefly(firefly, seed: firefly.x.truncatingRemainder(dividingBy: 97), in: world)
         }
         drawFrog(in: world)
         for puff in puffs { puff.draw(in: world, at: time) }
@@ -175,7 +176,8 @@ struct TrailScene {
         var inside = context
         inside.clip(to: body)
         for n in 0..<Int((last.x - first.x) / 20) {
-            let x = first.x + Self.hash(Double(n + seed * 17)) * (last.x - first.x)
+            // Cada pedra tem o seu lugar fixo: o trecho cresce quando nasce a próxima tela.
+            let x = first.x + (Double(n) + Self.hash(Double(n + seed * 17))) * 20
             guard seen.contains(x) else { continue }
             let y = height(x) + 34 + Self.hash(Double(n + seed * 5 + 3)) * 130, size = Self.hash(Double(n))
             inside.fill(PreviewBrush.ellipse(x, y, 5 + size * 7, 3 + size * 4), with: .color(Palette.creamDeep.opacity(0.22)))
@@ -204,7 +206,8 @@ struct TrailScene {
         from left: Double, to right: Double, seed: Int, seen: ClosedRange<Double>, height: (Double) -> Double, in context: GraphicsContext
     ) {
         for n in 0..<Int((right - left) / 46) {
-            let x = left + 18 + Self.hash(Double(n * 7 + seed)) * (right - left - 36)
+            let x = left + 18 + (Double(n) + Self.hash(Double(n * 7 + seed)) * 0.8) * 46
+            guard x < right - 14 else { continue }
             guard seen.contains(x) else { continue }
             let y = height(x), tall = 8 + Self.hash(Double(n)) * 9
             var stems = Path()
@@ -335,8 +338,8 @@ struct TrailScene {
         context.fill(PreviewBrush.ellipse(point.x, point.y - 5, 3.4, 3), with: .color(Palette.ink))
     }
 
-    private func drawGoal(in context: GraphicsContext) {
-        let x = level.goal + 24, y = level.groundY(at: level.goal + 24) ?? 0
+    private func drawFlower(at goal: Double, in context: GraphicsContext) {
+        let x = goal + 24, y = level.groundY(at: goal + 24) ?? 0
         var stem = Path()
         stem.move(to: CGPoint(x: x, y: y))
         stem.addQuadCurve(to: CGPoint(x: x, y: y - 88), control: CGPoint(x: x + 10, y: y - 50))

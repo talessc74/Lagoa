@@ -24,15 +24,26 @@ final class TrailEngine: Identifiable {
     @ObservationIgnored private var lastNow: TimeInterval?
     @ObservationIgnored private var leftover = 0.0
 
-    init(player: PlayerState, difficulty: Difficulty, level: TrailLevel = TrailMaker.newLevel()) {
+    init(player: PlayerState, difficulty: Difficulty, level: TrailLevel? = nil) {
         self.player = player.identity
         self.difficulty = difficulty
-        run = TrailRun(level: level, difficulty: difficulty)
+        run = level.map { TrailRun(level: $0, difficulty: difficulty) } ?? Self.newRun(difficulty)
+    }
+
+    /// A trilha não acaba sozinha: quem joga diz quando chega.
+    func finish() {
+        isPaused = false
+        input = TrailInput()
+        phase = .finished
+    }
+
+    private static func newRun(_ difficulty: Difficulty) -> TrailRun {
+        TrailRun(seed: TrailMaker.newSeed(), difficulty: difficulty)
     }
 
     /// Recomeçar também é partida nova: o caminho muda.
     func restart() {
-        run = TrailRun(level: TrailMaker.newLevel(), difficulty: difficulty)
+        run = Self.newRun(difficulty)
         input = TrailInput()
         leftover = 0
         isPaused = false

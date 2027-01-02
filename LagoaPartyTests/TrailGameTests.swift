@@ -236,8 +236,7 @@ struct TrailControlsTests {
 }
 
 struct TrailMakerTests {
-    /// Uma amostra espalhada, com a primeira e a última semente.
-    private static let seeds: [UInt16] = [0, 1, 4_096, 9_973, 20_011, 31_337, 40_507, 52_021, 60_013, .max]
+    private static let seeds: [UInt16] = [1, 2, 4_096, 9_973, 20_011, 31_337, 40_507, 52_021, 60_013, .max]
 
     @Test func mesmaSementeMesmaTrilha() {
         for seed in Self.seeds {
@@ -248,47 +247,74 @@ struct TrailMakerTests {
     }
 
     @Test func cadaSementeUmCaminho() {
-        let trails = Set((0..<500).map { seed in
+        let trails = Set((1..<500).map { seed in
             TrailMaker.level(seed: seed).grounds.flatMap { $0 }.map { "\($0.x) \($0.y)" }.joined(separator: " ")
         })
-        #expect(trails.count == 500)
+        #expect(trails.count == 499)
+    }
+
+    @Test func sementesPassamPorTodosOsValores() {
+        var seed: UInt16 = 1, count = 0
+        repeat {
+            seed = TrailMaker.next(after: seed)
+            count += 1
+        } while seed != 1 && count < 70_000
+        #expect(count == 65_535)
     }
 
     @Test func telasVariadasSemRepetirEmSeguida() {
-        for seed in UInt16(0)..<500 {
+        for seed in UInt16(1)..<500 {
             let screens = TrailMaker.screens(seed: seed)
             #expect(screens.count == TrailMaker.screenCount && screens.first == .obstacle)
             for kind in TrailMaker.Screen.allCases { #expect(screens.filter { $0 == kind }.count == 2) }
             #expect(!zip(screens, screens.dropFirst()).contains { $0 == $1 })
-            #expect(TrailMaker.level(seed: seed).fireflies.count == TrailMaker.fireflyCount)
+            #expect(TrailMaker.level(seed: seed, section: 3).fireflies.count == TrailMaker.fireflyCount)
         }
     }
 
-    /// Toda trilha chega à flor sem nenhum tombo, só correndo e pulando para a direita.
+    /// Todo trecho chega à flor sem nenhum tombo, só correndo e pulando para a direita.
     /// Uma amostra pequena, para a suíte não demorar. Ao mudar uma faixa do sorteio, teste
     /// muito mais sementes (ver `Design/TrilhaDoSapo.md`).
-    @Test(arguments: zip([0, 9_973, 20_011, 31_337, 52_021, .max] as [UInt16], Difficulty.allCases + Difficulty.allCases))
-    func todaTrilhaChegaAFlor(seed: UInt16, difficulty: Difficulty) {
-        #expect(reaches(TrailRun(level: TrailMaker.level(seed: seed), difficulty: difficulty), keeping: 6)
-            || reaches(TrailRun(level: TrailMaker.level(seed: seed), difficulty: difficulty), keeping: 60))
+    @Test(arguments: zip(seeds.prefix(9), Difficulty.allCases + Difficulty.allCases + Difficulty.allCases))
+    func todoTrechoChegaAFlor(seed: UInt16, difficulty: Difficulty) {
+        let level = TrailMaker.level(seed: seed, section: Int(seed % 4))
+        #expect(crossing(TrailRun(level: level, difficulty: difficulty)) != nil)
     }
 
-    private func reaches(_ start: TrailRun, keeping limit: Int) -> Bool {
-        var options = [start]
-        for _ in 0..<600 where !options.isEmpty {
-            var next: [String: TrailRun] = [:]
-            for option in options {
-                for jump in [false, true] {
-                    var copy = option
-                    for _ in 0..<12 { copy.advance(TrailInput(direction: 1, jump: jump)) }
-                    _ = copy.takeEvents()
-                    if copy.isFinished { return true }
-                    if copy.falls == 0 { next["\(Int(copy.x / 6)) \(Int(copy.y / 8)) \(Int(copy.vy / 60)) \(jump)"] = copy }
-                }
-            }
-            options = Array(next.values.sorted { ($0.x, $0.y, $0.vy) > ($1.x, $1.y, $1.vy) }.prefix(limit))
+    /// A tela nasce antes de aparecer, a trilha segue depois da flor e a memória não cresce.
+    @Test func trilhaNasceEnquantoOSapoAnda() throws {
+        var run = TrailRun(seed: 777, difficulty: .breeze)
+        #expect(!run.level.goal.isFinite)
+        let whole = TrailMaker.level(seed: 777)
+        for flower in 1...3 {
+            run = try #require(crossing(run))
+            #expect(run.flowers == flower && !run.isFinished && run.falls == 0)
+            #expect(try #require(run.level.grounds.last?.last).x >= run.x + TrailRun.lookAhead)
+            #expect(run.level.grounds.count < 12 && run.level.leaves.count < 20 && run.level.fireflies.count < 30)
+            #expect(run.progress < 0.1)
+            if flower == 1 { #expect(run.level.start == whole.goal) }
         }
-        return false
+        #expect(run.fireflyCount > TrailMaker.fireflyCount)
+        // Dá para voltar um pouco, mas não para o que já foi esquecido.
+        for _ in 0..<600 { run.advance(TrailInput(direction: -1)) }
+        #expect(run.x == run.level.leftEdge && run.isGrounded && run.falls == 0)
+    }
+
+    /// Procura em profundidade um jeito de chegar à próxima flor sem cair.
+    private func crossing(_ start: TrailRun) -> TrailRun? {
+        var open = [(run: start, jump: false)]
+        var seen: Set<Int> = []
+        while let (run, held) = open.popLast(), seen.count < 20_000 {
+            for jump in [!held, held] {
+                var copy = run
+                for _ in 0..<12 { copy.advance(TrailInput(direction: 1, jump: jump)) }
+                _ = copy.takeEvents()
+                if copy.flowers > start.flowers { return copy }
+                let key = (Int(copy.x / 5) * 400 + Int(copy.y / 6 + 50)) * 100 + Int(copy.vy / 40 + 25) * 2 + (jump ? 1 : 0)
+                if copy.falls == start.falls, seen.insert(key).inserted { open.append((copy, jump)) }
+            }
+        }
+        return nil
     }
 }
 
@@ -309,6 +335,9 @@ struct TrailEngineTests {
         engine.restart()
         #expect(!engine.isPaused && engine.run.clock == 0)
         #expect(engine.run.level.fireflies != path)
+        engine.setPaused(true)
+        engine.finish()
+        #expect(engine.phase == .finished && !engine.isPaused)
         #expect(engine.player.look.accessory == .bow)
     }
 }
@@ -336,6 +365,12 @@ struct TrailPickerTests {
         #expect(!GameMode.roomGames.contains(.trail))
         for game in GameMode.allCases { #expect(game.isSoloOnly == (game.info.players.upperBound == 1)) }
         for count in 1...5 { #expect(!MatchController.canStart(.trail, playerCount: count)) }
+    }
+
+    @Test func tituloDoResultado() {
+        #expect(TrailArenaView.resultTitle(flowers: 0) == "Boa caminhada!")
+        #expect(TrailArenaView.resultTitle(flowers: 1) == "Você chegou a 1 flor!")
+        #expect(TrailArenaView.resultTitle(flowers: 4) == "Você chegou a 4 flores!")
     }
 
     @Test func tempoDaTrilhaPorExtenso() {
