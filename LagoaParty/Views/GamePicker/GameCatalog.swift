@@ -82,6 +82,8 @@ struct GameRule {
         case pad(PadType)
         /// Nome de um SF Symbol.
         case symbol(String)
+        case firefly
+        case snail
     }
 
     let icon: Icon
@@ -240,7 +242,7 @@ extension GameMode {
         case .trail:
             return GameInfo(
                 title: "Trilha do Sapo",
-                tagline: "Corra, pule e chegue à flor!",
+                tagline: "Cada partida, um caminho novo!",
                 players: 1...1,
                 solo: .alone,
                 emblem: .trail,
@@ -251,9 +253,9 @@ extension GameMode {
                     GameRule(icon: .pad(.normal), title: "Lagoas e vales", detail: "Atravesse de folha em folha. Caiu? Uma bolha leva você de volta."),
                     GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda se você demorar em cima dela."),
                     GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola! Pise nela para subir o barranco."),
-                    GameRule(icon: .symbol("tortoise.fill"), title: "Caracol", detail: "De lado, ele empurra. Caia em cima da casca para quicar!"),
-                    GameRule(icon: .pad(.golden), title: "Vaga-lumes", detail: "Junte os \(TrailLevel.first.fireflies.count) da trilha. Não precisa de todos para chegar."),
-                    GameRule(icon: .symbol("flag.checkered"), title: "Chegada", detail: "Encoste na flor gigante no fim do caminho. Não há pressa."),
+                    GameRule(icon: .snail, title: "Caracol", detail: "De lado, ele empurra. Caia em cima da casca para quicar!"),
+                    GameRule(icon: .firefly, title: "Vaga-lumes", detail: "Junte os \(TrailMaker.fireflyCount) da trilha. Não precisa de todos para chegar."),
+                    GameRule(icon: .symbol("flag.checkered"), title: "Chegada", detail: "Encoste na flor gigante no fim. Da próxima vez, o caminho é outro!"),
                 ]
             )
         case .tag:

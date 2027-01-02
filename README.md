@@ -215,7 +215,8 @@ Sozinho, o computador escolhe. Regras em `Design/ForcaDaLagoa.md`; motor em
 ### Trilha do Sapo
 
 Percurso visto de lado, para um jogador: setas à esquerda, pulo à direita, vales, lagoas e a flor
-gigante no fim. Ainda não aparece na sala (`GameMode.isSoloOnly`). Regras e mapa dos arquivos em
+gigante no fim. O caminho é novo em cada partida, montado por `TrailMaker` a partir de uma semente.
+Ainda não aparece na sala (`GameMode.isSoloOnly`). Regras e mapa dos arquivos em
 `Design/TrilhaDoSapo.md`.
 
 ### Jogar online

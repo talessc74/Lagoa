@@ -235,6 +235,63 @@ struct TrailControlsTests {
     }
 }
 
+struct TrailMakerTests {
+    /// Uma amostra espalhada, com a primeira e a última semente.
+    private static let seeds: [UInt16] = [0, 1, 4_096, 9_973, 20_011, 31_337, 40_507, 52_021, 60_013, .max]
+
+    @Test func mesmaSementeMesmaTrilha() {
+        for seed in Self.seeds {
+            let one = TrailMaker.level(seed: seed), other = TrailMaker.level(seed: seed)
+            #expect(one.grounds == other.grounds && one.fireflies == other.fireflies && one.goal == other.goal)
+            #expect(one.leaves.map(\.x) == other.leaves.map(\.x) && one.logs.map(\.x) == other.logs.map(\.x))
+        }
+    }
+
+    @Test func cadaSementeUmCaminho() {
+        let trails = Set((0..<500).map { seed in
+            TrailMaker.level(seed: seed).grounds.flatMap { $0 }.map { "\($0.x) \($0.y)" }.joined(separator: " ")
+        })
+        #expect(trails.count == 500)
+    }
+
+    @Test func telasVariadasSemRepetirEmSeguida() {
+        for seed in UInt16(0)..<500 {
+            let screens = TrailMaker.screens(seed: seed)
+            #expect(screens.count == TrailMaker.screenCount && screens.first == .obstacle)
+            for kind in TrailMaker.Screen.allCases { #expect(screens.filter { $0 == kind }.count == 2) }
+            #expect(!zip(screens, screens.dropFirst()).contains { $0 == $1 })
+            #expect(TrailMaker.level(seed: seed).fireflies.count == TrailMaker.fireflyCount)
+        }
+    }
+
+    /// Toda trilha chega à flor sem nenhum tombo, só correndo e pulando para a direita.
+    /// Uma amostra pequena, para a suíte não demorar. Ao mudar uma faixa do sorteio, teste
+    /// muito mais sementes (ver `Design/TrilhaDoSapo.md`).
+    @Test(arguments: zip([0, 9_973, 20_011, 31_337, 52_021, .max] as [UInt16], Difficulty.allCases + Difficulty.allCases))
+    func todaTrilhaChegaAFlor(seed: UInt16, difficulty: Difficulty) {
+        #expect(reaches(TrailRun(level: TrailMaker.level(seed: seed), difficulty: difficulty), keeping: 6)
+            || reaches(TrailRun(level: TrailMaker.level(seed: seed), difficulty: difficulty), keeping: 60))
+    }
+
+    private func reaches(_ start: TrailRun, keeping limit: Int) -> Bool {
+        var options = [start]
+        for _ in 0..<600 where !options.isEmpty {
+            var next: [String: TrailRun] = [:]
+            for option in options {
+                for jump in [false, true] {
+                    var copy = option
+                    for _ in 0..<12 { copy.advance(TrailInput(direction: 1, jump: jump)) }
+                    _ = copy.takeEvents()
+                    if copy.isFinished { return true }
+                    if copy.falls == 0 { next["\(Int(copy.x / 6)) \(Int(copy.y / 8)) \(Int(copy.vy / 60)) \(jump)"] = copy }
+                }
+            }
+            options = Array(next.values.sorted { ($0.x, $0.y, $0.vy) > ($1.x, $1.y, $1.vy) }.prefix(limit))
+        }
+        return false
+    }
+}
+
 @MainActor
 struct TrailEngineTests {
     private let player = PlayerState(id: "local", name: "Lia", colorHex: FrogColor.ciano.hex, accessory: .bow)
@@ -248,8 +305,10 @@ struct TrailEngineTests {
         engine.advance(by: 1)
         #expect(engine.run.x == x)
         #expect(engine.input == TrailInput())
+        let path = engine.run.level.fireflies
         engine.restart()
         #expect(!engine.isPaused && engine.run.clock == 0)
+        #expect(engine.run.level.fireflies != path)
         #expect(engine.player.look.accessory == .bow)
     }
 }

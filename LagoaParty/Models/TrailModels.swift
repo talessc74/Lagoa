@@ -108,7 +108,8 @@ struct TrailLevel {
 
     static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
-    /// A primeira trilha: morros, troncos, dois vales e duas lagoas.
+    /// Trilha desenhada à mão: aparece na simulação da tela de escolha e serve de base aos
+    /// testes da física. As partidas usam `TrailMaker`.
     static let first = TrailLevel(
         grounds: [
             line((-400, 300), (260, 300), (380, 258), (540, 258), (620, 290), (700, 290)),

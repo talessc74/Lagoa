@@ -108,10 +108,10 @@ struct TrailArenaView: View {
         let caught = engine.run.caught.count
         return HStack(spacing: 16) {
             HStack(spacing: 8) {
-                Circle().fill(Palette.firefly).overlay(Circle().strokeBorder(Palette.fireflyEdge, lineWidth: 2.5)).frame(width: 20, height: 20)
+                FireflyView().frame(width: 30, height: 30)
                 Text("\(caught)")
                     .font(AppFont.displayFixed(24))
-                    .trimsBelowDigits(24)
+                    .padding(.bottom, -4)
                     .monospacedDigit()
             }
             .padding(.horizontal, 16)

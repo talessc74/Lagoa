@@ -65,7 +65,8 @@ struct TrailScene {
         )
         let sun = CGPoint(x: view.width * 0.72 - camera.x * 0.02, y: horizon - 92)
         glow(at: sun, radius: 170, color: .white, opacity: 0.85, in: context)
-        context.fill(PreviewBrush.circle(sun, 34), with: .color(Palette.cream))
+        context.fill(PreviewBrush.circle(sun, 34), with: .color(Palette.pollen.opacity(0.75)))
+        context.stroke(PreviewBrush.circle(sun, 34), with: .color(Palette.cream), lineWidth: 4)
 
         let drift = calmMotion ? 0 : time * 3
         for index in 0..<6 {
@@ -110,11 +111,11 @@ struct TrailScene {
         var layer = context
         layer.translateBy(x: point.x, y: point.y)
         layer.scaleBy(x: scale, y: scale)
-        layer.fill(Path(roundedRect: CGRect(x: -6, y: -50, width: 12, height: 56), cornerRadius: 5), with: .color(Palette.wood))
-        for (x, y, radius) in [(0.0, -74.0, 30.0), (-19, -56, 21), (20, -57, 22)] {
+        layer.fill(Path(roundedRect: CGRect(x: -6, y: -34, width: 12, height: 40), cornerRadius: 5), with: .color(Palette.wood))
+        for (x, y, radius) in [(0.0, -58.0, 30.0), (-19, -40, 21), (20, -41, 22)] {
             layer.fill(PreviewBrush.ellipse(x, y, radius, radius), with: .color(color))
         }
-        layer.fill(PreviewBrush.ellipse(-9, -86, 10, 6), with: .color(.white.opacity(0.25)))
+        layer.fill(PreviewBrush.ellipse(-9, -70, 10, 6), with: .color(.white.opacity(0.25)))
     }
 
     // MARK: Terra e água
@@ -267,8 +268,17 @@ struct TrailScene {
     private func drawSnail(_ index: Int, in context: GraphicsContext) {
         let x = run.snailX(index)
         var layer = context
-        layer.translateBy(x: x, y: level.groundY(at: x) ?? 0)
+        let ground = level.groundY(at: x) ?? 0
+        layer.translateBy(x: x, y: ground)
+        // Na ladeira, o caracol acompanha a inclinação do chão.
+        let ahead = level.groundY(at: x + 16) ?? ground, behind = level.groundY(at: x - 16) ?? ground
+        layer.rotate(by: .radians(atan2(ahead - behind, 32)))
         layer.scaleBy(x: run.snailFacing(index), y: 1)
+        Self.drawSnail(in: layer)
+    }
+
+    /// Caracol de frente para a direita, com o pé na origem.
+    static func drawSnail(in layer: GraphicsContext) {
         var horns = Path()
         for (from, to) in [(20.0, 18.0), (24, 27)] {
             horns.move(to: CGPoint(x: from, y: -19))
@@ -278,11 +288,11 @@ struct TrailScene {
         for tip in [18.0, 27] { layer.fill(PreviewBrush.ellipse(tip, -28, 2.2, 2.2), with: .color(Palette.ink)) }
         var body = Path(roundedRect: CGRect(x: -20, y: -8, width: 44, height: 9), cornerRadius: 4.5)
         body.addPath(Path(roundedRect: CGRect(x: 14, y: -21, width: 13, height: 21), cornerRadius: 6.5))
-        layer.stroke(body, with: .color(Self.outline), lineWidth: 3.5)
+        layer.stroke(body, with: .color(outline), lineWidth: 3.5)
         layer.fill(body, with: .color(Palette.sun))
         layer.fill(PreviewBrush.ellipse(23.5, -15, 1.6, 2), with: .color(Palette.ink))
         layer.fill(PreviewBrush.ellipse(-3, -14, 15, 14), with: .color(Palette.cheek))
-        layer.stroke(PreviewBrush.ellipse(-3, -14, 15, 14), with: .color(Self.outline), lineWidth: 2.4)
+        layer.stroke(PreviewBrush.ellipse(-3, -14, 15, 14), with: .color(outline), lineWidth: 2.4)
         var spiral = Path()
         for step in 0...26 {
             let turn = Double(step) / 26 * 3.4 * .pi, radius = 1.5 + Double(step) * 0.34
@@ -509,14 +519,17 @@ enum TrailControlsDrawing {
         _ button: TrailControls.Button, isDown: Bool, color: Color, side: Color, in context: GraphicsContext,
         symbol: (GraphicsContext) -> Void
     ) {
-        var layer = context
-        layer.opacity *= 0.95
-        layer.translateBy(x: button.center.x, y: button.center.y)
-        layer.fill(PreviewBrush.circle(CGPoint(x: 0, y: 6), button.radius), with: .color(side))
-        layer.translateBy(x: 0, y: isDown ? 5 : 0)
-        layer.fill(PreviewBrush.circle(.zero, button.radius), with: .color(color))
-        layer.stroke(PreviewBrush.circle(.zero, button.radius - 2), with: .color(Palette.cream), lineWidth: 4)
-        symbol(layer)
+        // Deixa ver o que vem atrás: no iPhone o botão fica em cima da beirada do próximo vale.
+        var glass = context
+        glass.opacity *= isDown ? 0.85 : 0.65
+        glass.drawLayer { layer in
+            layer.translateBy(x: button.center.x, y: button.center.y)
+            layer.fill(PreviewBrush.circle(CGPoint(x: 0, y: 6), button.radius), with: .color(side))
+            layer.translateBy(x: 0, y: isDown ? 5 : 0)
+            layer.fill(PreviewBrush.circle(.zero, button.radius), with: .color(color))
+            layer.stroke(PreviewBrush.circle(.zero, button.radius - 2), with: .color(Palette.cream), lineWidth: 4)
+            symbol(layer)
+        }
     }
 
     private static func arrow(_ side: CGFloat, in context: GraphicsContext) {
@@ -525,5 +538,18 @@ enum TrailControlsDrawing {
         head.closeSubpath()
         context.fill(head, with: .color(Palette.cream))
         context.stroke(head, with: .color(Palette.cream), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
+    }
+}
+
+/// Caracol parado, para as regras em "Como jogar".
+struct SnailIcon: View {
+    var body: some View {
+        Canvas { context, size in
+            let scale = min(size.width, size.height) / 58
+            context.translateBy(x: size.width / 2 - 2 * scale, y: size.height / 2 + 14 * scale)
+            context.scaleBy(x: scale, y: scale)
+            TrailScene.drawSnail(in: context)
+        }
+        .accessibilityHidden(true)
     }
 }

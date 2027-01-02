@@ -45,7 +45,7 @@ Regras combinadas com o dono do projeto, que não devem mudar sem nova decisão:
 - **Palavra do Sapo:** todos jogam a mesma palavra, ao mesmo tempo. A dica e o "Como jogar" ficam como na versão `2740`: a dica aparece conforme o ritmo, no momento definido em [Palavra do Sapo](../../../../Design/PalavraDoSapo.md).
 - **Jogo da Memória:** é individual, por turnos. Quem acerta joga de novo; quem erra passa a vez.
 - **Forca da Lagoa:** um jogador inventa a palavra e os outros chutam em turnos. Quem está adivinhando não vê os chutes dos outros, só quantas letras cada um já acertou, sem saber quais. Quem inventou a palavra vê os chutes de todos.
-- **Trilha do Sapo:** setas do lado esquerdo e botão de pulo do direito, com o mesmo visual de brinquedo dos outros jogos. Enquanto for só para um, não deve aparecer na escolha, na lista de próximos nem na votação da sala.
+- **Trilha do Sapo:** setas do lado esquerdo e botão de pulo do direito, com o mesmo visual de brinquedo dos outros jogos. O caminho deve ser novo em cada partida, montado tela por tela a partir de sementes, no espírito dos cartuchos antigos. A mesma semente deve dar sempre a mesma trilha, e toda trilha deve poder ser terminada nos três ritmos. Enquanto for só para um, não deve aparecer na escolha, na lista de próximos nem na votação da sala.
 
 Opção guardada para o futuro, fora do app:
 
