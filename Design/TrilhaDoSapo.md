@@ -11,7 +11,7 @@ chega à flor gigante. Uma fase, para um jogador. A corrida em sala fica para de
   vaga-lumes já pegos continuam valendo.
 - **Folha rachada:** desce se o sapo demorar em cima dela e sobe de novo depois.
 - **Flor-de-lótus:** mola para subir o barranco.
-- **Caracol:** de lado, empurra; por cima, a casca faz quicar.
+- **Caracol:** de lado, empurra, mas nunca para fora da margem; por cima, a casca faz quicar.
 - **Vaga-lumes:** são 20, todos opcionais.
 - Não há relógio na tela. O tempo só aparece no fim.
 

@@ -128,7 +128,7 @@ struct TrailLevel {
             Leaf(x: 3178, y: 283, width: 60, kind: .cracked),
         ],
         logs: [Log(x: 440, width: 46, height: 28), Log(x: 2200, width: 40, height: 26), Log(x: 2480, width: 50, height: 34)],
-        snails: [Snail(x: 950), Snail(x: 1640, range: 24), Snail(x: 2880, range: 34, period: 7)],
+        snails: [Snail(x: 950), Snail(x: 1640, range: 24), Snail(x: 2900, range: 20, period: 7)],
         lotuses: [1862],
         fireflies: line(
             (200, 250), (300, 235), (463, 190), (741, 215), (1060, 180), (1237, 205), (1327, 200), (1412, 205), (1560, 195),
@@ -295,7 +295,8 @@ struct TrailRun {
         var next = x + vx * dt
         let side: Double = vx > 0 ? 1 : vx < 0 ? -1 : 0
         if let wall = level.groundY(at: next + side * TrailRules.halfWidth), wall < y - 16,
-           abs((level.groundY(at: next) ?? 999) - wall) > 16 {
+           // Compara com onde o sapo está, não com onde estaria: senão ele entra na terra na emenda.
+           abs((level.groundY(at: x) ?? 999) - wall) > 16 {
             next = x
             vx = 0
         }
@@ -341,10 +342,19 @@ struct TrailRun {
 
     /// Último lugar firme, longe de beirada, tronco e caracol: é para lá que a bolha leva.
     private mutating func rememberSafePlace() {
+        if isGrounded, leafUnder == nil { rememberShore() }
         guard isGrounded, leafUnder == nil, level.groundY(at: x - 24) != nil, level.groundY(at: x + 24) != nil,
               !level.logs.contains(where: { abs($0.x + $0.width / 2 - x) < 50 }),
               !level.snails.contains(where: { abs($0.x - x) < 75 }) else { return }
         safeX = x
+    }
+
+    /// Trecho de terra novo: já vale a beirada por onde o sapo chegou, mesmo que ele
+    /// atravesse o trecho inteiro sem passar por um lugar folgado.
+    private mutating func rememberShore() {
+        guard let ground = level.grounds.last(where: { $0[0].x <= x && x <= $0[$0.count - 1].x }) else { return }
+        let first = ground[0].x, last = ground[ground.count - 1].x
+        if safeX < first { safeX = first + 30 } else if safeX > last { safeX = last - 30 }
     }
 
     private mutating func touchThings() {
@@ -355,13 +365,17 @@ struct TrailRun {
         for index in level.snails.indices {
             let snail = snailX(index), ground = level.groundY(at: snail) ?? 0
             guard abs(x - snail) <= 25, y >= ground - 30, y <= ground + 8 else { continue }
+            // Quicar no caracol também é ter chegado à margem dele.
+            rememberShore()
             if vy > 40, y < ground - 9 {
                 launch(TrailRules.snailBounce, sprung: true)
                 events.append(.bounce)
             } else if knocked == 0 {
                 // Esbarrão: um pulinho para trás, sem castigo.
                 launch(190, sprung: true)
-                vx = x < snail ? -170 : 170
+                let push: Double = x < snail ? -1 : 1
+                // Perto da beirada o pulinho é no lugar, para o caracol não derrubar ninguém.
+                vx = level.groundY(at: x + push * 75) == nil ? 0 : push * 170
                 knocked = 0.35
                 events.append(.bump)
             }

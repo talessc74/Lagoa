@@ -13,18 +13,27 @@ struct TrailRunTests {
 
     /// Procura um jeito de chegar à flor sem cair, decidindo a cada décimo de segundo.
     /// Sempre correndo para a direita: se dá assim, com calma também dá.
+    /// As tentativas que caem servem para conferir a volta, em todos os vales e lagoas.
     @Test(arguments: Difficulty.allCases)
-    func daParaChegarAFlorSemCair(difficulty: Difficulty) {
+    func daParaChegarAFlorEQuemCaiVoltaParaAUltimaMargem(difficulty: Difficulty) {
         var options = [run(difficulty)]
         var farthest = 0.0
+        var fallsByShore: [Int: Int] = [:]
         for _ in 0..<400 {
             var next: [String: TrailRun] = [:]
             for option in options {
                 for jump in [false, true] {
                     var copy = option
                     play(&copy, 0.1, direction: 1, jump: jump)
-                    guard copy.falls == 0 else { continue }
-                    if copy.isFinished { return }
+                    if copy.falls > 0 {
+                        checkReturn(copy, &fallsByShore)
+                        continue
+                    }
+                    if copy.isFinished {
+                        // As cinco margens que terminam em vale ou lagoa.
+                        #expect(fallsByShore.keys.sorted() == [0, 1, 3, 4, 5])
+                        return
+                    }
                     farthest = max(farthest, copy.x)
                     next["\(Int(copy.x / 6)) \(Int(copy.y / 8)) \(Int(copy.vy / 60)) \(jump)"] = copy
                 }
@@ -32,6 +41,29 @@ struct TrailRunTests {
             options = Array(next.values.sorted { ($0.x, $0.y, $0.vy) > ($1.x, $1.y, $1.vy) }.prefix(40))
         }
         Issue.record("Parou em \(farthest)")
+    }
+
+    /// Quem caiu volta para o trecho de terra logo antes da queda e fica de pé nele.
+    private func checkReturn(_ fallen: TrailRun, _ fallsByShore: inout [Int: Int]) {
+        guard let from = fallen.rescue?.from.x,
+              let shore = fallen.level.grounds.lastIndex(where: { ($0.first?.x ?? 0) < from }),
+              fallsByShore[shore, default: 0] < 20 else { return }
+        fallsByShore[shore, default: 0] += 1
+        var back = fallen
+        play(&back, 3)
+        let ground = fallen.level.grounds[shore]
+        #expect(back.falls == 1 && back.isGrounded)
+        #expect(back.x >= (ground.first?.x ?? 0) && back.x <= (ground.last?.x ?? 0), "Caiu em \(Int(from)), voltou em \(Int(back.x))")
+    }
+
+    /// Parado na margem, ninguém é jogado na água por um caracol que passa.
+    @Test(arguments: Difficulty.allCases)
+    func caracolNaoDerrubaQuemEstaParado(difficulty: Difficulty) {
+        for start in stride(from: 2_805.0, through: 2_955, by: 5) {
+            var waiting = run(difficulty, from: start)
+            play(&waiting, 15)
+            #expect(waiting.falls == 0, "Parado em \(Int(start))")
+        }
     }
 
     @Test func andaParaOsDoisLadosEPara() {
