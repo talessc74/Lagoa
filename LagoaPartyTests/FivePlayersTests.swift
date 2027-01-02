@@ -25,7 +25,7 @@ struct FivePlayersTests {
     }
 
     @Test func comCincoSoABatalhaFicaDeFora() {
-        for game in GameMode.allCases where game != .battle {
+        for game in GameMode.roomGames where game != .battle {
             #expect(GamePickerView.note(for: game, in: .room(playerCount: 5)) == nil, "\(game)")
         }
         #expect(GamePickerView.note(for: .battle, in: .room(playerCount: 5)) == "Só 2 jogam por vez")

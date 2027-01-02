@@ -97,6 +97,7 @@ Para pôr um jogo novo:
    regras do **Como jogar**). Sem isso o
    app não compila.
 4. Ligue o início do jogo em `LobbyView.startPractice(of:)` e em `MatchController.startMatch`.
+   Jogo que ainda não joga em sala entra em `GameMode.isSoloOnly`.
 
 `GamePickerTests` confere sozinho os textos e os tempos de todo jogo do catálogo.
 
@@ -210,6 +211,13 @@ joga de novo; letra errada afunda uma folha de quem chutou e passa a vez. Quem c
 primeiro ganha +5; se as folhas de todos acabarem, quem escolheu ganha +5.
 Sozinho, o computador escolhe. Regras em `Design/ForcaDaLagoa.md`; motor em
 `Services/HangmanEngine.swift`. A palavra fica só no host e no aparelho de quem escolheu.
+
+### Trilha do Sapo
+
+Percurso visto de lado, para um jogador: setas à esquerda, pulo à direita, vales, lagoas e flores
+gigantes. `TrailMaker` cria cada tela a partir de uma semente, enquanto o sapo anda.
+Ainda não aparece na sala (`GameMode.isSoloOnly`). Regras e mapa dos arquivos em
+`Design/TrilhaDoSapo.md`.
 
 ### Jogar online
 

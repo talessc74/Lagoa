@@ -32,6 +32,8 @@ struct GameSwitchTests {
     /// Foto que o host mandaria ao começar este jogo.
     private func packet(_ mode: GameMode, number: Int) throws -> NetworkPacket {
         switch mode {
+        case .trail:
+            return try #require(nil as NetworkPacket?, "A Trilha não joga em sala")
         case .versus, .team:
             let engine = GameEngine(players: players)
             engine.start()
@@ -71,7 +73,7 @@ struct GameSwitchTests {
 
     @Test func trocarDeJogoFechaOAnterior() throws {
         let receive = try #require(multipeer.onGamePacket)
-        let modes = GameMode.allCases.filter { $0 != .team }
+        let modes = GameMode.roomGames.filter { $0 != .team }
         var number = 0
         // Todos os pares: sai de cada jogo e entra em cada um dos outros.
         for from in modes {
@@ -88,7 +90,7 @@ struct GameSwitchTests {
     @Test func voltarParaASalaFechaQualquerJogo() throws {
         let receive = try #require(multipeer.onGamePacket)
         var number = 0
-        for mode in GameMode.allCases {
+        for mode in GameMode.roomGames {
             number += 1
             receive(try packet(mode, number: number), host)
             #expect(match.isArenaOpen)
@@ -102,7 +104,7 @@ struct GameSwitchTests {
     @Test func fecharEVoltarReabreOMesmoJogo() throws {
         let receive = try #require(multipeer.onGamePacket)
         var number = 0
-        for mode in GameMode.allCases where mode != .team {
+        for mode in GameMode.roomGames where mode != .team {
             number += 1
             receive(try packet(mode, number: number), host)
             match.closeArena()

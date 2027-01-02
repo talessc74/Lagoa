@@ -18,6 +18,7 @@ struct LobbyView: View {
     @State private var practiceDragonfly: DragonflyEngine?
     @State private var practiceFrogWord: FrogWordEngine?
     @State private var practiceHangman: HangmanEngine?
+    @State private var practiceTrail: TrailEngine?
     /// Escolhendo um jogo na sala (qualquer jogador pode).
     @State private var roomPicking: RoomPicking?
     @AppStorage(MatchSettingsKeys.mode) private var matchMode = GameMode.versus
@@ -217,6 +218,8 @@ struct LobbyView: View {
                 onRestart: match.isHost ? { match.startMatch() } : nil,
                 onExit: { match.closeArena() }
             )
+        case .trail(let engine):
+            TrailArenaView(engine: engine) { practiceTrail = nil }
         }
     }
 
@@ -233,6 +236,7 @@ struct LobbyView: View {
         case dragonfly(DragonflyEngine)
         case frogWord(FrogWordEngine)
         case hangman(HangmanEngine)
+        case trail(TrailEngine)
 
         var id: UUID {
             switch self {
@@ -247,6 +251,7 @@ struct LobbyView: View {
             case .dragonfly(let engine): return engine.id
             case .frogWord(let engine): return engine.id
             case .hangman(let engine): return engine.id
+            case .trail(let engine): return engine.id
             }
         }
     }
@@ -266,6 +271,7 @@ struct LobbyView: View {
                 if let practiceDragonfly { return .dragonfly(practiceDragonfly) }
                 if let practiceFrogWord { return .frogWord(practiceFrogWord) }
                 if let practiceHangman { return .hangman(practiceHangman) }
+                if let practiceTrail { return .trail(practiceTrail) }
                 if let battle = match.battle { return .battle(battle) }
                 if let engine = match.engine { return .pond(engine) }
                 if let memory = match.memory { return .memory(memory) }
@@ -303,6 +309,8 @@ struct LobbyView: View {
                     practiceFrogWord = nil
                 } else if practiceHangman != nil {
                     practiceHangman = nil
+                } else if practiceTrail != nil {
+                    practiceTrail = nil
                 } else if match.isArenaOpen {
                     match.closeArena()
                 }
@@ -383,6 +391,11 @@ struct LobbyView: View {
         practiceHangman = HangmanEngine(players: [practicePlayer], difficulty: matchDifficulty)
     }
 
+    /// Trilha do Sapo, no ritmo escolhido nos ajustes.
+    private func startTrailPractice() {
+        practiceTrail = TrailEngine(player: practicePlayer, difficulty: matchDifficulty)
+    }
+
     // MARK: Escolha do jogo
 
     /// Tela inicial: os jogos com a simulação, e o sapo e as salas na barra de cima.
@@ -433,6 +446,7 @@ struct LobbyView: View {
         case .quiz: startQuizPractice()
         case .leafDance: startDancePractice()
         case .race: startRacePractice()
+        case .trail: startTrailPractice()
         case .tag: startTagPractice()
         case .hideSeek: startHideSeekPractice()
         case .dragonfly: startDragonflyPractice()

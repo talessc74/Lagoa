@@ -131,7 +131,7 @@ struct GamePickerView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: compact ? 8 : 14) {
-                    ForEach(GameMode.allCases) { game in
+                    ForEach(place == .solo ? GameMode.allCases : GameMode.roomGames) { game in
                         GameTile(info: game.info, selected: game == selected, compact: compact) {
                             guard game != selected else { return }
                             selected = game
@@ -269,7 +269,7 @@ private struct GameTile: View {
                         .font(AppFont.display(compact ? 17 : 24, relativeTo: .headline))
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
-                    Label(info.playersText, systemImage: "person.2.fill")
+                    Label(info.playersText, systemImage: info.players.upperBound == 1 ? "person.fill" : "person.2.fill")
                         .font(AppFont.body(compact ? 14 : 18, weight: 800))
                         .foregroundStyle(Palette.inkSoft)
                 }
@@ -309,6 +309,7 @@ struct GameEmblemView: View {
         case .dragonfly: DragonflyEmblem(kind: .common)
         case .frogWord: FrogWordEmblem()
         case .hangman: HangmanEmblem()
+        case .trail: TrailEmblem()
         }
     }
 }

@@ -13,7 +13,7 @@ Decisions here override all other scopes.
 
 As policies cobrem o que já foi decidido sobre o Lagoa Party:
 
-- **O jogo:** obra original, com doze jogos, boas-vindas na abertura, a escolha dos
+- **O jogo:** obra original, com treze jogos, boas-vindas na abertura, a escolha dos
   jogos em seguida, o sapo de cada um e a conversa da sala (BDRs).
 - **A técnica:** iPhone e iPad com iOS 17, anfitrião no comando da partida em rede local, sala para 5 e
   Game Center para o jogo pela internet, ainda desligado (ADRs).

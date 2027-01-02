@@ -40,6 +40,16 @@ struct HowToPlaySheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Palette.sand, in: Circle())
                 .accessibilityHidden(true)
+        case .firefly:
+            FireflyView()
+                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.sand, in: Circle())
+                .accessibilityHidden(true)
+        case .snail:
+            SnailIcon()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.sand, in: Circle())
         }
     }
 }

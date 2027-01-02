@@ -9,7 +9,7 @@ valid-from: 2026-12-22
 
 ## Context and Problem Statement
 
-Doze jogos escritos em paralelo podem acabar com doze aparências.
+Vários jogos escritos em paralelo podem acabar cada um com uma aparência.
 
 Question: De onde vêm as cores, as fontes e o estilo de cada tela?
 
