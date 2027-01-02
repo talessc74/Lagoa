@@ -64,6 +64,8 @@ enum GameEmblem: Equatable {
     case frogWord
     /// Folha com uma letra escondida.
     case hangman
+    /// Sapinho pulando um vale.
+    case trail
 }
 
 /// O que acontece quando a criança quer jogar sem ninguém na sala.
@@ -103,7 +105,7 @@ struct GameInfo {
         players.count == 1 ? "\(players.lowerBound)" : "\(players.lowerBound) a \(players.upperBound)"
     }
 
-    var playersSpoken: String { "Para \(playersText) jogadores" }
+    var playersSpoken: String { "Para \(playersText) \(players.upperBound == 1 ? "jogador" : "jogadores")" }
 
     /// Leitura da simulação para o VoiceOver.
     var spokenSummary: String {
@@ -233,6 +235,25 @@ extension GameMode {
                     GameRule(icon: .symbol("water.waves"), title: "Correnteza", detail: "As folhas vão e vêm. Pule quando uma chegar perto."),
                     GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola: o próximo pulo passa por cima de uma folha."),
                     GameRule(icon: .symbol("crown.fill"), title: "Quem ganha", detail: "Quem chegar primeiro à flor gigante."),
+                ]
+            )
+        case .trail:
+            return GameInfo(
+                title: "Trilha do Sapo",
+                tagline: "Corra, pule e chegue à flor!",
+                players: 1...1,
+                solo: .alone,
+                emblem: .trail,
+                scene: TrailPreview.self,
+                rules: [
+                    GameRule(icon: .symbol("arrow.left.and.right"), title: "Ande", detail: "As setas ficam do lado esquerdo. Dá para parar e voltar."),
+                    GameRule(icon: .symbol("arrow.up"), title: "Pule", detail: "O botão laranja pula. Segure para ir mais alto e mais longe."),
+                    GameRule(icon: .pad(.normal), title: "Lagoas e vales", detail: "Atravesse de folha em folha. Caiu? Uma bolha leva você de volta."),
+                    GameRule(icon: .pad(.unstable), title: "Folha rachada", detail: "Afunda se você demorar em cima dela."),
+                    GameRule(icon: .pad(.elastic), title: "Flor-de-lótus", detail: "É uma mola! Pise nela para subir o barranco."),
+                    GameRule(icon: .symbol("tortoise.fill"), title: "Caracol", detail: "De lado, ele empurra. Caia em cima da casca para quicar!"),
+                    GameRule(icon: .pad(.golden), title: "Vaga-lumes", detail: "Junte os \(TrailLevel.first.fireflies.count) da trilha. Não precisa de todos para chegar."),
+                    GameRule(icon: .symbol("flag.checkered"), title: "Chegada", detail: "Encoste na flor gigante no fim do caminho. Não há pressa."),
                 ]
             )
         case .tag:

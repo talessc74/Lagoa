@@ -134,6 +134,7 @@ enum PadType: String, Codable {
 /// Libélulas: Pesca de Libélulas, todos lançando a língua ao mesmo tempo.
 /// Palavra: Palavra do Sapo, todos tentam descobrir a mesma palavra em poucos palpites.
 /// Forca: Forca da Lagoa, um escolhe a palavra e os outros chutam as letras.
+/// Trilha: Trilha do Sapo, percurso visto de lado, por enquanto só sozinho.
 enum GameMode: String, Codable, CaseIterable, Identifiable {
     case versus
     case team
@@ -142,6 +143,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
     case quiz
     case leafDance
     case race
+    case trail
     case tag
     case hideSeek
     case dragonfly
@@ -159,6 +161,7 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .quiz: return "Quiz"
         case .leafDance: return "Dança"
         case .race: return "Corrida"
+        case .trail: return "Trilha"
         case .tag: return "Pega-pega"
         case .hideSeek: return "Vaga-lume"
         case .dragonfly: return "Libélulas"
@@ -166,6 +169,12 @@ enum GameMode: String, Codable, CaseIterable, Identifiable {
         case .hangman: return "Forca"
         }
     }
+
+    /// Ainda não joga em sala: fica só na tela inicial.
+    var isSoloOnly: Bool { self == .trail }
+
+    /// Jogos que a sala pode escolher, pôr na lista e votar.
+    static var roomGames: [GameMode] { allCases.filter { !$0.isSoloOnly } }
 }
 
 enum Difficulty: String, Codable, CaseIterable, Identifiable {

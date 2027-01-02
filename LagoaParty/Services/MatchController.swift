@@ -173,6 +173,8 @@ final class MatchController {
         case .quiz: startQuiz()
         case .leafDance: startDance()
         case .race: startRace()
+        // Ainda não joga em sala, e a sala não deixa escolher.
+        case .trail: return
         case .tag: startTag()
         case .hideSeek: startHideSeek()
         case .dragonfly: startDragonfly()
@@ -1028,6 +1030,7 @@ extension MatchController {
         case .leafDance: return LeafDanceEngine.canStart(playerCount: playerCount)
         case .race: return RaceEngine.canStart(playerCount: playerCount)
         case .tag: return TagEngine.canStart(playerCount: playerCount)
+        case .trail: return false
         case .versus, .team, .memory, .quiz, .hideSeek, .dragonfly, .frogWord, .hangman: return playerCount >= 1
         }
     }
@@ -1043,7 +1046,7 @@ extension MatchController {
     /// Host: abre a sala com este jogo escolhido. Quem assumiu a sala de outro já tem um.
     func openRoom(with mode: GameMode) {
         guard isHost, room == nil else { return }
-        room = RoomState(game: mode)
+        room = RoomState(game: mode.isSoloOnly ? .versus : mode)
         sendRoom()
         startRoomClock()
     }
@@ -1145,11 +1148,11 @@ private extension MatchController {
         switch move {
         case .choose(let mode):
             // Vale para a próxima partida: a que estiver rolando continua.
-            guard mode != room.game else { return }
+            guard mode != room.game, !mode.isSoloOnly else { return }
             updateRoom { $0.game = mode }
             multipeer.announce("\(name) escolheu o jogo: \(mode.title)")
         case .enqueue(let mode):
-            guard !room.queue.contains(mode) else { return }
+            guard !room.queue.contains(mode), !mode.isSoloOnly else { return }
             updateRoom { $0.queue.append(mode) }
             multipeer.announce("\(name) pôs na lista: \(mode.title)")
         case .dequeue(let mode):

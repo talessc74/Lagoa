@@ -204,7 +204,7 @@ struct RoomVoteOverlay: View {
                         .foregroundStyle(Palette.inkSoft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 8 : 14), count: 5), spacing: compact ? 8 : 14) {
-                        ForEach(GameMode.allCases) { game in
+                        ForEach(GameMode.roomGames) { game in
                             tile(game, vote: vote, compact: compact)
                         }
                     }
