@@ -70,6 +70,7 @@ private struct FamilyOptions: View {
     @AppStorage(FamilySettings.quietEndKey) private var quietEnd = FamilySettings.defaultQuietEnd
     @AppStorage(FamilySettings.seenKey) private var showsSeen = true
     @Environment(\.openURL) private var openURL
+    @Environment(MultipeerManager.self) private var multipeer
     @Environment(\.scenePhase) private var scenePhase
     /// Os avisos do app estão desligados nos Ajustes do aparelho.
     @State private var isBlocked = false
@@ -105,11 +106,33 @@ private struct FamilyOptions: View {
                 "Mostrar quem viu as mensagens", isOn: $showsSeen,
                 detail: "Desligado, este aparelho não avisa quando viu uma mensagem e também não mostra quem viu as dele."
             )
+            connectionDiary
         }
         .task(id: remindsRoom) { await reminderChanged() }
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
             Task { isBlocked = await RoomReminder.isBlocked() }
+        }
+    }
+
+    private var connectionDiary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Diário da conexão").font(AppFont.body(18, weight: 800))
+            Text("Se o jogo cair, compartilhe o diário dos dois aparelhos com quem cuida do app. Ele só tem horários, quedas e a força do sinal, sem nomes nem mensagens.")
+                .font(AppFont.body(15, weight: 600))
+                .foregroundStyle(Palette.inkMid)
+                .fixedSize(horizontal: false, vertical: true)
+            if multipeer.diary.lines.isEmpty {
+                Text("Ainda não há nada anotado.")
+                    .font(AppFont.body(15, weight: 700))
+                    .foregroundStyle(Palette.inkSoft)
+            } else {
+                ShareLink(item: multipeer.diary.report) {
+                    Label("Compartilhar diário", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(ToyButtonStyle(kind: .secondary, height: 44, fontSize: 17))
+                .fixedSize(horizontal: true, vertical: false)
+            }
         }
     }
 
@@ -145,4 +168,5 @@ private struct FamilyOptions: View {
 
 #Preview(traits: .landscapeLeft) {
     FamilyAreaSheet()
+        .environment(MultipeerManager())
 }

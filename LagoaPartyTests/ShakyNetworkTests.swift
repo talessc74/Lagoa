@@ -194,8 +194,233 @@ struct JoinRetryTests {
 
 struct KeepAliveTests {
     /// Quem está com uma versão anterior recebe a batida e a descarta como pacote estragado.
-    @Test func versaoAnteriorIgnoraABatida() {
-        #expect(throws: (any Error).self) { try NetworkPacket.decode(KeepAlive.beat) }
-        #expect(!CompactPacket.isPacked(KeepAlive.beat))
+    @Test func versaoAnteriorIgnoraABatida() throws {
+        let ask = KeepAlive.ask(now: 12)
+        guard case .ask(let reply)? = KeepAlive.read(ask, now: 0) else { Issue.record("não leu a batida"); return }
+        for beat in [ask, reply] {
+            #expect(throws: (any Error).self) { try NetworkPacket.decode(beat) }
+            #expect(!CompactPacket.isPacked(beat))
+        }
+        #expect(KeepAlive.read(Data([0]), now: 0) == .old)
+    }
+
+    @Test func respostaDizQuantoDemorouAIdaEVolta() {
+        guard case .ask(let reply)? = KeepAlive.read(KeepAlive.ask(now: 100), now: 5_000),
+              case .reply(let roundTrip)? = KeepAlive.read(reply, now: 100.25) else { Issue.record("não leu a resposta"); return }
+        #expect(abs(roundTrip - 0.25) < 0.0001)
+    }
+
+    @Test func pacoteDoJogoNaoViraBatida() throws {
+        #expect(KeepAlive.read(try NetworkPacket.startGame.encoded(), now: 0) == nil)
+        #expect(KeepAlive.read(try NetworkPacket.startGame.encodedCompact(), now: 0) == nil)
+    }
+
+    @Test func umAtrasoIsoladoNaoEnfraqueceOSinal() {
+        var pulse = LinkPulse()
+        for roundTrip in [0.03, 0.9, 0.04] { pulse.measured(roundTrip) }
+        #expect(LinkSignal(pulse) == .good)
+        for _ in 0..<3 { pulse.measured(0.6) }
+        #expect(LinkSignal(pulse) == .weak)
+    }
+}
+
+/// Dois aparelhos de verdade nas regras, com um fio que o teste corta e emenda.
+@MainActor
+private final class CutNearby: NearbyTransport {
+    let peer: Peer
+    weak var other: CutNearby?
+    var isCut = false
+    var onEvent: ((TransportEvent) -> Void)?
+    private(set) var joins = 0
+    private(set) var isAnnounced = false
+    private(set) var received: [NetworkPacket] = []
+
+    init(_ name: String) { peer = Peer(id: name, name: name) }
+
+    func host(name: String) { isAnnounced = true }
+    func browse(name: String) {}
+    func join(_ peer: Peer) { joins += 1 }
+    func resetConnection() {}
+    func pauseHosting() { isAnnounced = false }
+    func resumeHosting() { isAnnounced = true }
+    func takeOverHosting(name: String) {}
+    func stopAfterSending() {}
+    func pauseBrowsing() {}
+    func resumeBrowsing() {}
+    func stop() {}
+    func send(_ data: Data, to peers: [Peer], reliable: Bool) throws {
+        guard !isCut, let other, peers.contains(other.peer) else { return }
+        other.received.append(try NetworkPacket.decode(data))
+        other.onEvent?(.received(data, from: peer))
+    }
+
+    func beat(silent beats: Int) {
+        guard let other else { return }
+        var pulse = LinkPulse()
+        for _ in 0..<beats { pulse.beat() }
+        onEvent?(.pulse(other.peer, pulse))
+    }
+
+    func forget() { received = [] }
+}
+
+/// O convidado que perde o sinal não sai do jogo.
+@MainActor
+struct HeldMatchTests {
+    private let ana = CutNearby("Ana"), bento = CutNearby("Bento")
+    private let host: MultipeerManager, guest: MultipeerManager
+    private let hostMatch: MatchController, guestMatch: MatchController
+    private let defaults: UserDefaults
+
+    init() throws {
+        host = MultipeerManager(nearby: ana)
+        guest = MultipeerManager(nearby: bento)
+        hostMatch = MatchController(multipeer: host)
+        guestMatch = MatchController(multipeer: guest)
+        defaults = try #require(UserDefaults(suiteName: "HeldMatchTests.\(UUID().uuidString)"))
+        guest.diary = ConnectionDiary(defaults: defaults, isOnWifi: { false })
+        ana.other = bento
+        bento.other = ana
+        host.startHosting(name: "Ana", colorHex: FrogColor.esmeralda.hex)
+        hostMatch.openRoom(with: .memory)
+        guest.startBrowsing(name: "Bento", colorHex: FrogColor.ciano.hex)
+        bento.onEvent?(.roomFound(ana.peer, hostName: "Ana"))
+        guest.join(try #require(guest.discoveredRooms.first))
+        connect()
+    }
+
+    private func connect() {
+        ana.onEvent?(.connected(bento.peer))
+        bento.onEvent?(.connected(ana.peer))
+    }
+
+    private func cut() {
+        ana.isCut = true
+        bento.isCut = true
+    }
+
+    private func mend() {
+        ana.isCut = false
+        bento.isCut = false
+    }
+
+    @Test(arguments: [GameMode.versus, .battle, .memory, .quiz, .leafDance, .race, .tag, .hideSeek, .dragonfly, .frogWord, .hangman])
+    func jogoFicaNaTelaERecebeAFotoNovaAoVoltar(mode: GameMode) throws {
+        hostMatch.startMatch(settings: MatchSettings(mode: mode))
+        #expect(guestMatch.isArenaOpen)
+        cut()
+        bento.onEvent?(.disconnected(ana.peer))
+        #expect(guest.isHoldingMatch && guest.showsRoom && !guest.isInRoom)
+        #expect(guestMatch.isArenaOpen && guest.roster.count == 2)
+
+        ana.onEvent?(.disconnected(bento.peer))
+        mend()
+        bento.forget()
+        // A sala reaparece e ele entra sozinho.
+        bento.onEvent?(.roomFound(ana.peer, hostName: "Ana"))
+        #expect(bento.joins == 2)
+        connect()
+        #expect(!guest.isHoldingMatch && guest.isInRoom && guestMatch.isArenaOpen)
+        #expect(host.roster.count == 2 && guest.roster.count == 2)
+        #expect(bento.received.contains { packet in
+            switch packet {
+            case .stateUpdate(let snapshot): snapshot.phase != .lobby
+            case .battleState, .memoryState, .quizState, .danceState, .raceState, .tagState,
+                 .hideSeekState, .dragonflyState, .frogWordState, .hangmanState: true
+            default: false
+            }
+        })
+    }
+
+    /// O convidado nota a queda antes do anfitrião, que ainda o vê conectado.
+    @Test func voltaMesmoSeOAnfitriaoNaoNotouAQueda() throws {
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        cut()
+        bento.onEvent?(.disconnected(ana.peer))
+        mend()
+        bento.onEvent?(.roomFound(ana.peer, hostName: "Ana"))
+        connect()
+        #expect(host.roster.count == 2 && host.connectedPeers.count == 1)
+        #expect(guest.isInRoom && guestMatch.memory?.players.count == 2)
+    }
+
+    @Test func partidaQueAcabouEnquantoEleEstavaForaFechaNaVolta() throws {
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        cut()
+        bento.onEvent?(.disconnected(ana.peer))
+        ana.onEvent?(.disconnected(bento.peer))
+        hostMatch.closeArena()
+        mend()
+        bento.onEvent?(.roomFound(ana.peer, hostName: "Ana"))
+        connect()
+        #expect(guest.isInRoom && !guestMatch.isArenaOpen)
+    }
+
+    @Test func seNaoVoltarAtempoOJogoFechaMasAEsperaContinua() async throws {
+        guest.matchHold = .milliseconds(20)
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        cut()
+        bento.onEvent?(.disconnected(ana.peer))
+        try await waitUntil { !guest.isHoldingMatch }
+        #expect(!guestMatch.isArenaOpen && guest.roster.isEmpty && guest.isWaitingForHost)
+    }
+
+    @Test func sairDaSalaFechaOJogoParado() {
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        cut()
+        bento.onEvent?(.disconnected(ana.peer))
+        guest.leave()
+        #expect(!guest.isHoldingMatch && !guestMatch.isArenaOpen && guest.status == .idle)
+    }
+
+    @Test func semJogoAbertoAQuedaFechaASala() {
+        bento.onEvent?(.disconnected(ana.peer))
+        #expect(!guest.isHoldingMatch && guest.roster.isEmpty && guest.isWaitingForHost)
+    }
+
+    // MARK: Silêncio
+
+    @Test func silencioLongoDoAnfitriaoContaComoQueda() {
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        bento.beat(silent: MultipeerManager.lostBeats - 1)
+        #expect(guest.isInRoom && guest.signal == .weak)
+        bento.beat(silent: MultipeerManager.lostBeats)
+        #expect(!guest.isInRoom && guest.isHoldingMatch)
+    }
+
+    @Test func anfitriaoAnunciaASalaEnquantoOConvidadoEstaCalado() {
+        #expect(ana.isAnnounced)
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        #expect(!ana.isAnnounced)
+        ana.beat(silent: MultipeerManager.quietBeats)
+        #expect(ana.isAnnounced)
+        // O anfitrião não derruba ninguém por silêncio.
+        ana.beat(silent: 60)
+        #expect(host.connectedPeers.count == 1)
+        ana.beat(silent: 0)
+        #expect(!ana.isAnnounced && host.signal == .good)
+    }
+
+    // MARK: Diário
+
+    @Test func diarioContaAQuedaSemNomes() throws {
+        hostMatch.startMatch(settings: MatchSettings(mode: .memory))
+        bento.beat(silent: MultipeerManager.lostBeats)
+        bento.onEvent?(.roomFound(ana.peer, hostName: "Ana"))
+        connect()
+        let text = guest.diary.report
+        #expect(text.contains("silêncio de 8 s") && text.contains("Voltou para a sala depois de") && text.contains("[sem Wi-Fi]"))
+        #expect(!text.contains("Ana") && !text.contains("Bento"))
+    }
+
+    @Test func diarioContinuaDepoisDeFecharOApp() {
+        guest.diary.note("antes")
+        #expect(ConnectionDiary(defaults: defaults).lines == guest.diary.lines)
+    }
+
+    @Test func diarioNaoCresceSemFim() {
+        for number in 0..<(ConnectionDiary.maxLines + 30) { guest.diary.note("linha \(number)") }
+        #expect(guest.diary.lines.count == ConnectionDiary.maxLines)
+        #expect(guest.diary.lines.last?.contains("linha \(ConnectionDiary.maxLines + 29)") == true)
     }
 }

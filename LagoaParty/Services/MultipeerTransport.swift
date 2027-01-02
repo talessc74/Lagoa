@@ -20,6 +20,7 @@ final class MultipeerTransport: NSObject, NearbyTransport {
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
     private var peers: [MCPeerID: Peer] = [:]
+    private var pulses: [MCPeerID: LinkPulse] = [:]
     private var heartbeat: Task<Void, Never>?
     private var pausingBrowser: Task<Void, Never>?
 
@@ -61,6 +62,7 @@ final class MultipeerTransport: NSObject, NearbyTransport {
 
     func resetConnection() {
         guard let old = session else { return }
+        pulses = [:]
         startSession(as: old.myPeerID)
         old.disconnect()
     }
@@ -100,6 +102,7 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         browser = nil
         session = nil
         peers = [:]
+        pulses = [:]
     }
 
     func stopAfterSending() {
@@ -127,17 +130,36 @@ final class MultipeerTransport: NSObject, NearbyTransport {
         self.session = session
     }
 
-    /// Manda uma batida por segundo enquanto houver alguém conectado.
+    /// Manda uma batida por segundo enquanto houver alguém conectado e conta como está o sinal.
     private func startHeartbeat() {
         heartbeat?.cancel()
         heartbeat = Task { [weak self] in
             while !Task.isCancelled {
                 guard let session = self?.session, !session.connectedPeers.isEmpty else { return }
                 // Uma batida perdida não faz falta: outra sai em um segundo.
-                try? session.send(KeepAlive.beat, toPeers: session.connectedPeers, with: .unreliable)
+                let ask = KeepAlive.ask(now: ProcessInfo.processInfo.systemUptime)
+                try? session.send(ask, toPeers: session.connectedPeers, with: .unreliable)
+                self?.reportPulses()
                 try? await Task.sleep(for: KeepAlive.interval)
             }
         }
+    }
+
+    private func reportPulses() {
+        for (peerID, old) in pulses {
+            var pulse = old
+            pulse.beat()
+            pulses[peerID] = pulse
+            onEvent?(.pulse(peer(for: peerID), pulse))
+        }
+    }
+
+    /// Só quem conhece a batida de ida e volta tem o sinal medido.
+    private func heard(_ beat: KeepAlive.Beat, from peerID: MCPeerID) {
+        var pulse = pulses[peerID] ?? LinkPulse()
+        pulse.heard()
+        if case .reply(let roundTrip) = beat { pulse.measured(roundTrip) }
+        pulses[peerID] = pulse
     }
 
     /// O mesmo MCPeerID vira sempre o mesmo Peer. Dois aparelhos podem ter o mesmo
@@ -179,7 +201,11 @@ extension MultipeerTransport: MCSessionDelegate {
                 case .connected:
                     self.startHeartbeat()
                     self.onEvent?(.connected(self.peer(for: peerID)))
-                case .notConnected: self.onEvent?(.disconnected(self.peer(for: peerID)))
+                case .notConnected:
+                    // Fim atrasado da conexão velha de quem já voltou por uma nova.
+                    guard !session.connectedPeers.contains(peerID) else { return }
+                    self.pulses[peerID] = nil
+                    self.onEvent?(.disconnected(self.peer(for: peerID)))
                 case .connecting: break
                 @unknown default: break
                 }
@@ -188,10 +214,22 @@ extension MultipeerTransport: MCSessionDelegate {
     }
 
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
-        guard data != KeepAlive.beat else { return }
+        if let beat = KeepAlive.read(data, now: ProcessInfo.processInfo.systemUptime) {
+            guard beat != .old else { return }
+            // Responde daqui mesmo: a medida é da rede, não da tela ocupada.
+            if case .ask(let reply) = beat { try? session.send(reply, toPeers: [peerID], with: .unreliable) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard session === self.session else { return }
+                    self.heard(beat, from: peerID)
+                }
+            }
+            return
+        }
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 guard session === self.session else { return }
+                self.pulses[peerID]?.heard()
                 self.onEvent?(.received(data, from: self.peer(for: peerID)))
             }
         }

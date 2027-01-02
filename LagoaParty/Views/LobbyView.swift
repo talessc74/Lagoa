@@ -557,6 +557,7 @@ struct LobbyView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
+                if let signal = multipeer.signal { SignalMark(signal: signal) }
                 Text("\(multipeer.roster.count) de \(MultipeerManager.maxPlayers) jogadores")
                     .font(AppFont.body(15, weight: 800))
                     .foregroundStyle(Palette.inkSoft)

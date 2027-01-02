@@ -113,7 +113,7 @@ struct RailWithEmojis<Content: View, Footer: View>: View {
 
 enum EmojiRail {
     @MainActor
-    static func isShown(_ multipeer: MultipeerManager) -> Bool { multipeer.isInRoom && multipeer.isChatAllowed }
+    static func isShown(_ multipeer: MultipeerManager) -> Bool { multipeer.showsRoom && multipeer.isChatAllowed }
 
     /// Na sala a coluna alarga um pouco, para caber três emojis de 44 pt.
     @MainActor
@@ -152,7 +152,7 @@ struct EmojiButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        if multipeer.isInRoom, multipeer.isChatAllowed {
+        if multipeer.showsRoom, multipeer.isChatAllowed {
             Button {
                 isOpen.toggle()
             } label: {

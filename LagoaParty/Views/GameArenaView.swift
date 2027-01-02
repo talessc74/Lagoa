@@ -37,8 +37,8 @@ struct GameArenaView: View {
                 HStack(alignment: .top, spacing: 0) {
                     pond
                         .padding(12)
-                        .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
-                    if multipeer.isInRoom {
+                        .frame(width: multipeer.showsRoom ? geo.size.width * 0.73 : geo.size.width)
+                    if multipeer.showsRoom {
                         ChatSidebarView()
                             .frame(width: geo.size.width * 0.27)
                     }
@@ -70,7 +70,7 @@ struct GameArenaView: View {
             TopHUDView(engine: engine, localPlayerId: localPlayerId, layout: .rail, onExit: onExit)
                 .frame(width: EmojiRail.width(multipeer))
             pond
-            if multipeer.isInRoom {
+            if multipeer.showsRoom {
                 ChatDockView(isPanelOpen: $isChatPanelOpen, showsEmojiButton: false)
             }
         }
@@ -80,7 +80,7 @@ struct GameArenaView: View {
         // a conversa fica inteira acima do teclado.
         .frame(width: size.width, height: size.height, alignment: .top)
         .overlay(alignment: .trailing) {
-            if isChatPanelOpen, multipeer.isInRoom {
+            if isChatPanelOpen, multipeer.showsRoom {
                 ChatSidebarView(onClose: { isChatPanelOpen = false })
                     .frame(width: min(320, size.width * 0.44))
                     .frame(maxHeight: .infinity)

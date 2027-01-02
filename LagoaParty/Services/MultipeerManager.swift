@@ -63,6 +63,11 @@ final class MultipeerManager {
     /// que alguém caiu, e isso leva alguns segundos.
     static let returnSearch: Duration = .seconds(30)
     private static let rejoinPause: Duration = .seconds(3)
+    /// Silêncio de um convidado que faz o anfitrião anunciar a sala, para ele poder voltar.
+    static let quietBeats = 4
+    /// Silêncio do anfitrião que o convidado já trata como queda. O Multipeer pode levar
+    /// bem mais para avisar, e a tela fica parada enquanto isso.
+    static let lostBeats = 8
     /// Sem rede em comum, o Multipeer às vezes recusa o primeiro convite ou fica preso
     /// em "conectando". Por isso a entrada tem prazo e é repetida.
     static let maxJoinTries = 3
@@ -85,6 +90,10 @@ final class MultipeerManager {
     private(set) var isSlowedDown = false
     /// A conexão caiu; se o anfitrião voltar, este aparelho entra sozinho.
     private(set) var isWaitingForHost = false
+    /// Convidado: a conexão caiu no meio do jogo, que fica na tela enquanto ele volta.
+    private(set) var isHoldingMatch = false
+    /// Pior sinal entre os aparelhos conectados. `nil`: ninguém mediu ainda.
+    private(set) var signal: LinkSignal?
     /// Mensagens dos outros que já apareceram na tela deste aparelho.
     private var seenIds: Set<UUID> = []
     private(set) var localName = ""
@@ -104,6 +113,11 @@ final class MultipeerManager {
     @ObservationIgnored var onRoomClosed: (() -> Void)?
     /// A sala continua, com outro anfitrião (que pode ser este aparelho).
     @ObservationIgnored var onHostChanged: (() -> Void)?
+    /// Há um jogo aberto neste aparelho.
+    @ObservationIgnored var isPlaying: () -> Bool = { false }
+    /// Convidado: voltou para a mesma sala com o jogo ainda na tela.
+    @ObservationIgnored var onMatchResumed: (() -> Void)?
+    @ObservationIgnored var diary = ConnectionDiary()
 
     /// Host: id de jogador de cada cliente, vindo do `hello`.
     @ObservationIgnored private var peerPlayers: [Peer: PlayerState] = [:]
@@ -136,6 +150,13 @@ final class MultipeerManager {
     /// Um pouco mais que o prazo do convite em `MultipeerTransport`.
     @ObservationIgnored var joinLimit: Duration = .seconds(18)
     @ObservationIgnored var joinPause: Duration = .seconds(1.5)
+    /// Quem está voltando tenta mais depressa: o lugar dele tem prazo.
+    @ObservationIgnored var returnLimit: Duration = .seconds(8)
+    /// Quanto tempo o jogo fica na tela do convidado que caiu. Um pouco mais que o lugar guardado.
+    @ObservationIgnored var matchHold: Duration = .seconds(40)
+    @ObservationIgnored private var holdTask: Task<Void, Never>?
+    @ObservationIgnored private var lostAt: Date?
+    @ObservationIgnored private var pulses: [Peer: LinkPulse] = [:]
     /// Host: lugares de quem perdeu o sinal no meio da partida.
     @ObservationIgnored private var heldSeats: [HeldSeat] = []
     /// Quanto tempo o lugar espera. Dá para a sala reaparecer e o convite ser aceito.
@@ -185,6 +206,9 @@ final class MultipeerManager {
         }
     }
 
+    /// A tela da sala (conversa, emojis) fica no lugar enquanto o jogo espera a conexão.
+    var showsRoom: Bool { isInRoom || isHoldingMatch }
+
     /// Com a tela apagada o iOS corta a rede local. Quem está na sala, ou voltando
     /// para ela, precisa da tela acesa mesmo sem tocar em nada.
     var needsScreenOn: Bool {
@@ -206,6 +230,7 @@ final class MultipeerManager {
         status = .hosting
         nearby.host(name: localName)
         isAdvertising = true
+        diary.note("Criou a sala")
         rebuildHostRoster()
         messages.append(.system("Sala criada. Esperando os irmãos entrarem…"))
     }
@@ -229,12 +254,13 @@ final class MultipeerManager {
         hostPeer = room.peer
         status = .connecting(hostName: room.hostName)
         nearby.join(room.peer)
-        startJoinTimer(joinLimit) { $0.joinFailed() }
+        startJoinTimer(lostRoom == nil ? joinLimit : returnLimit) { $0.joinFailed() }
     }
 
     /// O convite foi recusado, se perdeu ou travou: tenta de novo com uma conexão nova.
     private func joinFailed() {
         guard let (room, tries) = joining else { return }
+        diary.note("Não entrou na sala (tentativa \(tries))")
         nearby.resetConnection()
         connectedPeers = []
         guard tries >= Self.maxJoinTries else {
@@ -284,6 +310,9 @@ final class MultipeerManager {
 
     private func leave(keepingTransport: Bool) {
         let wasInRoom = role != .idle
+        if wasInRoom, !isOnline { diary.note("Saiu da sala") }
+        // O `onRoomClosed` do fim já fecha o jogo.
+        isHoldingMatch = false
         if handOverRoom() {
             nearby.stopAfterSending()
         } else if !(keepingTransport && isOnline) {
@@ -307,6 +336,8 @@ final class MultipeerManager {
         isMatchRunning = false
         isAdvertising = false
         forgetMissingPeers()
+        clearPulses()
+        lostAt = nil
         if wasInRoom { onRoomClosed?() }
     }
 
@@ -475,6 +506,8 @@ final class MultipeerManager {
             peerDisconnected(peer)
         case .received(let data, let peer):
             handleData(data, from: peer)
+        case .pulse(let peer, let pulse):
+            pulseArrived(pulse, from: peer)
         case .failed(let reason):
             if isOnline { closeOnlineRoom(reason) } else { status = .failed(reason) }
         case .cancelled:
@@ -548,23 +581,33 @@ final class MultipeerManager {
         guard !connectedPeers.contains(peer) else { return }
         connectedPeers.append(peer)
         if role == .client, peer == hostPeer {
+            let isResuming = isHoldingMatch
+            isHoldingMatch = false
             status = .connected(hostName: peer.name)
+            noteEntry()
             forgetLostRoom()
             stopJoining()
             if !isOnline { nearby.pauseBrowsing() }
-            roster = [localPlayer]
+            if isResuming { onMatchResumed?() } else { roster = [localPlayer] }
             introduceMyself(to: peer)
         }
         if role == .host {
+            if !isOnline { diary.note("Um convidado conectou") }
             peerReturned()
             let isBack = heldSeats.contains { $0.peer == peer }
             announce("\(peer.name) \(isBack ? "voltou para a" : "entrou na") sala")
         }
     }
 
-    private func peerDisconnected(_ peer: Peer) {
+    private func peerDisconnected(_ peer: Peer, why: String = "o sistema avisou") {
         let wasConnected = connectedPeers.contains(peer)
+        if wasConnected, !isOnline {
+            let who = role == .host ? "um convidado" : peer == hostPeer ? "o anfitrião" : "outro convidado"
+            diary.note("Perdeu a conexão com \(who): \(why). \(pulseText(of: peer))")
+        }
         connectedPeers.removeAll { $0 == peer }
+        pulses[peer] = nil
+        updateSignal()
         if role == .client, peer == hostPeer {
             let dropped = "A sala foi fechada ou a conexão caiu."
             if isOnline {
@@ -577,7 +620,7 @@ final class MultipeerManager {
             }
             // Ele avisou que ia sair: outro jogador já vai se apresentar.
             guard heirId == nil else { return }
-            hostLost(peer, reason: dropped)
+            hostLost(peer, reason: dropped, holdsMatch: isPlaying())
         } else if role == .host, wasConnected {
             let player = peerPlayers.removeValue(forKey: peer)
             if let player { setTyping(false, player.id) }
@@ -594,19 +637,87 @@ final class MultipeerManager {
         }
     }
 
-    private func hostLost(_ peer: Peer, reason: String) {
+    /// Com `holdsMatch`, o jogo continua na tela por um tempo: se a conexão voltar, é só seguir.
+    private func hostLost(_ peer: Peer, reason: String, holdsMatch: Bool) {
         hostPeer = nil
         status = .failed(reason)
-        roster = []
+        lostAt = Date()
+        if !holdsMatch { roster = [] }
         clearTyping()
         // Voltar pela conexão que caiu costuma falhar; a próxima entrada usa uma nova.
         nearby.resetConnection()
         connectedPeers = []
+        clearPulses()
         waitForHost(Room(peer: peer, hostName: discoveredRooms.first { $0.peer == peer }?.hostName ?? peer.name))
         // A lista de salas é refeita: a que caiu só volta se aparecer de novo.
         discoveredRooms = []
         nearby.resumeBrowsing()
+        if holdsMatch { holdMatch() } else { onRoomClosed?() }
+    }
+
+    private func holdMatch() {
+        isHoldingMatch = true
+        holdTask?.cancel()
+        holdTask = Task { [weak self, matchHold] in
+            try? await Task.sleep(for: matchHold)
+            if !Task.isCancelled { self?.dropHeldMatch() }
+        }
+    }
+
+    /// Não deu para voltar a tempo: fecha o jogo. A espera pela sala continua.
+    private func dropHeldMatch() {
+        holdTask?.cancel()
+        guard isHoldingMatch else { return }
+        isHoldingMatch = false
+        roster = []
+        diary.note("Não voltou a tempo para o jogo")
         onRoomClosed?()
+    }
+
+    // MARK: Sinal
+
+    private func pulseArrived(_ pulse: LinkPulse, from peer: Peer) {
+        guard !isOnline, connectedPeers.contains(peer) else { return }
+        pulses[peer] = pulse
+        updateSignal()
+        if role == .host {
+            updateAdvertising()
+        } else if peer == hostPeer, pulse.silentBeats >= Self.lostBeats {
+            peerDisconnected(peer, why: "silêncio de \(pulse.silentBeats) s")
+        }
+    }
+
+    private func updateSignal() {
+        let signals = pulses.values.map(LinkSignal.init)
+        let new: LinkSignal? = signals.contains(.weak) ? .weak : signals.first
+        guard new != signal else { return }
+        if new == .weak {
+            diary.note("Sinal fraco. \(pulses.keys.map(pulseText).joined(separator: " "))")
+        } else if signal == .weak, new == .good {
+            diary.note("Sinal bom de novo")
+        }
+        signal = new
+    }
+
+    private func clearPulses() {
+        pulses = [:]
+        signal = nil
+    }
+
+    private func pulseText(of peer: Peer) -> String {
+        guard let pulse = pulses[peer] else { return "Sinal não medido." }
+        let roundTrip = pulse.roundTrip.map { "\(Int($0 * 1000)) ms" } ?? "sem medida"
+        return "Ida e volta: \(roundTrip), silêncio: \(pulse.silentBeats) s."
+    }
+
+    private func noteEntry() {
+        guard !isOnline else { return }
+        if let lostAt {
+            diary.note("Voltou para a sala depois de \(Int(Date().timeIntervalSince(lostAt))) s")
+        } else {
+            diary.note("Entrou na sala")
+        }
+        lostAt = nil
     }
 
     /// Mensagem de sistema criada pelo host e repassada a todos.
@@ -924,7 +1035,8 @@ final class MultipeerManager {
     }
 
     private func updateAdvertising() {
-        let shouldAdvertise = !isMatchRunning || missingPeers > 0
+        let isSomeoneQuiet = pulses.values.contains { $0.silentBeats >= Self.quietBeats }
+        let shouldAdvertise = !isMatchRunning || missingPeers > 0 || isSomeoneQuiet
         guard role == .host, !isOnline, shouldAdvertise != isAdvertising else { return }
         isAdvertising = shouldAdvertise
         if shouldAdvertise { nearby.resumeHosting() } else { nearby.pauseHosting() }
@@ -959,7 +1071,7 @@ final class MultipeerManager {
             self.forgetHandover()
             // Ninguém assumiu (app antigo ou sinal perdido): vale o caminho de sala fechada.
             guard self.role == .client, !self.connectedPeers.contains(host) else { return }
-            self.hostLost(host, reason: "A sala foi fechada ou a conexão caiu.")
+            self.hostLost(host, reason: "A sala foi fechada ou a conexão caiu.", holdsMatch: false)
         }
     }
 
@@ -1021,6 +1133,11 @@ final class MultipeerManager {
 
     // MARK: Voltar para a sala
 
+    /// O app saiu da tela: o iOS costuma cortar a rede local em seguida.
+    func appLeft() {
+        if showsRoom, !isOnline { diary.note("O app saiu da tela") }
+    }
+
     /// O app voltou para a frente. Se a conexão caiu enquanto ele estava fora,
     /// procura a mesma sala; se ela não existe mais, diz isso claramente.
     func appReturned() {
@@ -1071,6 +1188,7 @@ final class MultipeerManager {
         lostRoomTask = nil
         lostRoom = nil
         isWaitingForHost = false
+        dropHeldMatch()
     }
 
     // MARK: Jogadores

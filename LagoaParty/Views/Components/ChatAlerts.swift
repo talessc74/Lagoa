@@ -98,7 +98,7 @@ struct ChatButton: View {
     var toastTop: CGFloat = 8
 
     var body: some View {
-        if multipeer.isInRoom {
+        if multipeer.showsRoom {
             let unread = multipeer.unreadMessages.count
             Button(action: openChat) {
                 Image(systemName: "bubble.left.and.bubble.right.fill")
@@ -129,7 +129,7 @@ struct ChatOverArena: ViewModifier {
             .environment(\.openChat) { isOpen = true }
             .onPreferenceChange(ChatButtonToastTop.self) { toastTop = $0 }
             .overlay {
-                if let toastTop, multipeer.isInRoom {
+                if let toastTop, multipeer.showsRoom {
                     GeometryReader { geo in
                         ZStack(alignment: .trailing) {
                             if isOpen {

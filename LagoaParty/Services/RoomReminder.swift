@@ -60,6 +60,7 @@ struct RoomPresence: ViewModifier {
             switch scenePhase {
             case .background:
                 wasAway = true
+                multipeer.appLeft()
                 RoomReminder.schedule(isInNearbyRoom: multipeer.isInRoom && !multipeer.isOnline)
             case .active where wasAway:
                 wasAway = false

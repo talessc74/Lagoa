@@ -444,6 +444,11 @@ final class QuizEngine: Identifiable {
     }
 
     /// Cliente: troca o estado pela foto do host.
+    /// Cliente: a conexão voltou. O aviso de que a pergunta está na tela pode ter se perdido.
+    func connectionReturned() {
+        shownQuestion = []
+    }
+
     func apply(_ snapshot: QuizSnapshot) {
         guard isMirror else { return }
         if snapshot.answered.contains(localPlayerId) || snapshot.questionNumber != view.questionNumber {

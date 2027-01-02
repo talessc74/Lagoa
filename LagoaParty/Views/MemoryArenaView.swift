@@ -22,8 +22,8 @@ struct MemoryArenaView: View {
             HStack(alignment: .top, spacing: 0) {
                 board
                     .padding(12)
-                    .frame(width: multipeer.isInRoom ? geo.size.width * 0.73 : geo.size.width)
-                if multipeer.isInRoom {
+                    .frame(width: multipeer.showsRoom ? geo.size.width * 0.73 : geo.size.width)
+                if multipeer.showsRoom {
                     ChatSidebarView()
                         .frame(width: geo.size.width * 0.27)
                 }
